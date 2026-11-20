@@ -1,0 +1,25 @@
+# OS and local editor files
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+
+# Local environment
+.env
+.env.*
+!.env.example
+!.env.template
+
+# Dependencies and caches
+node_modules/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Build output and logs
+dist/
+build/
+coverage/
+*.log
