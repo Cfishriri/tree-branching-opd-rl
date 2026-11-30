@@ -1,0 +1,1410 @@
+{
+  "depth_only": {
+    "selected_l2": 1.0,
+    "validation_brier": 0.1751634021239844,
+    "head_parameters": 3,
+    "regularization_candidates": [
+      {
+        "l2": 0.01,
+        "validation_brier": 0.17634846587044273
+      },
+      {
+        "l2": 0.1,
+        "validation_brier": 0.17533866440078327
+      },
+      {
+        "l2": 1.0,
+        "validation_brier": 0.1751634021239844
+      },
+      {
+        "l2": 10.0,
+        "validation_brier": 0.17523365767578403
+      }
+    ],
+    "test": {
+      "nodes": 104,
+      "questions": 52,
+      "positive_nodes": 10,
+      "brier": 0.08838517319927869,
+      "average_precision": 0.16000425637147897,
+      "selected_mixed_rate": 0.07692307692307693,
+      "selected_mixed_per_1000_tokens": 0.04212388634975463,
+      "selected": [
+        {
+          "question_id": "number_theory/train/55",
+          "node": 308,
+          "mixed": 0
+        },
+        {
+          "question_id": "counting_and_probability/train/202",
+          "node": 289,
+          "mixed": 0
+        },
+        {
+          "question_id": "counting_and_probability/train/584",
+          "node": 417,
+          "mixed": 0
+        },
+        {
+          "question_id": "precalculus/train/470",
+          "node": 876,
+          "mixed": 0
+        },
+        {
+          "question_id": "precalculus/train/619",
+          "node": 487,
+          "mixed": 0
+        },
+        {
+          "question_id": "intermediate_algebra/train/1193",
+          "node": 397,
+          "mixed": 0
+        },
+        {
+          "question_id": "algebra/train/472",
+          "node": 361,
+          "mixed": 0
+        },
+        {
+          "question_id": "number_theory/train/847",
+          "node": 519,
+          "mixed": 0
+        },
+        {
+          "question_id": "intermediate_algebra/train/628",
+          "node": 359,
+          "mixed": 0
+        },
+        {
+          "question_id": "geometry/train/840",
+          "node": 892,
+          "mixed": 0
+        },
+        {
+          "question_id": "intermediate_algebra/train/470",
+          "node": 688,
+          "mixed": 0
+        },
+        {
+          "question_id": "prealgebra/train/1001",
+          "node": 131,
+          "mixed": 0
+        },
+        {
+          "question_id": "prealgebra/train/571",
+          "node": 202,
+          "mixed": 0
+        },
+        {
+          "question_id": "counting_and_probability/train/769",
+          "node": 800,
+          "mixed": 0
+        },
+        {
+          "question_id": "precalculus/train/738",
+          "node": 1140,
+          "mixed": 0
+        },
+        {
+          "question_id": "algebra/train/29",
+          "node": 150,
+          "mixed": 0
+        },
+        {
+          "question_id": "counting_and_probability/train/720",
+          "node": 544,
+          "mixed": 0
+        },
+        {
+          "question_id": "number_theory/train/175",
+          "node": 219,
+          "mixed": 0
+        },
+        {
+          "question_id": "geometry/train/487",
+          "node": 938,
+          "mixed": 0
+        },
+        {
+          "question_id": "geometry/train/819",
+          "node": 246,
+          "mixed": 0
+        },
+        {
+          "question_id": "precalculus/train/448",
+          "node": 896,
+          "mixed": 0
+        },
+        {
+          "question_id": "intermediate_algebra/train/408",
+          "node": 555,
+          "mixed": 0
+        },
+        {
+          "question_id": "intermediate_algebra/train/1031",
+          "node": 361,
+          "mixed": 0
+        },
+        {
+          "question_id": "intermediate_algebra/train/328",
+          "node": 495,
+          "mixed": 0
+        },
+        {
+          "question_id": "counting_and_probability/train/474",
+          "node": 384,
+          "mixed": 0
+        },
+        {
+          "question_id": "geometry/train/725",
+          "node": 344,
+          "mixed": 0
+        },
+        {
+          "question_id": "prealgebra/train/120",
+          "node": 169,
+          "mixed": 0
+        },
+        {
+          "question_id": "geometry/train/223",
+          "node": 350,
+          "mixed": 0
+        },
+        {
+          "question_id": "number_theory/train/714",
+          "node": 605,
+          "mixed": 1
+        },
+        {
+          "question_id": "prealgebra/train/857",
+          "node": 309,
+          "mixed": 0
+        },
+        {
+          "question_id": "prealgebra/train/625",
+          "node": 235,
+          "mixed": 0
+        },
+        {
+          "question_id": "geometry/train/710",
+          "node": 291,
+          "mixed": 0
+        },
+        {
+          "question_id": "precalculus/train/53",
+          "node": 329,
+          "mixed": 0
+        },
+        {
+          "question_id": "geometry/train/851",
+          "node": 651,
+          "mixed": 0
+        },
+        {
+          "question_id": "precalculus/train/237",
+          "node": 793,
+          "mixed": 0
+        },
+        {
+          "question_id": "geometry/train/305",
+          "node": 208,
+          "mixed": 0
+        },
+        {
+          "question_id": "precalculus/train/134",
+          "node": 626,
+          "mixed": 0
+        },
+        {
+          "question_id": "algebra/train/1288",
+          "node": 270,
+          "mixed": 0
+        },
+        {
+          "question_id": "number_theory/train/556",
+          "node": 472,
+          "mixed": 0
+        },
+        {
+          "question_id": "prealgebra/train/392",
+          "node": 641,
+          "mixed": 0
+        },
+        {
+          "question_id": "counting_and_probability/train/401",
+          "node": 825,
+          "mixed": 0
+        },
+        {
+          "question_id": "algebra/train/1586",
+          "node": 290,
+          "mixed": 0
+        },
+        {
+          "question_id": "counting_and_probability/train/505",
+          "node": 320,
+          "mixed": 0
+        },
+        {
+          "question_id": "counting_and_probability/train/413",
+          "node": 361,
+          "mixed": 1
+        },
+        {
+          "question_id": "algebra/train/249",
+          "node": 249,
+          "mixed": 0
+        },
+        {
+          "question_id": "precalculus/train/486",
+          "node": 864,
+          "mixed": 0
+        },
+        {
+          "question_id": "intermediate_algebra/train/1233",
+          "node": 128,
+          "mixed": 0
+        },
+        {
+          "question_id": "intermediate_algebra/train/311",
+          "node": 361,
+          "mixed": 0
+        },
+        {
+          "question_id": "counting_and_probability/train/143",
+          "node": 355,
+          "mixed": 1
+        },
+        {
+          "question_id": "geometry/train/37",
+          "node": 126,
+          "mixed": 0
+        },
+        {
+          "question_id": "precalculus/train/683",
+          "node": 693,
+          "mixed": 1
+        },
+        {
+          "question_id": "intermediate_algebra/train/659",
+          "node": 299,
+          "mixed": 0
+        }
+      ]
+    }
+  },
+  "frozen_prefix_and_depth": {
+    "selected_l2": 10.0,
+    "validation_brier": 0.1741893416820684,
+    "head_parameters": 2051,
+    "regularization_candidates": [
+      {
+        "l2": 0.01,
+        "validation_brier": 0.20308990824030101
+      },
+      {
+        "l2": 0.1,
+        "validation_brier": 0.1974241947381543
+      },
+      {
+        "l2": 1.0,
+        "validation_brier": 0.18509220664359174
+      },
+      {
+        "l2": 10.0,
+        "validation_brier": 0.1741893416820684
+      }
+    ],
+    "test": {
+      "nodes": 104,
+      "questions": 52,
+      "positive_nodes": 10,
+      "brier": 0.08861074515798163,
+      "average_precision": 0.13739814776536735,
+      "selected_mixed_rate": 0.11538461538461539,
+      "selected_mixed_per_1000_tokens": 0.05318866017765012,
+      "selected": [
+        {
+          "question_id": "number_theory/train/55",
+          "node": 96,
+          "mixed": 0
+        },
+        {
+          "question_id": "counting_and_probability/train/202",
+          "node": 181,
+          "mixed": 0
+        },
+        {
+          "question_id": "counting_and_probability/train/584",
+          "node": 417,
+          "mixed": 0
+        },
+        {
+          "question_id": "precalculus/train/470",
+          "node": 416,
+          "mixed": 0
+        },
+        {
+          "question_id": "precalculus/train/619",
+          "node": 198,
+          "mixed": 0
+        },
+        {
+          "question_id": "intermediate_algebra/train/1193",
+          "node": 158,
+          "mixed": 0
+        },
+        {
+          "question_id": "algebra/train/472",
+          "node": 361,
+          "mixed": 0
+        },
+        {
+          "question_id": "number_theory/train/847",
+          "node": 519,
+          "mixed": 0
+        },
+        {
+          "question_id": "intermediate_algebra/train/628",
+          "node": 151,
+          "mixed": 0
+        },
+        {
+          "question_id": "geometry/train/840",
+          "node": 892,
+          "mixed": 0
+        },
+        {
+          "question_id": "intermediate_algebra/train/470",
+          "node": 631,
+          "mixed": 1
+        },
+        {
+          "question_id": "prealgebra/train/1001",
+          "node": 64,
+          "mixed": 0
+        },
+        {
+          "question_id": "prealgebra/train/571",
+          "node": 75,
+          "mixed": 0
+        },
+        {
+          "question_id": "counting_and_probability/train/769",
+          "node": 800,
+          "mixed": 0
+        },
+        {
+          "question_id": "precalculus/train/738",
+          "node": 1140,
+          "mixed": 0
+        },
+        {
+          "question_id": "algebra/train/29",
+          "node": 150,
+          "mixed": 0
+        },
+        {
+          "question_id": "counting_and_probability/train/720",
+          "node": 544,
+          "mixed": 0
+        },
+        {
+          "question_id": "number_theory/train/175",
+          "node": 219,
+          "mixed": 0
+        },
+        {
+          "question_id": "geometry/train/487",
+          "node": 938,
+          "mixed": 0
+        },
+        {
+          "question_id": "geometry/train/819",
+          "node": 136,
+          "mixed": 0
+        },
+        {
+          "question_id": "precalculus/train/448",
+          "node": 896,
+          "mixed": 0
+        },
+        {
+          "question_id": "intermediate_algebra/train/408",
+          "node": 143,
+          "mixed": 1
+        },
+        {
+          "question_id": "intermediate_algebra/train/1031",
+          "node": 361,
+          "mixed": 0
+        },
+        {
+          "question_id": "intermediate_algebra/train/328",
+          "node": 495,
+          "mixed": 0
+        },
+        {
+          "question_id": "counting_and_probability/train/474",
+          "node": 316,
+          "mixed": 0
+        },
+        {
+          "question_id": "geometry/train/725",
+          "node": 203,
+          "mixed": 0
+        },
+        {
+          "question_id": "prealgebra/train/120",
+          "node": 114,
+          "mixed": 0
+        },
+        {
+          "question_id": "geometry/train/223",
+          "node": 263,
+          "mixed": 0
+        },
+        {
+          "question_id": "number_theory/train/714",
+          "node": 305,
+          "mixed": 0
+        },
+        {
+          "question_id": "prealgebra/train/857",
+          "node": 309,
+          "mixed": 0
+        },
+        {
+          "question_id": "prealgebra/train/625",
+          "node": 235,
+          "mixed": 0
+        },
+        {
+          "question_id": "geometry/train/710",
+          "node": 291,
+          "mixed": 0
+        },
+        {
+          "question_id": "precalculus/train/53",
+          "node": 329,
+          "mixed": 0
+        },
+        {
+          "question_id": "geometry/train/851",
+          "node": 217,
+          "mixed": 0
+        },
+        {
+          "question_id": "precalculus/train/237",
+          "node": 793,
+          "mixed": 0
+        },
+        {
+          "question_id": "geometry/train/305",
+          "node": 161,
+          "mixed": 0
+        },
+        {
+          "question_id": "precalculus/train/134",
+          "node": 361,
+          "mixed": 0
+        },
+        {
+          "question_id": "algebra/train/1288",
+          "node": 137,
+          "mixed": 0
+        },
+        {
+          "question_id": "number_theory/train/556",
+          "node": 254,
+          "mixed": 0
+        },
+        {
+          "question_id": "prealgebra/train/392",
+          "node": 641,
+          "mixed": 0
+        },
+        {
+          "question_id": "counting_and_probability/train/401",
+          "node": 430,
+          "mixed": 1
+        },
+        {
+          "question_id": "algebra/train/1586",
+          "node": 290,
+          "mixed": 0
+        },
+        {
+          "question_id": "counting_and_probability/train/505",
+          "node": 320,
+          "mixed": 0
+        },
+        {
+          "question_id": "counting_and_probability/train/413",
+          "node": 204,
+          "mixed": 1
+        },
+        {
+          "question_id": "algebra/train/249",
+          "node": 170,
+          "mixed": 0
+        },
+        {
+          "question_id": "precalculus/train/486",
+          "node": 864,
+          "mixed": 0
+        },
+        {
+          "question_id": "intermediate_algebra/train/1233",
+          "node": 128,
+          "mixed": 0
+        },
+        {
+          "question_id": "intermediate_algebra/train/311",
+          "node": 361,
+          "mixed": 0
+        },
+        {
+          "question_id": "counting_and_probability/train/143",
+          "node": 355,
+          "mixed": 1
+        },
+        {
+          "question_id": "geometry/train/37",
+          "node": 126,
+          "mixed": 0
+        },
+        {
+          "question_id": "precalculus/train/683",
+          "node": 693,
+          "mixed": 1
+        },
+        {
+          "question_id": "intermediate_algebra/train/659",
+          "node": 205,
+          "mixed": 0
+        }
+      ]
+    }
+  },
+  "train_prior": {
+    "nodes": 104,
+    "questions": 52,
+    "positive_nodes": 10,
+    "brier": 0.08863477559795753,
+    "average_precision": 0.09615384615384616,
+    "selected_mixed_rate": 0.11538461538461539,
+    "selected_mixed_per_1000_tokens": 0.044915558749550846,
+    "selected": [
+      {
+        "question_id": "number_theory/train/55",
+        "node": 96,
+        "mixed": 0
+      },
+      {
+        "question_id": "counting_and_probability/train/202",
+        "node": 181,
+        "mixed": 0
+      },
+      {
+        "question_id": "counting_and_probability/train/584",
+        "node": 117,
+        "mixed": 0
+      },
+      {
+        "question_id": "precalculus/train/470",
+        "node": 416,
+        "mixed": 0
+      },
+      {
+        "question_id": "precalculus/train/619",
+        "node": 198,
+        "mixed": 0
+      },
+      {
+        "question_id": "intermediate_algebra/train/1193",
+        "node": 158,
+        "mixed": 0
+      },
+      {
+        "question_id": "algebra/train/472",
+        "node": 105,
+        "mixed": 0
+      },
+      {
+        "question_id": "number_theory/train/847",
+        "node": 263,
+        "mixed": 0
+      },
+      {
+        "question_id": "intermediate_algebra/train/628",
+        "node": 151,
+        "mixed": 0
+      },
+      {
+        "question_id": "geometry/train/840",
+        "node": 620,
+        "mixed": 1
+      },
+      {
+        "question_id": "intermediate_algebra/train/470",
+        "node": 631,
+        "mixed": 1
+      },
+      {
+        "question_id": "prealgebra/train/1001",
+        "node": 64,
+        "mixed": 0
+      },
+      {
+        "question_id": "prealgebra/train/571",
+        "node": 75,
+        "mixed": 0
+      },
+      {
+        "question_id": "counting_and_probability/train/769",
+        "node": 441,
+        "mixed": 0
+      },
+      {
+        "question_id": "precalculus/train/738",
+        "node": 1060,
+        "mixed": 0
+      },
+      {
+        "question_id": "algebra/train/29",
+        "node": 117,
+        "mixed": 0
+      },
+      {
+        "question_id": "counting_and_probability/train/720",
+        "node": 288,
+        "mixed": 0
+      },
+      {
+        "question_id": "number_theory/train/175",
+        "node": 137,
+        "mixed": 0
+      },
+      {
+        "question_id": "geometry/train/487",
+        "node": 587,
+        "mixed": 0
+      },
+      {
+        "question_id": "geometry/train/819",
+        "node": 136,
+        "mixed": 0
+      },
+      {
+        "question_id": "precalculus/train/448",
+        "node": 640,
+        "mixed": 0
+      },
+      {
+        "question_id": "intermediate_algebra/train/408",
+        "node": 143,
+        "mixed": 1
+      },
+      {
+        "question_id": "intermediate_algebra/train/1031",
+        "node": 258,
+        "mixed": 0
+      },
+      {
+        "question_id": "intermediate_algebra/train/328",
+        "node": 293,
+        "mixed": 0
+      },
+      {
+        "question_id": "counting_and_probability/train/474",
+        "node": 316,
+        "mixed": 0
+      },
+      {
+        "question_id": "geometry/train/725",
+        "node": 203,
+        "mixed": 0
+      },
+      {
+        "question_id": "prealgebra/train/120",
+        "node": 114,
+        "mixed": 0
+      },
+      {
+        "question_id": "geometry/train/223",
+        "node": 263,
+        "mixed": 0
+      },
+      {
+        "question_id": "number_theory/train/714",
+        "node": 305,
+        "mixed": 0
+      },
+      {
+        "question_id": "prealgebra/train/857",
+        "node": 69,
+        "mixed": 0
+      },
+      {
+        "question_id": "prealgebra/train/625",
+        "node": 66,
+        "mixed": 0
+      },
+      {
+        "question_id": "geometry/train/710",
+        "node": 86,
+        "mixed": 0
+      },
+      {
+        "question_id": "precalculus/train/53",
+        "node": 64,
+        "mixed": 0
+      },
+      {
+        "question_id": "geometry/train/851",
+        "node": 217,
+        "mixed": 0
+      },
+      {
+        "question_id": "precalculus/train/237",
+        "node": 716,
+        "mixed": 0
+      },
+      {
+        "question_id": "geometry/train/305",
+        "node": 161,
+        "mixed": 0
+      },
+      {
+        "question_id": "precalculus/train/134",
+        "node": 361,
+        "mixed": 0
+      },
+      {
+        "question_id": "algebra/train/1288",
+        "node": 137,
+        "mixed": 0
+      },
+      {
+        "question_id": "number_theory/train/556",
+        "node": 254,
+        "mixed": 0
+      },
+      {
+        "question_id": "prealgebra/train/392",
+        "node": 568,
+        "mixed": 0
+      },
+      {
+        "question_id": "counting_and_probability/train/401",
+        "node": 430,
+        "mixed": 1
+      },
+      {
+        "question_id": "algebra/train/1586",
+        "node": 182,
+        "mixed": 0
+      },
+      {
+        "question_id": "counting_and_probability/train/505",
+        "node": 283,
+        "mixed": 0
+      },
+      {
+        "question_id": "counting_and_probability/train/413",
+        "node": 204,
+        "mixed": 1
+      },
+      {
+        "question_id": "algebra/train/249",
+        "node": 170,
+        "mixed": 0
+      },
+      {
+        "question_id": "precalculus/train/486",
+        "node": 624,
+        "mixed": 1
+      },
+      {
+        "question_id": "intermediate_algebra/train/1233",
+        "node": 82,
+        "mixed": 0
+      },
+      {
+        "question_id": "intermediate_algebra/train/311",
+        "node": 130,
+        "mixed": 0
+      },
+      {
+        "question_id": "counting_and_probability/train/143",
+        "node": 222,
+        "mixed": 0
+      },
+      {
+        "question_id": "geometry/train/37",
+        "node": 64,
+        "mixed": 0
+      },
+      {
+        "question_id": "precalculus/train/683",
+        "node": 243,
+        "mixed": 0
+      },
+      {
+        "question_id": "intermediate_algebra/train/659",
+        "node": 205,
+        "mixed": 0
+      }
+    ]
+  },
+  "random": {
+    "selected_mixed_rate": 0.09615384615384616,
+    "questions": 52
+  },
+  "latest": {
+    "selected_mixed_rate": 0.07692307692307693,
+    "questions": 52,
+    "selected": [
+      {
+        "question_id": "number_theory/train/55",
+        "node": 308,
+        "mixed": 0
+      },
+      {
+        "question_id": "counting_and_probability/train/202",
+        "node": 289,
+        "mixed": 0
+      },
+      {
+        "question_id": "counting_and_probability/train/584",
+        "node": 417,
+        "mixed": 0
+      },
+      {
+        "question_id": "precalculus/train/470",
+        "node": 876,
+        "mixed": 0
+      },
+      {
+        "question_id": "precalculus/train/619",
+        "node": 487,
+        "mixed": 0
+      },
+      {
+        "question_id": "intermediate_algebra/train/1193",
+        "node": 397,
+        "mixed": 0
+      },
+      {
+        "question_id": "algebra/train/472",
+        "node": 361,
+        "mixed": 0
+      },
+      {
+        "question_id": "number_theory/train/847",
+        "node": 519,
+        "mixed": 0
+      },
+      {
+        "question_id": "intermediate_algebra/train/628",
+        "node": 359,
+        "mixed": 0
+      },
+      {
+        "question_id": "geometry/train/840",
+        "node": 892,
+        "mixed": 0
+      },
+      {
+        "question_id": "intermediate_algebra/train/470",
+        "node": 688,
+        "mixed": 0
+      },
+      {
+        "question_id": "prealgebra/train/1001",
+        "node": 131,
+        "mixed": 0
+      },
+      {
+        "question_id": "prealgebra/train/571",
+        "node": 202,
+        "mixed": 0
+      },
+      {
+        "question_id": "counting_and_probability/train/769",
+        "node": 800,
+        "mixed": 0
+      },
+      {
+        "question_id": "precalculus/train/738",
+        "node": 1140,
+        "mixed": 0
+      },
+      {
+        "question_id": "algebra/train/29",
+        "node": 150,
+        "mixed": 0
+      },
+      {
+        "question_id": "counting_and_probability/train/720",
+        "node": 544,
+        "mixed": 0
+      },
+      {
+        "question_id": "number_theory/train/175",
+        "node": 219,
+        "mixed": 0
+      },
+      {
+        "question_id": "geometry/train/487",
+        "node": 938,
+        "mixed": 0
+      },
+      {
+        "question_id": "geometry/train/819",
+        "node": 246,
+        "mixed": 0
+      },
+      {
+        "question_id": "precalculus/train/448",
+        "node": 896,
+        "mixed": 0
+      },
+      {
+        "question_id": "intermediate_algebra/train/408",
+        "node": 555,
+        "mixed": 0
+      },
+      {
+        "question_id": "intermediate_algebra/train/1031",
+        "node": 361,
+        "mixed": 0
+      },
+      {
+        "question_id": "intermediate_algebra/train/328",
+        "node": 495,
+        "mixed": 0
+      },
+      {
+        "question_id": "counting_and_probability/train/474",
+        "node": 384,
+        "mixed": 0
+      },
+      {
+        "question_id": "geometry/train/725",
+        "node": 344,
+        "mixed": 0
+      },
+      {
+        "question_id": "prealgebra/train/120",
+        "node": 169,
+        "mixed": 0
+      },
+      {
+        "question_id": "geometry/train/223",
+        "node": 350,
+        "mixed": 0
+      },
+      {
+        "question_id": "number_theory/train/714",
+        "node": 605,
+        "mixed": 1
+      },
+      {
+        "question_id": "prealgebra/train/857",
+        "node": 309,
+        "mixed": 0
+      },
+      {
+        "question_id": "prealgebra/train/625",
+        "node": 235,
+        "mixed": 0
+      },
+      {
+        "question_id": "geometry/train/710",
+        "node": 291,
+        "mixed": 0
+      },
+      {
+        "question_id": "precalculus/train/53",
+        "node": 329,
+        "mixed": 0
+      },
+      {
+        "question_id": "geometry/train/851",
+        "node": 651,
+        "mixed": 0
+      },
+      {
+        "question_id": "precalculus/train/237",
+        "node": 793,
+        "mixed": 0
+      },
+      {
+        "question_id": "geometry/train/305",
+        "node": 208,
+        "mixed": 0
+      },
+      {
+        "question_id": "precalculus/train/134",
+        "node": 626,
+        "mixed": 0
+      },
+      {
+        "question_id": "algebra/train/1288",
+        "node": 270,
+        "mixed": 0
+      },
+      {
+        "question_id": "number_theory/train/556",
+        "node": 472,
+        "mixed": 0
+      },
+      {
+        "question_id": "prealgebra/train/392",
+        "node": 641,
+        "mixed": 0
+      },
+      {
+        "question_id": "counting_and_probability/train/401",
+        "node": 825,
+        "mixed": 0
+      },
+      {
+        "question_id": "algebra/train/1586",
+        "node": 290,
+        "mixed": 0
+      },
+      {
+        "question_id": "counting_and_probability/train/505",
+        "node": 320,
+        "mixed": 0
+      },
+      {
+        "question_id": "counting_and_probability/train/413",
+        "node": 361,
+        "mixed": 1
+      },
+      {
+        "question_id": "algebra/train/249",
+        "node": 249,
+        "mixed": 0
+      },
+      {
+        "question_id": "precalculus/train/486",
+        "node": 864,
+        "mixed": 0
+      },
+      {
+        "question_id": "intermediate_algebra/train/1233",
+        "node": 128,
+        "mixed": 0
+      },
+      {
+        "question_id": "intermediate_algebra/train/311",
+        "node": 361,
+        "mixed": 0
+      },
+      {
+        "question_id": "counting_and_probability/train/143",
+        "node": 355,
+        "mixed": 1
+      },
+      {
+        "question_id": "geometry/train/37",
+        "node": 126,
+        "mixed": 0
+      },
+      {
+        "question_id": "precalculus/train/683",
+        "node": 693,
+        "mixed": 1
+      },
+      {
+        "question_id": "intermediate_algebra/train/659",
+        "node": 299,
+        "mixed": 0
+      }
+    ]
+  },
+  "splits": {
+    "train": {
+      "questions": 153,
+      "nodes": 305,
+      "positives": 42,
+      "question_ids": [
+        "algebra/train/1073",
+        "algebra/train/1112",
+        "algebra/train/1149",
+        "algebra/train/1183",
+        "algebra/train/1199",
+        "algebra/train/1346",
+        "algebra/train/1397",
+        "algebra/train/140",
+        "algebra/train/1427",
+        "algebra/train/1470",
+        "algebra/train/1545",
+        "algebra/train/1580",
+        "algebra/train/1725",
+        "algebra/train/1742",
+        "algebra/train/267",
+        "algebra/train/309",
+        "algebra/train/341",
+        "algebra/train/39",
+        "algebra/train/395",
+        "algebra/train/396",
+        "algebra/train/476",
+        "algebra/train/575",
+        "algebra/train/613",
+        "algebra/train/625",
+        "algebra/train/913",
+        "algebra/train/992",
+        "counting_and_probability/train/12",
+        "counting_and_probability/train/161",
+        "counting_and_probability/train/191",
+        "counting_and_probability/train/203",
+        "counting_and_probability/train/232",
+        "counting_and_probability/train/28",
+        "counting_and_probability/train/282",
+        "counting_and_probability/train/327",
+        "counting_and_probability/train/348",
+        "counting_and_probability/train/351",
+        "counting_and_probability/train/441",
+        "counting_and_probability/train/468",
+        "counting_and_probability/train/541",
+        "counting_and_probability/train/561",
+        "counting_and_probability/train/600",
+        "counting_and_probability/train/604",
+        "counting_and_probability/train/627",
+        "counting_and_probability/train/631",
+        "counting_and_probability/train/701",
+        "counting_and_probability/train/733",
+        "counting_and_probability/train/93",
+        "geometry/train/106",
+        "geometry/train/108",
+        "geometry/train/110",
+        "geometry/train/151",
+        "geometry/train/165",
+        "geometry/train/187",
+        "geometry/train/267",
+        "geometry/train/336",
+        "geometry/train/35",
+        "geometry/train/371",
+        "geometry/train/379",
+        "geometry/train/390",
+        "geometry/train/432",
+        "geometry/train/448",
+        "geometry/train/542",
+        "geometry/train/548",
+        "geometry/train/597",
+        "geometry/train/623",
+        "geometry/train/679",
+        "geometry/train/690",
+        "geometry/train/741",
+        "geometry/train/750",
+        "intermediate_algebra/train/1011",
+        "intermediate_algebra/train/1201",
+        "intermediate_algebra/train/1221",
+        "intermediate_algebra/train/1229",
+        "intermediate_algebra/train/1232",
+        "intermediate_algebra/train/204",
+        "intermediate_algebra/train/23",
+        "intermediate_algebra/train/418",
+        "intermediate_algebra/train/573",
+        "intermediate_algebra/train/584",
+        "intermediate_algebra/train/617",
+        "intermediate_algebra/train/64",
+        "intermediate_algebra/train/684",
+        "intermediate_algebra/train/700",
+        "intermediate_algebra/train/739",
+        "intermediate_algebra/train/793",
+        "intermediate_algebra/train/845",
+        "intermediate_algebra/train/893",
+        "intermediate_algebra/train/894",
+        "intermediate_algebra/train/944",
+        "number_theory/train/105",
+        "number_theory/train/153",
+        "number_theory/train/239",
+        "number_theory/train/26",
+        "number_theory/train/264",
+        "number_theory/train/299",
+        "number_theory/train/317",
+        "number_theory/train/425",
+        "number_theory/train/489",
+        "number_theory/train/492",
+        "number_theory/train/51",
+        "number_theory/train/6",
+        "number_theory/train/69",
+        "number_theory/train/704",
+        "number_theory/train/763",
+        "number_theory/train/778",
+        "number_theory/train/801",
+        "number_theory/train/828",
+        "number_theory/train/839",
+        "number_theory/train/845",
+        "prealgebra/train/1008",
+        "prealgebra/train/1010",
+        "prealgebra/train/1015",
+        "prealgebra/train/1016",
+        "prealgebra/train/1023",
+        "prealgebra/train/1032",
+        "prealgebra/train/1166",
+        "prealgebra/train/1172",
+        "prealgebra/train/1184",
+        "prealgebra/train/1197",
+        "prealgebra/train/193",
+        "prealgebra/train/261",
+        "prealgebra/train/272",
+        "prealgebra/train/299",
+        "prealgebra/train/329",
+        "prealgebra/train/520",
+        "prealgebra/train/552",
+        "prealgebra/train/610",
+        "prealgebra/train/660",
+        "prealgebra/train/670",
+        "prealgebra/train/801",
+        "prealgebra/train/815",
+        "prealgebra/train/854",
+        "prealgebra/train/947",
+        "precalculus/train/109",
+        "precalculus/train/137",
+        "precalculus/train/268",
+        "precalculus/train/275",
+        "precalculus/train/277",
+        "precalculus/train/370",
+        "precalculus/train/377",
+        "precalculus/train/394",
+        "precalculus/train/402",
+        "precalculus/train/405",
+        "precalculus/train/415",
+        "precalculus/train/442",
+        "precalculus/train/443",
+        "precalculus/train/467",
+        "precalculus/train/576",
+        "precalculus/train/582",
+        "precalculus/train/641",
+        "precalculus/train/658",
+        "precalculus/train/86",
+        "precalculus/train/92"
+      ]
+    },
+    "validation": {
+      "questions": 51,
+      "nodes": 102,
+      "positives": 22,
+      "question_ids": [
+        "algebra/train/1231",
+        "algebra/train/1640",
+        "algebra/train/208",
+        "algebra/train/35",
+        "algebra/train/658",
+        "algebra/train/707",
+        "counting_and_probability/train/15",
+        "counting_and_probability/train/523",
+        "counting_and_probability/train/63",
+        "counting_and_probability/train/713",
+        "counting_and_probability/train/721",
+        "counting_and_probability/train/9",
+        "geometry/train/134",
+        "geometry/train/279",
+        "geometry/train/586",
+        "geometry/train/824",
+        "geometry/train/85",
+        "intermediate_algebra/train/1092",
+        "intermediate_algebra/train/1103",
+        "intermediate_algebra/train/1128",
+        "intermediate_algebra/train/1259",
+        "intermediate_algebra/train/224",
+        "intermediate_algebra/train/251",
+        "intermediate_algebra/train/395",
+        "intermediate_algebra/train/734",
+        "intermediate_algebra/train/857",
+        "number_theory/train/114",
+        "number_theory/train/138",
+        "number_theory/train/177",
+        "number_theory/train/181",
+        "number_theory/train/202",
+        "number_theory/train/302",
+        "number_theory/train/509",
+        "number_theory/train/561",
+        "number_theory/train/630",
+        "number_theory/train/761",
+        "number_theory/train/834",
+        "prealgebra/train/41",
+        "prealgebra/train/453",
+        "prealgebra/train/480",
+        "prealgebra/train/683",
+        "prealgebra/train/686",
+        "prealgebra/train/708",
+        "prealgebra/train/730",
+        "precalculus/train/143",
+        "precalculus/train/40",
+        "precalculus/train/559",
+        "precalculus/train/622",
+        "precalculus/train/63",
+        "precalculus/train/636",
+        "precalculus/train/80"
+      ]
+    },
+    "test": {
+      "questions": 52,
+      "nodes": 104,
+      "positives": 10,
+      "question_ids": [
+        "algebra/train/1288",
+        "algebra/train/1586",
+        "algebra/train/249",
+        "algebra/train/29",
+        "algebra/train/472",
+        "counting_and_probability/train/143",
+        "counting_and_probability/train/202",
+        "counting_and_probability/train/401",
+        "counting_and_probability/train/413",
+        "counting_and_probability/train/474",
+        "counting_and_probability/train/505",
+        "counting_and_probability/train/584",
+        "counting_and_probability/train/720",
+        "counting_and_probability/train/769",
+        "geometry/train/223",
+        "geometry/train/305",
+        "geometry/train/37",
+        "geometry/train/487",
+        "geometry/train/710",
+        "geometry/train/725",
+        "geometry/train/819",
+        "geometry/train/840",
+        "geometry/train/851",
+        "intermediate_algebra/train/1031",
+        "intermediate_algebra/train/1193",
+        "intermediate_algebra/train/1233",
+        "intermediate_algebra/train/311",
+        "intermediate_algebra/train/328",
+        "intermediate_algebra/train/408",
+        "intermediate_algebra/train/470",
+        "intermediate_algebra/train/628",
+        "intermediate_algebra/train/659",
+        "number_theory/train/175",
+        "number_theory/train/55",
+        "number_theory/train/556",
+        "number_theory/train/714",
+        "number_theory/train/847",
+        "prealgebra/train/1001",
+        "prealgebra/train/120",
+        "prealgebra/train/392",
+        "prealgebra/train/571",
+        "prealgebra/train/625",
+        "prealgebra/train/857",
+        "precalculus/train/134",
+        "precalculus/train/237",
+        "precalculus/train/448",
+        "precalculus/train/470",
+        "precalculus/train/486",
+        "precalculus/train/53",
+        "precalculus/train/619",
+        "precalculus/train/683",
+        "precalculus/train/738"
+      ]
+    }
+  }
+}

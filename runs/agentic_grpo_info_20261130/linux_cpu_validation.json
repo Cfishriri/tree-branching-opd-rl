@@ -1,0 +1,272 @@
+{
+  "hostname": "cs-c58a3-afbe0-server",
+  "device": "cpu",
+  "cuda_visible_devices": "",
+  "release": "/root/data2/w2s_mvp/releases/agentic_grpo_info_20261130_v1",
+  "command": [
+    "/root/data2/w2s_mvp/.venv-agentic/bin/python-agentic-grpo-info",
+    "-m",
+    "pytest",
+    "-q",
+    "-rs",
+    "-p",
+    "no:cacheprovider",
+    "--basetemp",
+    "/root/data2/w2s_mvp/tmp/agentic_grpo_info_task2_linux_pytest_fixture_root",
+    "/root/data2/w2s_mvp/releases/agentic_grpo_info_20261130_v1/tests/test_agentic_grpo_info.py",
+    "/root/data2/w2s_mvp/releases/agentic_grpo_info_20261130_v1/tests/test_agentic_cluster.py",
+    "/root/data2/w2s_mvp/releases/agentic_grpo_info_20261130_v1/tests/test_agentic_mve.py",
+    "/root/data2/w2s_mvp/releases/agentic_grpo_info_20261130_v1/tests/test_agentic_planner_cleanup.py",
+    "/root/data2/w2s_mvp/releases/agentic_grpo_info_20261130_v1/tests/test_agentic_queue.py",
+    "/root/data2/w2s_mvp/releases/agentic_grpo_info_20261130_v1/tests/test_agentic_v2.py",
+    "/root/data2/w2s_mvp/releases/agentic_grpo_info_20261130_v1/tests/test_agentic_v2_confirm_continuation.py",
+    "/root/data2/w2s_mvp/releases/agentic_grpo_info_20261130_v1/tests/test_agentic_v2_pipeline.py",
+    "/root/data2/w2s_mvp/releases/agentic_grpo_info_20261130_v1/tests/test_agentic_v2_resume.py",
+    "/root/data2/w2s_mvp/releases/agentic_grpo_info_20261130_v1/tests/test_gpu_admission.py",
+    "/root/data2/w2s_mvp/releases/agentic_grpo_info_20261130_v1/tests/test_gpu_queue.py",
+    "/root/data2/w2s_mvp/releases/agentic_grpo_info_20261130_v1/tests/test_parallel_batch.py",
+    "/root/data2/w2s_mvp/releases/agentic_grpo_info_20261130_v1/tests/test_scorer_handoff.py",
+    "/root/data2/w2s_mvp/releases/agentic_grpo_info_20261130_v1/tests/test_gate_queue.py"
+  ],
+  "exit_code": 0,
+  "passed": 351,
+  "skipped": 0,
+  "pytest_log": "/root/data2/w2s_mvp/runs/agentic_grpo_info_pilot_20261130_v1/cpu_validation_fixture_root/pytest_linux.log",
+  "pytest_log_sha256": "86244067593f4eb353fbcc388a14fe87c2cb2a64d4b514fa96f070fbd65c0527",
+  "includes_all_windows_posix_skips": true,
+  "includes_V1_V2_regressions": true,
+  "source_unchanged": true,
+  "gate_passed": true,
+  "fixture_files": [
+    {
+      "path": "/root/data2/w2s_mvp/runs/agentic_grpo_info_pilot_20261130_v1/cpu_validation_fixture_root/fixture_workdir/runs/agentic_v2_20261129/remote_raw_done_probe.json",
+      "sha256": "5be582c08a6ced4ccc2bc1abfa97d8789441084886b005e44a23451025025897"
+    },
+    {
+      "path": "/root/data2/w2s_mvp/runs/agentic_grpo_info_pilot_20261130_v1/cpu_validation_fixture_root/fixture_workdir/runs/agentic_v2_20261129/remote_raw_done_policy_probe_v2.json",
+      "sha256": "049707da1d323d5c88eaec40d2b69cf0da3f9e88ff0a4d2ba5ca778729223b30"
+    }
+  ],
+  "fixture_working_directory": "/root/data2/w2s_mvp/runs/agentic_grpo_info_pilot_20261130_v1/cpu_validation_fixture_root/fixture_workdir",
+  "tests_source_directory": "/root/data2/w2s_mvp/releases/agentic_grpo_info_20261130_v1",
+  "corrected_harness_only": true,
+  "production_experiment_retried": false,
+  "previous_invocation": {
+    "directory": "/root/data2/w2s_mvp/runs/agentic_grpo_info_pilot_20261130_v1/cpu_validation",
+    "exit_code": 1,
+    "passed": 350,
+    "failed": 1,
+    "skipped": 0,
+    "pytest_log_sha256": "16abf9557456651d5501c138f6205f3d3543827850312fd534a638c5052b6608",
+    "reason": "Historical V2 JSON fixtures omitted from release payload; immutable release unchanged"
+  },
+  "second_invocation": {
+    "directory": "/root/data2/w2s_mvp/runs/agentic_grpo_info_pilot_20261130_v1/cpu_validation_fixture_complete",
+    "exit_code": 1,
+    "passed": 329,
+    "errors": 22,
+    "skipped": 0,
+    "pytest_log_sha256": "493677ed4526e5e5f4f4c218b40019d525f6dc0b63888f64893e154fdffa060d",
+    "reason": "Legacy test fixtures also copy relative source paths; complete immutable source view now provided"
+  },
+  "source_view": "symlinks to unchanged release top-level entries, excluding the isolated runs fixtures",
+  "real_smoke_pool.json": {
+    "exit_code": 0,
+    "log": "/root/data2/w2s_mvp/runs/agentic_grpo_info_pilot_20261130_v1/cpu_validation_fixture_root/real_smoke_pool.json.log",
+    "command": [
+      "/root/data2/w2s_mvp/.venv-agentic/bin/python-agentic-grpo-info",
+      "/root/data2/w2s_mvp/releases/agentic_grpo_info_20261130_v1/runs/agentic_grpo_info_20261130/linux_smoke_task2.py",
+      "/root/data2/w2s_mvp/runs/agentic_grpo_info_pilot_20261130_v1/assets/prereq_forensics_v4.json",
+      "/root/data2/w2s_mvp/runs/agentic_grpo_info_pilot_20261130_v1/cpu_validation_fixture_root/real_smoke_pool.json"
+    ],
+    "receipt": {
+      "device": "cpu",
+      "samples": [
+        {
+          "task_id": "train/look_at_obj_in_light-Book-None-DeskLamp-316/trial_T20190908_101923_519368",
+          "task_type": "look_at_obj_in_light",
+          "successful_native_terminal_lengths": [
+            3,
+            3,
+            3,
+            3
+          ],
+          "full_depth_lengths": [
+            50,
+            50,
+            50,
+            50
+          ],
+          "replay_depth": 16,
+          "unique_generation_events": 152,
+          "final_reward_matches_ever_success": true
+        },
+        {
+          "task_id": "train/pick_and_place_simple-SprayBottle-None-CounterTop-417/trial_T20190909_091308_390069",
+          "task_type": "pick_and_place_simple",
+          "successful_native_terminal_lengths": [
+            4,
+            4,
+            4,
+            4
+          ],
+          "full_depth_lengths": [
+            50,
+            50,
+            50,
+            50
+          ],
+          "replay_depth": 16,
+          "unique_generation_events": 152,
+          "final_reward_matches_ever_success": true
+        },
+        {
+          "task_id": "train/pick_clean_then_place_in_recep-Tomato-None-Microwave-12/trial_T20190906_220634_241690",
+          "task_type": "pick_clean_then_place_in_recep",
+          "successful_native_terminal_lengths": [
+            7,
+            7,
+            7,
+            7
+          ],
+          "full_depth_lengths": [
+            50,
+            50,
+            50,
+            50
+          ],
+          "replay_depth": 16,
+          "unique_generation_events": 152,
+          "final_reward_matches_ever_success": true
+        },
+        {
+          "task_id": "train/pick_cool_then_place_in_recep-Apple-None-Microwave-12/trial_T20190911_003046_688848",
+          "task_type": "pick_cool_then_place_in_recep",
+          "successful_native_terminal_lengths": [
+            7,
+            7,
+            7,
+            7
+          ],
+          "full_depth_lengths": [
+            50,
+            50,
+            50,
+            50
+          ],
+          "replay_depth": 16,
+          "unique_generation_events": 152,
+          "final_reward_matches_ever_success": true
+        },
+        {
+          "task_id": "train/pick_heat_then_place_in_recep-Egg-None-CounterTop-12/trial_T20190908_215643_953236",
+          "task_type": "pick_heat_then_place_in_recep",
+          "successful_native_terminal_lengths": [
+            6,
+            6,
+            6,
+            6
+          ],
+          "full_depth_lengths": [
+            50,
+            50,
+            50,
+            50
+          ],
+          "replay_depth": 16,
+          "unique_generation_events": 152,
+          "final_reward_matches_ever_success": true
+        },
+        {
+          "task_id": "train/pick_two_obj_and_place-AlarmClock-None-Desk-316/trial_T20190909_091102_448579",
+          "task_type": "pick_two_obj_and_place",
+          "successful_native_terminal_lengths": [
+            8,
+            8,
+            8,
+            8
+          ],
+          "full_depth_lengths": [
+            50,
+            50,
+            50,
+            50
+          ],
+          "replay_depth": 16,
+          "unique_generation_events": 152,
+          "final_reward_matches_ever_success": true
+        }
+      ],
+      "mapping_measurements": 1388,
+      "libdownward_unique_counts": [
+        1
+      ],
+      "active_unique_counts": [
+        1
+      ],
+      "final_pool_metrics": {
+        "active_pddl_envs": 0,
+        "idle_pddl_envs": 1,
+        "pddl_library_mappings": 1
+      },
+      "gate_passed": true,
+      "evidence_boundary": "Real frozen train_smoke envs; deterministic test actors, no model inference or training"
+    },
+    "source_log_sha256": "d3a9eff6c66d598a560cbe5176a50eb3937bbfef524a92801350efc7aefcb53f",
+    "artifact_recovered_from_stdout": false,
+    "original_expected_file_missing": true,
+    "recovery_scope": "No smoke rerun; original release/task JSON matched stdout and relocated unchanged to canonical output"
+  },
+  "qwen3_checkpoint.json": {
+    "exit_code": 0,
+    "command": [
+      "/root/data2/w2s_mvp/.venv-agentic/bin/python-agentic-grpo-info",
+      "-c",
+      "import json; from pathlib import Path; namespace={'__file__':'/root/data2/w2s_mvp/releases/agentic_grpo_info_20261130_v1/runs/agentic_grpo_info_20261130/cpu_science_task2_receipt.py','__name__':'__main__'}; exec(compile('\"\"\"Measured tiny Qwen3 checkpoint/full-logits equality, on CPU only.\"\"\"\\nimport json,runpy,sys\\nfrom pathlib import Path\\nROOT=Path(__file__).resolve().parents[2]\\nsys.path.insert(0,str(ROOT))\\nimport torch,transformers\\nfrom w2s.agentic_grpo_info.gradients import GradientEvaluator,attach_lora,weight_manifest\\ntorch.set_num_threads(1)\\nh=runpy.run_path(str(ROOT/\\'tests/test_agentic_grpo_info.py\\'))\\nmodel=h[\\'tiny_model\\'](); ids=torch.tensor([[1,2,3,4]])\\nwith torch.no_grad(): original=model(input_ids=ids).logits.clone()\\nattach_lora(model)\\nwith torch.no_grad(): adapted=model(input_ids=ids).logits.clone()\\nbefore=weight_manifest(model); e=h[\\'event\\'](model,3)\\nparams=sorted((n,p) for n,p in model.named_parameters() if n.endswith(\\'.B\\'))\\nids=torch.tensor([e.prompt_ids+e.raw_token_ids]); start=len(e.prompt_ids)-1\\nlp=(model(input_ids=ids,use_cache=False).logits[0,start:-1].float()/.8).log_softmax(-1)\\nlp.gather(1,torch.tensor(e.raw_token_ids)[:,None]).sum().backward()\\nbaseline=torch.cat([p.grad.flatten().clone() for _,p in params])\\nevaluator=GradientEvaluator(model); actual=evaluator.coefficients([e],{e.event_id:1})\\nresult=dict(device=\\'cpu\\',torch=torch.__version__,transformers=transformers.__version__,\\n    actual_Qwen3=True,policy_logits_bitwise_equal=torch.equal(original,adapted),\\n    checkpoint_vs_full_logits_max_absolute_error=float((actual-baseline).abs().max()),\\n    B_gradient_norm=float(actual.norm()),B_gradient_coordinates=actual.numel(),\\n    A_nonzero_gradient_coordinates=sum(int(torch.count_nonzero(p.grad)) for n,p in model.named_parameters() if n.endswith(\\'.A\\')),\\n    checkpoint_off_after_measurement=not model.is_gradient_checkpointing,\\n    eval_restored=not model.training,use_cache_unchanged=model.config.use_cache,\\n    weights_unchanged=weight_manifest(model)==before,logits_to_keep=evaluator.last_logits_only)\\nresult[\\'gate_passed\\']=all(result[k] for k in (\\'policy_logits_bitwise_equal\\',\\'checkpoint_off_after_measurement\\',\\n    \\'eval_restored\\',\\'use_cache_unchanged\\',\\'weights_unchanged\\',\\'logits_to_keep\\')) and result[\\'checkpoint_vs_full_logits_max_absolute_error\\']<1e-6 and result[\\'B_gradient_norm\\']>0 and result[\\'A_nonzero_gradient_coordinates\\']==0\\n','/root/data2/w2s_mvp/releases/agentic_grpo_info_20261130_v1/runs/agentic_grpo_info_20261130/cpu_science_task2_receipt.py','exec'),namespace); result=namespace['result']; assert result['gate_passed']; Path('/root/data2/w2s_mvp/runs/agentic_grpo_info_pilot_20261130_v1/cpu_validation_fixture_root/qwen3_checkpoint.json').write_text(json.dumps(result,indent=2)+chr(10)); print(json.dumps(result))"
+    ],
+    "log": "/root/data2/w2s_mvp/runs/agentic_grpo_info_pilot_20261130_v1/cpu_validation_fixture_root/qwen3_checkpoint.json.log",
+    "receipt": {
+      "device": "cpu",
+      "torch": "2.8.0+cu128",
+      "transformers": "4.57.6",
+      "actual_Qwen3": true,
+      "policy_logits_bitwise_equal": true,
+      "checkpoint_vs_full_logits_max_absolute_error": 0.0,
+      "B_gradient_norm": 1.156319260597229,
+      "B_gradient_coordinates": 384,
+      "A_nonzero_gradient_coordinates": 0,
+      "checkpoint_off_after_measurement": true,
+      "eval_restored": true,
+      "use_cache_unchanged": true,
+      "weights_unchanged": true,
+      "logits_to_keep": true,
+      "gate_passed": true
+    },
+    "source_log_sha256": "ca47e9112bf9a7c927c9d6de19bcc1ad619fcd213b337229ccfe51baf4839da7",
+    "elapsed_seconds": 23.44155378965661
+  },
+  "smoke_artifact_relocation": {
+    "original_path": "/root/data2/w2s_mvp/releases/agentic_grpo_info_20261130_v1/task",
+    "canonical_path": "/root/data2/w2s_mvp/runs/agentic_grpo_info_pilot_20261130_v1/cpu_validation_fixture_root/real_smoke_pool.json",
+    "sha256": "1fe327571d6f4e2d88cdc7d12e0b3f5a0ab83f486efd9cb328e08670f32a0eb9",
+    "content_matches_successful_stdout": true,
+    "reason": "Helper read mutable sys.argv at final write; output observed at release/task",
+    "no_scientific_rerun": true,
+    "original_frozen_sources_unchanged": true
+  },
+  "qwen_output_path_frozen_before_imports": true,
+  "immutable_release_unchanged": true,
+  "historical_stop_files_unchanged": true,
+  "gpu_started": false,
+  "queue_started": false,
+  "completed_at_beijing": "2026-11-30T16:01:01.949507+08:00",
+  "artifact_sha256": {
+    "cpu_validation_progress.json": "6577fa7d2de610e5b3229b4db07aa7a40d9a86ec6223cb7ae7bf529e630eb1a2",
+    "smoke_artifact_relocation.json": "cb094696f2cf303d8fb077dfa64be1a7689e4c94b8afa5e08c0ceef5f6c03573",
+    "qwen3_checkpoint.json.log": "ca47e9112bf9a7c927c9d6de19bcc1ad619fcd213b337229ccfe51baf4839da7",
+    "qwen3_checkpoint.json": "fcaf5233d20075cea7b7b6d3799d3a5c4feb5e1da7ff5684927377ee8f8398dc",
+    "real_smoke_pool.json.log": "d3a9eff6c66d598a560cbe5176a50eb3937bbfef524a92801350efc7aefcb53f",
+    "pytest_linux.log": "86244067593f4eb353fbcc388a14fe87c2cb2a64d4b514fa96f070fbd65c0527",
+    "real_smoke_pool.json": "1fe327571d6f4e2d88cdc7d12e0b3f5a0ab83f486efd9cb328e08670f32a0eb9"
+  }
+}

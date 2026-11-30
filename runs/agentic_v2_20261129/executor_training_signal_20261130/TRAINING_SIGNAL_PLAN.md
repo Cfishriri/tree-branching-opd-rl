@@ -1,0 +1,31 @@
+# 同一节点续路成败差异：离线审计计划
+
+工作日：2026-11-30（Asia/Shanghai）。只读确认集900条记录；不运行模型、环境或新实验。mode=validate；verification=ANALYZED。此计划在正式分组统计前落盘。
+
+本分析与h=12选择均为查看既有结果后的探索，不是预注册。h12只定义辅助有限视界观察目标，原任务路径预算仍为L=50；不扫描多个h挑结果。执行器训练审计同时报告全部首动作和有效首动作两版，因为INVALID/空转本身也是潜在负反馈。若原生raw_env_done失败存在，不满12也作为有限窗0；普通done与本地上限不作原生失败。
+
+最终主标签采用原协议根深度L=50：成功端点为1；完整50动作且local_step_limit_reached、y=0为task_budget_0；其他未成功端点一律censored。同exactprefix下1对task_budget_0为L50观测mixed，分全部/有效首动作、不同/相同first action及深度支持量；该0是原任务路径预算未成功，不是吸收失败。L50主标签追加是恢复原实验任务预算，不是扫描多h；h12降为辅助短程。等train_gen_tokens的GRPO采样信息是后续研究目标，现有首成功停止样本不能恢复固定G全对/混合/全错分布，也不能证明训练收益。
+
+## 已核验数据语义
+
+确认集7220保存分支：public_success=431；public_cycle=3762；fork_prefix=1299；abandon_branch=605；local_step_limit=549；exploration_exhausted=355；horizon=219。所有success均y=1、raw_env_done=true且被提交；其余均y=0、raw_env_done=false，local_step_limit仅表示本地50步上限。
+
+冻结task2_release.tar.gz中的tree_runner.py SHA-256为18aabbb68e5582f1990f2884a5ea7bbbe6f925e91a0e60cc16e57e04d1405569；env_adapter.py为e0534e8b60611908c1bcbf7446852d2559c15a77495a748e67ce63d4dde7c6ab，与确认manifest匹配。branch.y来自分支封存时环境won，而非未来可达成功概率。故y=0只是记录端点未成功，不能自动作为不可成功或充分rollout后的负例。
+
+fork_prefix是展开祖先；horizon和exploration_exhausted是悬置/预算截断；abandon/public_cycle是控制与启发式终止；local_step_limit是路径长度截断。成功早停可能使第二候选没有被执行。suspended分支可被恢复并继续追加，所以最终branches并非所有中途快照的事件日志。
+
+## 可以恢复的分组与不能恢复的因果
+
+以task_id、seed与exact动作前缀识别共同历史环境节点，核验共享公开step一致；不以obs签名把不同历史混成同一节点。组内候选后缀记录first action、完整suffix长度、原始终止原因、y/raw_env_done、source line、branch_id、unit_id及动作/观察证据索引。root单列，非根分开；按臂内和跨臂分别讨论。
+
+跨臂、跨重启的同exact prefix可以有相同环境公开历史，但控制器world/search/resource输入可能不同；组内不同续路不等于同次fork候选或同采样策略。现有确认是架构X，本五臂actor不接N_Y全局发现图；仍不能由此认定同控制器输入或相同采样随机状态。
+
+没有events.jsonl，无法确证每条续路的实际fork归属/执行先后、重建逐E完整候选池、保证候选后缀预算公平或解释控制器理由。任何success对non-success组必须保留非成功侧删失状态；本次不产可直接用于训练的确证负标签。
+
+## 去重准备与待科研锁定
+
+先期只读核查：7220记录包含6271唯一完整动作路径、949重复路径记录；1328唯一路径是其他保存路径的严格祖先；同exact路径y标签冲突为0。正式续路端点使用最大保存路径、排除纯祖先复制；保留被排除记录及终止原因供追溯。
+
+科研锁定三层：①严格终局：raw_env_done且y=1为成功、raw_env_done且y=0为确证终局负；②h=12固定续路窗：12步内成功为1，实际走满12但窗内没有成功为budgeted0，不满12又未成功为censored；③最大端点观察成功对非成功，非成功stop_reason分列。budgeted0只是在本采样续路12步窗未成功，不是吸收失败或动作无价值。
+
+每个最大端点的非叶exact prefix可建续路组，h12截断suffix再次去重；同一suffix的多个来源保留证据但不加样本数。first action分有效（父admissible中且非INVALID、后继非Nothing happens.）与无效；主要mixed统计使用有效first续路，所有续路另存用于敏感性。区分不同first action的成败差异、同first action不同后缀的成败差异，不将它们视为IID重采样。within-arm为主、跨臂pooled仅补充；root、非root、depth≥6及episode/task/scene支持量分别统计；嵌套prefix不作独立样本或有效训练样本量。

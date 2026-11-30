@@ -1,0 +1,19 @@
+{
+  "passed": true,
+  "independent_episode_recomputations": 900,
+  "metrics_checked": [
+    "unique_history_edges",
+    "valid_unique_public_views_excluding_root",
+    "valid_unique_public_transitions",
+    "multi_valid_action_prefix_nodes"
+  ],
+  "source_line_hashes_checked": 900,
+  "utf8_checked": true,
+  "browser": {
+    "passed": true,
+    "subset_task_type_states": 14,
+    "method": "Real headless Microsoft Edge file page; click/change events and exact cell check; no screenshot"
+  },
+  "html_sha256": "546e80b115cf162ad43c3150d2514824da00de8ce6856909fc9fa615ef4497d0",
+  "scope": "Recorded outputs only, no model/environment rerun"
+}

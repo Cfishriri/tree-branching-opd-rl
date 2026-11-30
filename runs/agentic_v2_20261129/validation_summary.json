@@ -1,0 +1,80 @@
+{
+  "passed": 668,
+  "skipped": 12,
+  "failed": 0,
+  "errors": 0,
+  "pytest_seconds": 148.52,
+  "exit_code": 0,
+  "command": "PYTHONUTF8=1 .venv/Scripts/python.exe -m pytest tests -q --junitxml=runs/agentic_v2_20261129/pytest_full_utf8.xml",
+  "agentic_passed": 186,
+  "agentic_by_file": {
+    "tests.test_agentic_cluster": 9,
+    "tests.test_agentic_mve": 61,
+    "tests.test_agentic_planner_cleanup": 3,
+    "tests.test_agentic_queue": 61,
+    "tests.test_agentic_v2": 36,
+    "tests.test_agentic_v2_pipeline": 16
+  },
+  "skipped_tests": [
+    {
+      "classname": "tests.test_gpu_admission",
+      "name": "test_linux_child_keeps_parent_flock_without_relocking",
+      "reason": "Real Linux inherited file descriptions"
+    },
+    {
+      "classname": "tests.test_gpu_queue",
+      "name": "test_duplicate_queue_lock_is_rejected",
+      "reason": "Linux advisory locks"
+    },
+    {
+      "classname": "tests.test_gpu_queue",
+      "name": "test_dispatch_waits_then_runs_or_stops_on_failure[False-False]",
+      "reason": "Real Linux subprocess and flock integration"
+    },
+    {
+      "classname": "tests.test_gpu_queue",
+      "name": "test_dispatch_waits_then_runs_or_stops_on_failure[False-True]",
+      "reason": "Real Linux subprocess and flock integration"
+    },
+    {
+      "classname": "tests.test_gpu_queue",
+      "name": "test_dispatch_waits_then_runs_or_stops_on_failure[True-False]",
+      "reason": "Real Linux subprocess and flock integration"
+    },
+    {
+      "classname": "tests.test_gpu_queue",
+      "name": "test_dispatch_waits_then_runs_or_stops_on_failure[True-True]",
+      "reason": "Real Linux subprocess and flock integration"
+    },
+    {
+      "classname": "tests.test_parallel_batch",
+      "name": "test_parallel_workers_use_distinct_devices_and_failures_are_recorded[False]",
+      "reason": "Linux subprocess inherited flock"
+    },
+    {
+      "classname": "tests.test_parallel_batch",
+      "name": "test_parallel_workers_use_distinct_devices_and_failures_are_recorded[True]",
+      "reason": "Linux subprocess inherited flock"
+    },
+    {
+      "classname": "tests.test_parallel_batch",
+      "name": "test_busy_gpu_prevents_any_launch",
+      "reason": "Linux subprocess inherited flock"
+    },
+    {
+      "classname": "tests.test_parallel_batch",
+      "name": "test_final_gpu_recheck_blocks_one_job_but_reaps_started_worker",
+      "reason": "Linux subprocess inherited flock"
+    },
+    {
+      "classname": "tests.test_parallel_batch",
+      "name": "test_explicit_concurrent_admission_keeps_gpu_locks_and_default_global_exclusion",
+      "reason": "Linux subprocess inherited flock"
+    },
+    {
+      "classname": "tests.test_scorer_handoff",
+      "name": "test_one_shot_handoff_launches_real_cpu_child_under_isolated_locks",
+      "reason": "Linux flock and server path contract"
+    }
+  ]
+}

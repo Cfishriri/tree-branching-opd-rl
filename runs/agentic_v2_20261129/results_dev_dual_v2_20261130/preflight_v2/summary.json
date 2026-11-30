@@ -1,0 +1,288 @@
+{
+  "arms": {
+    "N_X": {
+      "n": 6,
+      "Y_commit": 0.3333333333333333,
+      "Y_any": 0.3333333333333333,
+      "public_success_rate": 0.3333333333333333,
+      "selector_regret": 0.0,
+      "mean_E": 109.0,
+      "K_eff": [],
+      "first_success_E": [
+        11,
+        3
+      ],
+      "costs": {
+        "live_steps": 654,
+        "spec_steps": 0,
+        "replay_steps": 0,
+        "reset_calls": 42,
+        "executor_seconds": 701.5672909729183,
+        "controller_seconds": 0.0,
+        "wall_seconds": 808.9824708160013
+      },
+      "task_types": {
+        "pick_and_place_simple": {
+          "n": 1,
+          "Y_commit": 0.0
+        },
+        "look_at_obj_in_light": {
+          "n": 1,
+          "Y_commit": 1.0
+        },
+        "pick_clean_then_place_in_recep": {
+          "n": 1,
+          "Y_commit": 0.0
+        },
+        "pick_heat_then_place_in_recep": {
+          "n": 1,
+          "Y_commit": 0.0
+        },
+        "pick_cool_then_place_in_recep": {
+          "n": 1,
+          "Y_commit": 1.0
+        },
+        "pick_two_obj_and_place": {
+          "n": 1,
+          "Y_commit": 0.0
+        }
+      }
+    },
+    "T_rule": {
+      "n": 6,
+      "Y_commit": 0.3333333333333333,
+      "Y_any": 0.3333333333333333,
+      "public_success_rate": 0.3333333333333333,
+      "selector_regret": 0.0,
+      "mean_E": 109.0,
+      "K_eff": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "first_success_E": [
+        3,
+        11
+      ],
+      "costs": {
+        "live_steps": 548,
+        "spec_steps": 106,
+        "replay_steps": 213,
+        "reset_calls": 45,
+        "executor_seconds": 721.541587783955,
+        "controller_seconds": 0.0,
+        "wall_seconds": 840.5715137976222
+      },
+      "task_types": {
+        "pick_and_place_simple": {
+          "n": 1,
+          "Y_commit": 0.0
+        },
+        "look_at_obj_in_light": {
+          "n": 1,
+          "Y_commit": 1.0
+        },
+        "pick_clean_then_place_in_recep": {
+          "n": 1,
+          "Y_commit": 0.0
+        },
+        "pick_heat_then_place_in_recep": {
+          "n": 1,
+          "Y_commit": 0.0
+        },
+        "pick_cool_then_place_in_recep": {
+          "n": 1,
+          "Y_commit": 1.0
+        },
+        "pick_two_obj_and_place": {
+          "n": 1,
+          "Y_commit": 0.0
+        }
+      }
+    },
+    "H4": {
+      "n": 6,
+      "Y_commit": 0.3333333333333333,
+      "Y_any": 0.3333333333333333,
+      "public_success_rate": 0.3333333333333333,
+      "selector_regret": 0.0,
+      "mean_E": 109.0,
+      "K_eff": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "first_success_E": [
+        3,
+        11
+      ],
+      "costs": {
+        "live_steps": 397,
+        "spec_steps": 257,
+        "replay_steps": 294,
+        "reset_calls": 56,
+        "executor_seconds": 713.7473303964362,
+        "controller_seconds": 0.0,
+        "wall_seconds": 862.8427477711812
+      },
+      "task_types": {
+        "pick_and_place_simple": {
+          "n": 1,
+          "Y_commit": 0.0
+        },
+        "look_at_obj_in_light": {
+          "n": 1,
+          "Y_commit": 1.0
+        },
+        "pick_clean_then_place_in_recep": {
+          "n": 1,
+          "Y_commit": 0.0
+        },
+        "pick_heat_then_place_in_recep": {
+          "n": 1,
+          "Y_commit": 0.0
+        },
+        "pick_cool_then_place_in_recep": {
+          "n": 1,
+          "Y_commit": 1.0
+        },
+        "pick_two_obj_and_place": {
+          "n": 1,
+          "Y_commit": 0.0
+        }
+      }
+    },
+    "D3_1B": {
+      "n": 6,
+      "Y_commit": 0.3333333333333333,
+      "Y_any": 0.3333333333333333,
+      "public_success_rate": 0.3333333333333333,
+      "selector_regret": 0.0,
+      "mean_E": 109.0,
+      "K_eff": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "first_success_E": [
+        3,
+        11
+      ],
+      "costs": {
+        "live_steps": 381,
+        "spec_steps": 273,
+        "replay_steps": 373,
+        "reset_calls": 55,
+        "executor_seconds": 729.2521454882808,
+        "controller_seconds": 105.02948702080175,
+        "wall_seconds": 981.369999687653
+      },
+      "task_types": {
+        "pick_and_place_simple": {
+          "n": 1,
+          "Y_commit": 0.0
+        },
+        "look_at_obj_in_light": {
+          "n": 1,
+          "Y_commit": 1.0
+        },
+        "pick_clean_then_place_in_recep": {
+          "n": 1,
+          "Y_commit": 0.0
+        },
+        "pick_heat_then_place_in_recep": {
+          "n": 1,
+          "Y_commit": 0.0
+        },
+        "pick_cool_then_place_in_recep": {
+          "n": 1,
+          "Y_commit": 1.0
+        },
+        "pick_two_obj_and_place": {
+          "n": 1,
+          "Y_commit": 0.0
+        }
+      }
+    },
+    "D_no_fork": {
+      "n": 6,
+      "Y_commit": 0.3333333333333333,
+      "Y_any": 0.3333333333333333,
+      "public_success_rate": 0.3333333333333333,
+      "selector_regret": 0.0,
+      "mean_E": 109.0,
+      "K_eff": [],
+      "first_success_E": [
+        11,
+        3
+      ],
+      "costs": {
+        "live_steps": 654,
+        "spec_steps": 0,
+        "replay_steps": 0,
+        "reset_calls": 44,
+        "executor_seconds": 702.3777511436492,
+        "controller_seconds": 161.48290690267459,
+        "wall_seconds": 977.0255879550241
+      },
+      "task_types": {
+        "pick_and_place_simple": {
+          "n": 1,
+          "Y_commit": 0.0
+        },
+        "look_at_obj_in_light": {
+          "n": 1,
+          "Y_commit": 1.0
+        },
+        "pick_clean_then_place_in_recep": {
+          "n": 1,
+          "Y_commit": 0.0
+        },
+        "pick_heat_then_place_in_recep": {
+          "n": 1,
+          "Y_commit": 0.0
+        },
+        "pick_cool_then_place_in_recep": {
+          "n": 1,
+          "Y_commit": 1.0
+        },
+        "pick_two_obj_and_place": {
+          "n": 1,
+          "Y_commit": 0.0
+        }
+      }
+    }
+  },
+  "comparisons": {},
+  "inference": "development descriptive only",
+  "synthetic_only": false
+}

@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "independent_group_checks": 27455,
+  "h12_window_checks": 66726,
+  "maximal_endpoint_checks": 88946,
+  "full_examples_checked": 4,
+  "valid_first_flags_independently_recomputed": true,
+  "L50_and_h12_mixed_and_different_first_flags_checked": true,
+  "summary_L50_counts_match": true,
+  "scope": "Independent raw path sets; no model/environment rerun"
+}

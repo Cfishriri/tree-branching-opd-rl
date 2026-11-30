@@ -1,0 +1,251 @@
+{
+  "verification_status": "ANALYZED; frozen partial snapshot; no GPU experiment rerun",
+  "scope": "Descriptive development analysis; sampled candidates only; no efficacy claim",
+  "inputs": [
+    {
+      "file": "coevolution_review_nodes_partial.jsonl",
+      "sha256": "9e209205764c467378a3d887477655c08afaab2a5a8f59a9540d813126a831e4",
+      "bytes": 2495971,
+      "complete_lines": 422,
+      "discarded_partial_tail": false
+    },
+    {
+      "file": "coevolution_review_questions_partial.jsonl",
+      "sha256": "306601c334f0e56968ae573659e49ceecf87c3e603277fe6b8a78283a1dbdab9",
+      "bytes": 517188,
+      "complete_lines": 284,
+      "discarded_partial_tail": false
+    }
+  ],
+  "questions": 284,
+  "eligible_questions": 230,
+  "no_node_questions": 54,
+  "question_node_counts": {
+    "0": 54,
+    "1": 112,
+    "2": 67,
+    "3": 28,
+    "4": 23
+  },
+  "questions_with_mixed": 31,
+  "overall": {
+    "nodes": 422,
+    "questions": 230,
+    "mixed": 37,
+    "mixed_rate": 0.08767772511848342,
+    "all_correct": 374,
+    "all_wrong": 11,
+    "mean_branch_group_tokens": 814.1800947867299
+  },
+  "mixed_rate_question_cluster_bootstrap_95": [
+    0.058823529411764705,
+    0.11893230614601599
+  ],
+  "bootstrap": {
+    "unit": "question",
+    "replicates": 10000,
+    "seed": 20261125,
+    "type": "percentile; exploratory"
+  },
+  "question_macro_mixed_rate": 0.07246376811594202,
+  "main_reward_successes": 272,
+  "main_truncated": 0,
+  "branch_truncated": 0,
+  "total_generated_tokens": 416451,
+  "main_generated_tokens": 72867,
+  "branch_generated_tokens": 343584,
+  "by_split": {
+    "train": {
+      "nodes": 322,
+      "questions": 168,
+      "mixed": 28,
+      "mixed_rate": 0.08695652173913043,
+      "all_correct": 285,
+      "all_wrong": 9,
+      "mean_branch_group_tokens": 830.9254658385094
+    },
+    "validation": {
+      "nodes": 41,
+      "questions": 27,
+      "mixed": 4,
+      "mixed_rate": 0.0975609756097561,
+      "all_correct": 35,
+      "all_wrong": 2,
+      "mean_branch_group_tokens": 746.2682926829268
+    },
+    "test": {
+      "nodes": 59,
+      "questions": 35,
+      "mixed": 5,
+      "mixed_rate": 0.0847457627118644,
+      "all_correct": 54,
+      "all_wrong": 0,
+      "mean_branch_group_tokens": 769.9830508474577
+    }
+  },
+  "by_absolute_depth": {
+    "64": {
+      "nodes": 230,
+      "questions": 230,
+      "mixed": 20,
+      "mixed_rate": 0.08695652173913043,
+      "all_correct": 204,
+      "all_wrong": 6,
+      "mean_branch_group_tokens": 848.2217391304348
+    },
+    "128": {
+      "nodes": 117,
+      "questions": 117,
+      "mixed": 11,
+      "mixed_rate": 0.09401709401709402,
+      "all_correct": 103,
+      "all_wrong": 3,
+      "mean_branch_group_tokens": 791.8119658119658
+    },
+    "192": {
+      "nodes": 49,
+      "questions": 49,
+      "mixed": 5,
+      "mixed_rate": 0.10204081632653061,
+      "all_correct": 44,
+      "all_wrong": 0,
+      "mean_branch_group_tokens": 769.7551020408164
+    },
+    "256": {
+      "nodes": 15,
+      "questions": 15,
+      "mixed": 1,
+      "mixed_rate": 0.06666666666666667,
+      "all_correct": 13,
+      "all_wrong": 1,
+      "mean_branch_group_tokens": 722.0666666666667
+    },
+    "320": {
+      "nodes": 9,
+      "questions": 9,
+      "mixed": 0,
+      "mixed_rate": 0.0,
+      "all_correct": 8,
+      "all_wrong": 1,
+      "mean_branch_group_tokens": 642.0
+    },
+    "384": {
+      "nodes": 1,
+      "questions": 1,
+      "mixed": 0,
+      "mixed_rate": 0.0,
+      "all_correct": 1,
+      "all_wrong": 0,
+      "mean_branch_group_tokens": 847.0
+    },
+    "448": {
+      "nodes": 1,
+      "questions": 1,
+      "mixed": 0,
+      "mixed_rate": 0.0,
+      "all_correct": 1,
+      "all_wrong": 0,
+      "mean_branch_group_tokens": 677.0
+    }
+  },
+  "by_relative_depth": {
+    "early": {
+      "nodes": 252,
+      "questions": 230,
+      "mixed": 22,
+      "mixed_rate": 0.0873015873015873,
+      "all_correct": 224,
+      "all_wrong": 6,
+      "mean_branch_group_tokens": 881.7063492063492
+    },
+    "middle": {
+      "nodes": 163,
+      "questions": 118,
+      "mixed": 15,
+      "mixed_rate": 0.09202453987730061,
+      "all_correct": 143,
+      "all_wrong": 5,
+      "mean_branch_group_tokens": 718.9938650306749
+    },
+    "late": {
+      "nodes": 7,
+      "questions": 7,
+      "mixed": 0,
+      "mixed_rate": 0.0,
+      "all_correct": 7,
+      "all_wrong": 0,
+      "mean_branch_group_tokens": 599.7142857142857
+    }
+  },
+  "same_sampled_pool_selections": {
+    "random_expectation": {
+      "mixed_rate": 0.07246376811594202,
+      "delta_vs_random": 0.0,
+      "delta_cluster_bootstrap_95": [
+        0.0,
+        0.0
+      ],
+      "mean_selected_suffix_group_tokens": 751.0355072463768
+    },
+    "earliest": {
+      "mixed_rate": 0.08695652173913043,
+      "delta_vs_random": 0.014492753623188406,
+      "delta_cluster_bootstrap_95": [
+        -0.005797101449275359,
+        0.035869565217391305
+      ],
+      "mean_selected_suffix_group_tokens": 848.2217391304348
+    },
+    "latest": {
+      "mixed_rate": 0.05652173913043478,
+      "delta_vs_random": -0.015942028985507246,
+      "delta_cluster_bootstrap_95": [
+        -0.031884057971014484,
+        1.4481169886415085e-18
+      ],
+      "mean_selected_suffix_group_tokens": 644.0739130434782
+    },
+    "entropy": {
+      "mixed_rate": 0.08695652173913043,
+      "delta_vs_random": 0.014492753623188408,
+      "delta_cluster_bootstrap_95": [
+        -0.005072463768115942,
+        0.0355072463768116
+      ],
+      "mean_selected_suffix_group_tokens": 786.8913043478261
+    },
+    "observed_oracle": {
+      "mixed_rate": 0.13478260869565217,
+      "delta_vs_random": 0.06231884057971015,
+      "delta_cluster_bootstrap_95": [
+        0.0391304347826087,
+        0.08731884057971015
+      ],
+      "mean_selected_suffix_group_tokens": 832.4956521739131
+    }
+  },
+  "selection_caveat": "Observed oracle selects and evaluates on the same outcome labels; optimistic diagnostic only. Entropy/latest select from features and are evaluated on logged labels. Fresh held-out rollouts are required for confirmation. Random is exact within-question expectation, not an independently run arm.",
+  "normal_approx_paired_mde": [
+    {
+      "n": 1319,
+      "correctness_disagreement": 0.02,
+      "mde_80pct": 0.010909288760676492
+    },
+    {
+      "n": 1319,
+      "correctness_disagreement": 0.05,
+      "mde_80pct": 0.017249100068106628
+    },
+    {
+      "n": 1319,
+      "correctness_disagreement": 0.1,
+      "mde_80pct": 0.02439391125504707
+    },
+    {
+      "n": 1319,
+      "correctness_disagreement": 0.2,
+      "mde_80pct": 0.034498200136213256
+    }
+  ],
+  "zero_of_30_one_sided_95_upper": 0.09503385285530419
+}

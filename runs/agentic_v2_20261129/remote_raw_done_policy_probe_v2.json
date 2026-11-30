@@ -1,0 +1,2179 @@
+{
+  "attempts": 1,
+  "samples": [
+    {
+      "task_type": "look_at_obj_in_light",
+      "expert_steps": 3,
+      "padding_look_steps": 47,
+      "steps": [
+        {
+          "action_call": 1,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 1
+        },
+        {
+          "action_call": 2,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 2
+        },
+        {
+          "action_call": 3,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 3
+        },
+        {
+          "action_call": 4,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 4
+        },
+        {
+          "action_call": 5,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 5
+        },
+        {
+          "action_call": 6,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 6
+        },
+        {
+          "action_call": 7,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 7
+        },
+        {
+          "action_call": 8,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 8
+        },
+        {
+          "action_call": 9,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 9
+        },
+        {
+          "action_call": 10,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 10
+        },
+        {
+          "action_call": 11,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 11
+        },
+        {
+          "action_call": 12,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 12
+        },
+        {
+          "action_call": 13,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 13
+        },
+        {
+          "action_call": 14,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 14
+        },
+        {
+          "action_call": 15,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 15
+        },
+        {
+          "action_call": 16,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 16
+        },
+        {
+          "action_call": 17,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 17
+        },
+        {
+          "action_call": 18,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 18
+        },
+        {
+          "action_call": 19,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 19
+        },
+        {
+          "action_call": 20,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 20
+        },
+        {
+          "action_call": 21,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 21
+        },
+        {
+          "action_call": 22,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 22
+        },
+        {
+          "action_call": 23,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 23
+        },
+        {
+          "action_call": 24,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 24
+        },
+        {
+          "action_call": 25,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 25
+        },
+        {
+          "action_call": 26,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 26
+        },
+        {
+          "action_call": 27,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 27
+        },
+        {
+          "action_call": 28,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 28
+        },
+        {
+          "action_call": 29,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 29
+        },
+        {
+          "action_call": 30,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 30
+        },
+        {
+          "action_call": 31,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 31
+        },
+        {
+          "action_call": 32,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 32
+        },
+        {
+          "action_call": 33,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 33
+        },
+        {
+          "action_call": 34,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 34
+        },
+        {
+          "action_call": 35,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 35
+        },
+        {
+          "action_call": 36,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 36
+        },
+        {
+          "action_call": 37,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 37
+        },
+        {
+          "action_call": 38,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 38
+        },
+        {
+          "action_call": 39,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 39
+        },
+        {
+          "action_call": 40,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 40
+        },
+        {
+          "action_call": 41,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 41
+        },
+        {
+          "action_call": 42,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 42
+        },
+        {
+          "action_call": 43,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 43
+        },
+        {
+          "action_call": 44,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 44
+        },
+        {
+          "action_call": 45,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 45
+        },
+        {
+          "action_call": 46,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 46
+        },
+        {
+          "action_call": 47,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 47
+        },
+        {
+          "action_call": 48,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 48
+        },
+        {
+          "action_call": 49,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 49
+        },
+        {
+          "action_call": 50,
+          "raw_done": true,
+          "won": true,
+          "lost": false,
+          "moves": 50
+        }
+      ],
+      "success_at_L50": true,
+      "raw_done_equivalence": true
+    },
+    {
+      "task_type": "pick_and_place_simple",
+      "expert_steps": 4,
+      "padding_look_steps": 46,
+      "steps": [
+        {
+          "action_call": 1,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 1
+        },
+        {
+          "action_call": 2,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 2
+        },
+        {
+          "action_call": 3,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 3
+        },
+        {
+          "action_call": 4,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 4
+        },
+        {
+          "action_call": 5,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 5
+        },
+        {
+          "action_call": 6,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 6
+        },
+        {
+          "action_call": 7,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 7
+        },
+        {
+          "action_call": 8,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 8
+        },
+        {
+          "action_call": 9,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 9
+        },
+        {
+          "action_call": 10,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 10
+        },
+        {
+          "action_call": 11,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 11
+        },
+        {
+          "action_call": 12,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 12
+        },
+        {
+          "action_call": 13,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 13
+        },
+        {
+          "action_call": 14,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 14
+        },
+        {
+          "action_call": 15,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 15
+        },
+        {
+          "action_call": 16,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 16
+        },
+        {
+          "action_call": 17,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 17
+        },
+        {
+          "action_call": 18,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 18
+        },
+        {
+          "action_call": 19,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 19
+        },
+        {
+          "action_call": 20,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 20
+        },
+        {
+          "action_call": 21,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 21
+        },
+        {
+          "action_call": 22,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 22
+        },
+        {
+          "action_call": 23,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 23
+        },
+        {
+          "action_call": 24,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 24
+        },
+        {
+          "action_call": 25,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 25
+        },
+        {
+          "action_call": 26,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 26
+        },
+        {
+          "action_call": 27,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 27
+        },
+        {
+          "action_call": 28,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 28
+        },
+        {
+          "action_call": 29,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 29
+        },
+        {
+          "action_call": 30,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 30
+        },
+        {
+          "action_call": 31,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 31
+        },
+        {
+          "action_call": 32,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 32
+        },
+        {
+          "action_call": 33,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 33
+        },
+        {
+          "action_call": 34,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 34
+        },
+        {
+          "action_call": 35,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 35
+        },
+        {
+          "action_call": 36,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 36
+        },
+        {
+          "action_call": 37,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 37
+        },
+        {
+          "action_call": 38,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 38
+        },
+        {
+          "action_call": 39,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 39
+        },
+        {
+          "action_call": 40,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 40
+        },
+        {
+          "action_call": 41,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 41
+        },
+        {
+          "action_call": 42,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 42
+        },
+        {
+          "action_call": 43,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 43
+        },
+        {
+          "action_call": 44,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 44
+        },
+        {
+          "action_call": 45,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 45
+        },
+        {
+          "action_call": 46,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 46
+        },
+        {
+          "action_call": 47,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 47
+        },
+        {
+          "action_call": 48,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 48
+        },
+        {
+          "action_call": 49,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 49
+        },
+        {
+          "action_call": 50,
+          "raw_done": true,
+          "won": true,
+          "lost": false,
+          "moves": 50
+        }
+      ],
+      "success_at_L50": true,
+      "raw_done_equivalence": true
+    },
+    {
+      "task_type": "pick_clean_then_place_in_recep",
+      "expert_steps": 7,
+      "padding_look_steps": 43,
+      "steps": [
+        {
+          "action_call": 1,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 1
+        },
+        {
+          "action_call": 2,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 2
+        },
+        {
+          "action_call": 3,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 3
+        },
+        {
+          "action_call": 4,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 4
+        },
+        {
+          "action_call": 5,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 5
+        },
+        {
+          "action_call": 6,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 6
+        },
+        {
+          "action_call": 7,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 7
+        },
+        {
+          "action_call": 8,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 8
+        },
+        {
+          "action_call": 9,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 9
+        },
+        {
+          "action_call": 10,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 10
+        },
+        {
+          "action_call": 11,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 11
+        },
+        {
+          "action_call": 12,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 12
+        },
+        {
+          "action_call": 13,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 13
+        },
+        {
+          "action_call": 14,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 14
+        },
+        {
+          "action_call": 15,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 15
+        },
+        {
+          "action_call": 16,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 16
+        },
+        {
+          "action_call": 17,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 17
+        },
+        {
+          "action_call": 18,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 18
+        },
+        {
+          "action_call": 19,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 19
+        },
+        {
+          "action_call": 20,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 20
+        },
+        {
+          "action_call": 21,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 21
+        },
+        {
+          "action_call": 22,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 22
+        },
+        {
+          "action_call": 23,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 23
+        },
+        {
+          "action_call": 24,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 24
+        },
+        {
+          "action_call": 25,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 25
+        },
+        {
+          "action_call": 26,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 26
+        },
+        {
+          "action_call": 27,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 27
+        },
+        {
+          "action_call": 28,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 28
+        },
+        {
+          "action_call": 29,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 29
+        },
+        {
+          "action_call": 30,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 30
+        },
+        {
+          "action_call": 31,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 31
+        },
+        {
+          "action_call": 32,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 32
+        },
+        {
+          "action_call": 33,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 33
+        },
+        {
+          "action_call": 34,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 34
+        },
+        {
+          "action_call": 35,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 35
+        },
+        {
+          "action_call": 36,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 36
+        },
+        {
+          "action_call": 37,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 37
+        },
+        {
+          "action_call": 38,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 38
+        },
+        {
+          "action_call": 39,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 39
+        },
+        {
+          "action_call": 40,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 40
+        },
+        {
+          "action_call": 41,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 41
+        },
+        {
+          "action_call": 42,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 42
+        },
+        {
+          "action_call": 43,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 43
+        },
+        {
+          "action_call": 44,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 44
+        },
+        {
+          "action_call": 45,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 45
+        },
+        {
+          "action_call": 46,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 46
+        },
+        {
+          "action_call": 47,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 47
+        },
+        {
+          "action_call": 48,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 48
+        },
+        {
+          "action_call": 49,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 49
+        },
+        {
+          "action_call": 50,
+          "raw_done": true,
+          "won": true,
+          "lost": false,
+          "moves": 50
+        }
+      ],
+      "success_at_L50": true,
+      "raw_done_equivalence": true
+    },
+    {
+      "task_type": "pick_cool_then_place_in_recep",
+      "expert_steps": 7,
+      "padding_look_steps": 43,
+      "steps": [
+        {
+          "action_call": 1,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 1
+        },
+        {
+          "action_call": 2,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 2
+        },
+        {
+          "action_call": 3,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 3
+        },
+        {
+          "action_call": 4,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 4
+        },
+        {
+          "action_call": 5,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 5
+        },
+        {
+          "action_call": 6,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 6
+        },
+        {
+          "action_call": 7,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 7
+        },
+        {
+          "action_call": 8,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 8
+        },
+        {
+          "action_call": 9,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 9
+        },
+        {
+          "action_call": 10,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 10
+        },
+        {
+          "action_call": 11,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 11
+        },
+        {
+          "action_call": 12,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 12
+        },
+        {
+          "action_call": 13,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 13
+        },
+        {
+          "action_call": 14,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 14
+        },
+        {
+          "action_call": 15,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 15
+        },
+        {
+          "action_call": 16,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 16
+        },
+        {
+          "action_call": 17,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 17
+        },
+        {
+          "action_call": 18,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 18
+        },
+        {
+          "action_call": 19,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 19
+        },
+        {
+          "action_call": 20,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 20
+        },
+        {
+          "action_call": 21,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 21
+        },
+        {
+          "action_call": 22,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 22
+        },
+        {
+          "action_call": 23,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 23
+        },
+        {
+          "action_call": 24,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 24
+        },
+        {
+          "action_call": 25,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 25
+        },
+        {
+          "action_call": 26,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 26
+        },
+        {
+          "action_call": 27,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 27
+        },
+        {
+          "action_call": 28,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 28
+        },
+        {
+          "action_call": 29,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 29
+        },
+        {
+          "action_call": 30,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 30
+        },
+        {
+          "action_call": 31,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 31
+        },
+        {
+          "action_call": 32,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 32
+        },
+        {
+          "action_call": 33,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 33
+        },
+        {
+          "action_call": 34,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 34
+        },
+        {
+          "action_call": 35,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 35
+        },
+        {
+          "action_call": 36,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 36
+        },
+        {
+          "action_call": 37,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 37
+        },
+        {
+          "action_call": 38,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 38
+        },
+        {
+          "action_call": 39,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 39
+        },
+        {
+          "action_call": 40,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 40
+        },
+        {
+          "action_call": 41,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 41
+        },
+        {
+          "action_call": 42,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 42
+        },
+        {
+          "action_call": 43,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 43
+        },
+        {
+          "action_call": 44,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 44
+        },
+        {
+          "action_call": 45,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 45
+        },
+        {
+          "action_call": 46,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 46
+        },
+        {
+          "action_call": 47,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 47
+        },
+        {
+          "action_call": 48,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 48
+        },
+        {
+          "action_call": 49,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 49
+        },
+        {
+          "action_call": 50,
+          "raw_done": true,
+          "won": true,
+          "lost": false,
+          "moves": 50
+        }
+      ],
+      "success_at_L50": true,
+      "raw_done_equivalence": true
+    },
+    {
+      "task_type": "pick_heat_then_place_in_recep",
+      "expert_steps": 6,
+      "padding_look_steps": 44,
+      "steps": [
+        {
+          "action_call": 1,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 1
+        },
+        {
+          "action_call": 2,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 2
+        },
+        {
+          "action_call": 3,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 3
+        },
+        {
+          "action_call": 4,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 4
+        },
+        {
+          "action_call": 5,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 5
+        },
+        {
+          "action_call": 6,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 6
+        },
+        {
+          "action_call": 7,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 7
+        },
+        {
+          "action_call": 8,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 8
+        },
+        {
+          "action_call": 9,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 9
+        },
+        {
+          "action_call": 10,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 10
+        },
+        {
+          "action_call": 11,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 11
+        },
+        {
+          "action_call": 12,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 12
+        },
+        {
+          "action_call": 13,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 13
+        },
+        {
+          "action_call": 14,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 14
+        },
+        {
+          "action_call": 15,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 15
+        },
+        {
+          "action_call": 16,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 16
+        },
+        {
+          "action_call": 17,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 17
+        },
+        {
+          "action_call": 18,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 18
+        },
+        {
+          "action_call": 19,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 19
+        },
+        {
+          "action_call": 20,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 20
+        },
+        {
+          "action_call": 21,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 21
+        },
+        {
+          "action_call": 22,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 22
+        },
+        {
+          "action_call": 23,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 23
+        },
+        {
+          "action_call": 24,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 24
+        },
+        {
+          "action_call": 25,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 25
+        },
+        {
+          "action_call": 26,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 26
+        },
+        {
+          "action_call": 27,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 27
+        },
+        {
+          "action_call": 28,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 28
+        },
+        {
+          "action_call": 29,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 29
+        },
+        {
+          "action_call": 30,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 30
+        },
+        {
+          "action_call": 31,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 31
+        },
+        {
+          "action_call": 32,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 32
+        },
+        {
+          "action_call": 33,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 33
+        },
+        {
+          "action_call": 34,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 34
+        },
+        {
+          "action_call": 35,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 35
+        },
+        {
+          "action_call": 36,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 36
+        },
+        {
+          "action_call": 37,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 37
+        },
+        {
+          "action_call": 38,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 38
+        },
+        {
+          "action_call": 39,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 39
+        },
+        {
+          "action_call": 40,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 40
+        },
+        {
+          "action_call": 41,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 41
+        },
+        {
+          "action_call": 42,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 42
+        },
+        {
+          "action_call": 43,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 43
+        },
+        {
+          "action_call": 44,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 44
+        },
+        {
+          "action_call": 45,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 45
+        },
+        {
+          "action_call": 46,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 46
+        },
+        {
+          "action_call": 47,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 47
+        },
+        {
+          "action_call": 48,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 48
+        },
+        {
+          "action_call": 49,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 49
+        },
+        {
+          "action_call": 50,
+          "raw_done": true,
+          "won": true,
+          "lost": false,
+          "moves": 50
+        }
+      ],
+      "success_at_L50": true,
+      "raw_done_equivalence": true
+    },
+    {
+      "task_type": "pick_two_obj_and_place",
+      "expert_steps": 8,
+      "padding_look_steps": 42,
+      "steps": [
+        {
+          "action_call": 1,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 1
+        },
+        {
+          "action_call": 2,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 2
+        },
+        {
+          "action_call": 3,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 3
+        },
+        {
+          "action_call": 4,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 4
+        },
+        {
+          "action_call": 5,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 5
+        },
+        {
+          "action_call": 6,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 6
+        },
+        {
+          "action_call": 7,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 7
+        },
+        {
+          "action_call": 8,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 8
+        },
+        {
+          "action_call": 9,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 9
+        },
+        {
+          "action_call": 10,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 10
+        },
+        {
+          "action_call": 11,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 11
+        },
+        {
+          "action_call": 12,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 12
+        },
+        {
+          "action_call": 13,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 13
+        },
+        {
+          "action_call": 14,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 14
+        },
+        {
+          "action_call": 15,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 15
+        },
+        {
+          "action_call": 16,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 16
+        },
+        {
+          "action_call": 17,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 17
+        },
+        {
+          "action_call": 18,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 18
+        },
+        {
+          "action_call": 19,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 19
+        },
+        {
+          "action_call": 20,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 20
+        },
+        {
+          "action_call": 21,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 21
+        },
+        {
+          "action_call": 22,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 22
+        },
+        {
+          "action_call": 23,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 23
+        },
+        {
+          "action_call": 24,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 24
+        },
+        {
+          "action_call": 25,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 25
+        },
+        {
+          "action_call": 26,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 26
+        },
+        {
+          "action_call": 27,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 27
+        },
+        {
+          "action_call": 28,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 28
+        },
+        {
+          "action_call": 29,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 29
+        },
+        {
+          "action_call": 30,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 30
+        },
+        {
+          "action_call": 31,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 31
+        },
+        {
+          "action_call": 32,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 32
+        },
+        {
+          "action_call": 33,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 33
+        },
+        {
+          "action_call": 34,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 34
+        },
+        {
+          "action_call": 35,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 35
+        },
+        {
+          "action_call": 36,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 36
+        },
+        {
+          "action_call": 37,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 37
+        },
+        {
+          "action_call": 38,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 38
+        },
+        {
+          "action_call": 39,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 39
+        },
+        {
+          "action_call": 40,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 40
+        },
+        {
+          "action_call": 41,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 41
+        },
+        {
+          "action_call": 42,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 42
+        },
+        {
+          "action_call": 43,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 43
+        },
+        {
+          "action_call": 44,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 44
+        },
+        {
+          "action_call": 45,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 45
+        },
+        {
+          "action_call": 46,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 46
+        },
+        {
+          "action_call": 47,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 47
+        },
+        {
+          "action_call": 48,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 48
+        },
+        {
+          "action_call": 49,
+          "raw_done": false,
+          "won": false,
+          "lost": false,
+          "moves": 49
+        },
+        {
+          "action_call": 50,
+          "raw_done": true,
+          "won": true,
+          "lost": false,
+          "moves": 50
+        }
+      ],
+      "success_at_L50": true,
+      "raw_done_equivalence": true
+    }
+  ],
+  "exit_code": 0,
+  "port": 34591,
+  "hostname": "cs-c58a3-afbe0-server",
+  "project_root": "/root/data2/w2s_mvp",
+  "cuda_visible_devices": "",
+  "partition_accessed": [
+    "train_smoke"
+  ],
+  "public_success_contract_verified": true,
+  "frozen_sources": {
+    "PddlEnv.step": "    def step(self, command: str):\n        command = command.strip()\n        self.prev_state = self.state\n\n        self.state = GameState()\n        self.state.last_command = command\n\n        self._last_action = None\n        try:\n            # Find the action corresponding to the command.\n            idx = self.prev_state[\"_valid_commands\"].index(command)\n            self._last_action = self.prev_state[\"_valid_actions\"][idx]\n            # An action that affects the state of the game.\n            self._pddl_state.apply(self._last_action)\n\n            context = {\n                \"state\": self._pddl_state,\n                \"facts\": list(self._pddl_state.facts),\n                \"variables\": {ph.name: self._entity_infos[var.name] for ph, var in self._last_action.mapping.items()},\n                \"mapping\": self._last_action.mapping,\n                \"entity_infos\": self._entity_infos,\n            }\n\n            self.state.feedback = self._logic.grammar.derive(self._last_action.feedback_rule, context)\n            self._moves += 1\n        except ValueError:\n            # We assume nothing happened in the game.\n            self.state.feedback = \"Nothing happens.\"\n\n        self.state.raw = self.state.feedback\n        self._gather_infos()\n\n        if \"walkthrough\" in self.request_infos.extras:\n            self.state[\"extra.walkthrough\"] = self.prev_state[\"extra.walkthrough\"]\n\n        self.state[\"score\"] = 1 if self.state[\"won\"] else 0\n        self.state[\"done\"] = self.state[\"won\"] or self.state[\"lost\"]\n        return self.state, self.state[\"score\"], self.state[\"done\"]\n",
+    "PddlEnv": "class PddlEnv(textworld.Environment):\n    \"\"\"\n    Environment for playing games defined by a PDDL file.\n    \"\"\"\n\n    def __init__(self, infos: Optional[EnvInfos] = None) -> None:\n        \"\"\"\n        Arguments:\n            infos: Information to be included in the game state. By\n                       default, only the game's narrative is included.\n        \"\"\"\n        if fast_downward_missing:\n            msg = \"PddlEnv requires fast_downward to be installed. Try running\\npip install textworld[pddl]\"\n            raise ImportError(msg)\n\n        super().__init__(infos)\n        self.downward_lib = fast_downward.load_lib()\n\n    def _get_entity_infos(self):\n        entity_infos = {v.name: EntityInfo(v.name, v.type) for fact in self._pddl_state.facts for v in fact.arguments}\n\n        for info in entity_infos.values():\n            info.name = info.id\n            info.definite = \"the\"\n            info.indefinite = \"a\"\n\n        return entity_infos\n\n    def load(self, filename_or_data: Union[str, Mapping]) -> None:\n        try:\n            data = json.load(open(filename_or_data))\n            self._game_file = filename_or_data\n        except TypeError:\n            data = filename_or_data\n            self._game_file = None\n\n        self._game_data = data\n        self.walkthrough = data.get(\"walkthrough\", None)\n        self._logic = pddl_logic.GameLogic(domain=self._game_data[\"pddl_domain\"], grammar=self._game_data[\"grammar\"])\n        self._pddl_state = pddl_logic.PddlState(self.downward_lib, self._game_data[\"pddl_problem\"], self._logic)\n        self._entity_infos = self._get_entity_infos()\n\n    def _get_human_readable_fact(self, fact: Proposition) -> Proposition:\n        def _get_name(info):\n            return info.name if info.name else info.id\n\n        arguments = [Variable(_get_name(self._entity_infos[var.name]), var.type) for var in fact.arguments]\n        return Proposition(fact.name, arguments)\n\n    def _gather_infos(self):\n        self.state[\"command_templates\"] = sorted(set(action.template for action in self._logic.actions.values()))\n\n        self.state[\"won\"] = self._pddl_state.check_goal()\n        self.state[\"lost\"] = False  # TODO: ask planner if the game is lost.\n\n        self.state[\"_entity_infos\"] = dict(self._entity_infos)\n        self.state[\"_facts\"] = list(self._pddl_state.facts)\n        if self.request_infos.facts:\n            self.state[\"facts\"] = list(map(self._get_human_readable_fact, self.state[\"_facts\"]))\n\n        self.state[\"last_action\"] = None\n        self.state[\"_last_action\"] = self._last_action\n        self.state[\"_valid_actions\"] = list(self._pddl_state.all_applicable_actions())\n\n        mapping = {k: info.name for k, info in self._entity_infos.items()}\n        self.state[\"_valid_commands\"] = []\n        for action in self.state[\"_valid_actions\"]:\n            context = {\n                \"state\": self._pddl_state,\n                \"facts\": list(self._pddl_state.facts),\n                \"variables\": {ph.name: self._entity_infos[var.name] for ph, var in action.mapping.items()},\n                \"mapping\": action.mapping,\n                \"entity_infos\": self._entity_infos,\n            }\n            action.command_template = self._logic.grammar.derive(action.command_template, context)\n            self.state[\"_valid_commands\"].append(action.format_command(mapping))\n\n        # To guarantee the order from one execution to another, we sort the commands.\n        # Remove any potential duplicate commands (they would lead to the same result anyway).\n        self.state[\"admissible_commands\"] = sorted(set(self.state[\"_valid_commands\"]))\n\n        if self.request_infos.moves:\n            self.state[\"moves\"] = self._moves\n\n        if self.request_infos.policy_commands:\n            self.state[\"policy_commands\"] = self._pddl_state.replan(self._entity_infos)\n\n    def reset(self):\n        self._pddl_state = pddl_logic.PddlState(self.downward_lib, self._game_data[\"pddl_problem\"], self._logic)\n\n        self.prev_state = None\n        self.state = GameState()\n        self._last_action = None\n        self._moves = 0\n\n        context = {\n            \"state\": self._pddl_state,\n            \"facts\": list(self._pddl_state.facts),\n            \"variables\": {},\n            \"mapping\": {},\n            \"entity_infos\": self._entity_infos,\n        }\n\n        self.state.feedback = self._logic.grammar.derive(\"#intro#\", context)\n        self.state.raw = self.state.feedback\n        self._gather_infos()\n\n        if \"walkthrough\" in self.request_infos.extras:\n            self.state[\"extra.walkthrough\"] = self.walkthrough or self._pddl_state.replan(self._entity_infos)\n\n        return self.state\n\n    def step(self, command: str):\n        command = command.strip()\n        self.prev_state = self.state\n\n        self.state = GameState()\n        self.state.last_command = command\n\n        self._last_action = None\n        try:\n            # Find the action corresponding to the command.\n            idx = self.prev_state[\"_valid_commands\"].index(command)\n            self._last_action = self.prev_state[\"_valid_actions\"][idx]\n            # An action that affects the state of the game.\n            self._pddl_state.apply(self._last_action)\n\n            context = {\n                \"state\": self._pddl_state,\n                \"facts\": list(self._pddl_state.facts),\n                \"variables\": {ph.name: self._entity_infos[var.name] for ph, var in self._last_action.mapping.items()},\n                \"mapping\": self._last_action.mapping,\n                \"entity_infos\": self._entity_infos,\n            }\n\n            self.state.feedback = self._logic.grammar.derive(self._last_action.feedback_rule, context)\n            self._moves += 1\n        except ValueError:\n            # We assume nothing happened in the game.\n            self.state.feedback = \"Nothing happens.\"\n\n        self.state.raw = self.state.feedback\n        self._gather_infos()\n\n        if \"walkthrough\" in self.request_infos.extras:\n            self.state[\"extra.walkthrough\"] = self.prev_state[\"extra.walkthrough\"]\n\n        self.state[\"score\"] = 1 if self.state[\"won\"] else 0\n        self.state[\"done\"] = self.state[\"won\"] or self.state[\"lost\"]\n        return self.state, self.state[\"score\"], self.state[\"done\"]\n",
+    "AlfredInfos": "class AlfredInfos(textworld.core.Wrapper):\n\n    def __init__(self, *args, **kwargs):\n        super().__init__(*args, **kwargs)\n        self._gamefile = None\n\n    def load(self, *args, **kwargs):\n        super().load(*args, **kwargs)\n        self._gamefile = args[0]\n\n    def reset(self, *args, **kwargs):\n        state = super().reset(*args, **kwargs)\n        state[\"extra.gamefile\"] = self._gamefile\n        return state\n"
+  },
+  "source_sha256": {
+    "PddlEnv.step": "5befa47f8c9818671ab3addc44ce08e462e59aba95d2bdaf68a3341a1bc2f672",
+    "PddlEnv": "cbe984354c9605dbcee1bfe142dd08fe7813f66bd400ea5a8b8147e97a0eb2aa",
+    "AlfredInfos": "10d5666cd0679cf1e7a54c5f295cdce4d45e2863f49e1e38a93947ca6fbb0837"
+  },
+  "scope": "six smoke success trajectories padded to action call 50; first probe separately verifies invalid/no time limit"
+}

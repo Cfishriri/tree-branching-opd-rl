@@ -1,0 +1,3217 @@
+{
+  "agentic_alfworld_mve_20261128_cluster_v2": {
+    "preflight": {
+      "n_unique_tasks": 12,
+      "union_y_any_across_all_arms": 4,
+      "union_y_any_rate": 0.3333,
+      "union_y_commit_across_all_arms": 4,
+      "union_y_commit_rate": 0.3333,
+      "arms": {
+        "single_react": {
+          "n": 12,
+          "stop_reasons": {
+            "no_progress": 8,
+            "environment_done": 3,
+            "step_limit": 1
+          },
+          "keff_distribution": {},
+          "mean_compute_utilization_pct": 7.96,
+          "mean_env_steps_utilization_pct": 10.63,
+          "mean_resets_utilization_pct": 50.0,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 2.83,
+          "mean_null_steps": 3.25,
+          "mean_live_steps": 16.0,
+          "mean_spec_steps": 0.0,
+          "mean_replay_steps": 1.0,
+          "mean_executor_prefill": 21239.0,
+          "mean_executor_cached": 0.0,
+          "mean_executor_decode": 596.5,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 2,
+              "y_commit": 2,
+              "y_commit_rate": 1.0,
+              "y_any": 2,
+              "y_any_rate": 1.0
+            },
+            "pick_and_place_simple": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 2,
+              "y_commit": 1,
+              "y_commit_rate": 0.5,
+              "y_any": 1,
+              "y_any_rate": 0.5
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            },
+            "pick_two_obj_and_place": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        },
+        "fixed_branch": {
+          "n": 12,
+          "stop_reasons": {
+            "no_progress": 8,
+            "environment_done": 3,
+            "horizon": 1
+          },
+          "keff_distribution": {
+            "2": 3
+          },
+          "mean_compute_utilization_pct": 8.97,
+          "mean_env_steps_utilization_pct": 12.86,
+          "mean_resets_utilization_pct": 62.5,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 3.83,
+          "mean_null_steps": 4.33,
+          "mean_live_steps": 13.83,
+          "mean_spec_steps": 2.75,
+          "mean_replay_steps": 4.0,
+          "mean_executor_prefill": 21026.2,
+          "mean_executor_cached": 1611.0,
+          "mean_executor_decode": 705.1,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 2,
+              "y_commit": 2,
+              "y_commit_rate": 1.0,
+              "y_any": 2,
+              "y_any_rate": 1.0
+            },
+            "pick_and_place_simple": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 2,
+              "y_commit": 1,
+              "y_commit_rate": 0.5,
+              "y_any": 1,
+              "y_any_rate": 0.5
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            },
+            "pick_two_obj_and_place": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        },
+        "llm_dynamic": {
+          "n": 12,
+          "stop_reasons": {
+            "no_progress": 6,
+            "environment_done": 3,
+            "fork_prefix": 1,
+            "controller_stop": 2
+          },
+          "keff_distribution": {
+            "2": 1
+          },
+          "mean_compute_utilization_pct": 16.71,
+          "mean_env_steps_utilization_pct": 12.03,
+          "mean_resets_utilization_pct": 54.17,
+          "mean_controller_share_of_all_in_pct": 10.18,
+          "mean_invalid_steps": 2.75,
+          "mean_null_steps": 2.92,
+          "mean_live_steps": 15.25,
+          "mean_spec_steps": 1.0,
+          "mean_replay_steps": 3.0,
+          "mean_executor_prefill": 21405.1,
+          "mean_executor_cached": 23582.1,
+          "mean_executor_decode": 1297.9,
+          "mean_controller_prefill": 7643.8,
+          "mean_controller_decode": 95.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 2,
+              "y_commit": 2,
+              "y_commit_rate": 1.0,
+              "y_any": 2,
+              "y_any_rate": 1.0
+            },
+            "pick_and_place_simple": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 2,
+              "y_commit": 1,
+              "y_commit_rate": 0.5,
+              "y_any": 1,
+              "y_any_rate": 0.5
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            },
+            "pick_two_obj_and_place": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        }
+      }
+    },
+    "dev_calibrate": {
+      "n_unique_tasks": 60,
+      "union_y_any_across_all_arms": 27,
+      "union_y_any_rate": 0.45,
+      "union_y_commit_across_all_arms": 26,
+      "union_y_commit_rate": 0.4333,
+      "arms": {
+        "single_react": {
+          "n": 60,
+          "stop_reasons": {
+            "no_progress": 40,
+            "environment_done": 11,
+            "step_limit": 9
+          },
+          "keff_distribution": {},
+          "mean_compute_utilization_pct": 11.17,
+          "mean_env_steps_utilization_pct": 13.94,
+          "mean_resets_utilization_pct": 25.0,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 4.63,
+          "mean_null_steps": 5.73,
+          "mean_live_steps": 22.3,
+          "mean_spec_steps": 0.0,
+          "mean_replay_steps": 0.0,
+          "mean_executor_prefill": 29443.7,
+          "mean_executor_cached": 0.0,
+          "mean_executor_decode": 842.1,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 10,
+              "y_commit": 3,
+              "y_commit_rate": 0.3,
+              "y_any": 3,
+              "y_any_rate": 0.3
+            },
+            "pick_and_place_simple": {
+              "n": 10,
+              "y_commit": 4,
+              "y_commit_rate": 0.4,
+              "y_any": 4,
+              "y_any_rate": 0.4
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 1,
+              "y_commit_rate": 0.1,
+              "y_any": 1,
+              "y_any_rate": 0.1
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 1,
+              "y_commit_rate": 0.1,
+              "y_any": 1,
+              "y_any_rate": 0.1
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_two_obj_and_place": {
+              "n": 10,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        },
+        "independent_retry": {
+          "n": 60,
+          "stop_reasons": {
+            "no_progress": 32,
+            "environment_done": 20,
+            "budget_exhausted": 6,
+            "step_limit": 2
+          },
+          "keff_distribution": {},
+          "mean_compute_utilization_pct": 43.11,
+          "mean_env_steps_utilization_pct": 54.12,
+          "mean_resets_utilization_pct": 100.0,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 18.13,
+          "mean_null_steps": 23.38,
+          "mean_live_steps": 86.6,
+          "mean_spec_steps": 0.0,
+          "mean_replay_steps": 0.0,
+          "mean_executor_prefill": 114406.2,
+          "mean_executor_cached": 0.0,
+          "mean_executor_decode": 3240.9,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 10,
+              "y_commit": 3,
+              "y_commit_rate": 0.3,
+              "y_any": 3,
+              "y_any_rate": 0.3
+            },
+            "pick_and_place_simple": {
+              "n": 10,
+              "y_commit": 4,
+              "y_commit_rate": 0.4,
+              "y_any": 4,
+              "y_any_rate": 0.4
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 6,
+              "y_commit_rate": 0.6,
+              "y_any": 6,
+              "y_any_rate": 0.6
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 5,
+              "y_commit_rate": 0.5,
+              "y_any": 5,
+              "y_any_rate": 0.5
+            },
+            "pick_two_obj_and_place": {
+              "n": 10,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        },
+        "fixed_branch": {
+          "n": 60,
+          "stop_reasons": {
+            "environment_done": 9,
+            "no_progress": 30,
+            "horizon": 12,
+            "step_limit": 6,
+            "fork_prefix": 3
+          },
+          "keff_distribution": {
+            "2": 18,
+            "1": 1
+          },
+          "mean_compute_utilization_pct": 14.62,
+          "mean_env_steps_utilization_pct": 18.04,
+          "mean_resets_utilization_pct": 40.42,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 5.33,
+          "mean_null_steps": 6.85,
+          "mean_live_steps": 23.0,
+          "mean_spec_steps": 3.5,
+          "mean_replay_steps": 2.37,
+          "mean_executor_prefill": 37224.1,
+          "mean_executor_cached": 1562.0,
+          "mean_executor_decode": 1115.2,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 10,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            },
+            "pick_and_place_simple": {
+              "n": 10,
+              "y_commit": 4,
+              "y_commit_rate": 0.4,
+              "y_any": 4,
+              "y_any_rate": 0.4
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_two_obj_and_place": {
+              "n": 10,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        },
+        "invalid_backtrack": {
+          "n": 60,
+          "stop_reasons": {
+            "fork_prefix": 13,
+            "no_progress": 24,
+            "environment_done": 13,
+            "step_limit": 4,
+            "horizon": 6
+          },
+          "keff_distribution": {
+            "2": 12,
+            "1": 43,
+            "0": 1
+          },
+          "mean_compute_utilization_pct": 16.49,
+          "mean_env_steps_utilization_pct": 27.31,
+          "mean_resets_utilization_pct": 52.92,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 5.85,
+          "mean_null_steps": 7.72,
+          "mean_live_steps": 22.55,
+          "mean_spec_steps": 5.85,
+          "mean_replay_steps": 15.3,
+          "mean_executor_prefill": 42018.7,
+          "mean_executor_cached": 3123.0,
+          "mean_executor_decode": 1253.5,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_and_place_simple": {
+              "n": 10,
+              "y_commit": 4,
+              "y_commit_rate": 0.4,
+              "y_any": 4,
+              "y_any_rate": 0.4
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 4,
+              "y_commit_rate": 0.4,
+              "y_any": 5,
+              "y_any_rate": 0.5
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 1,
+              "y_commit_rate": 0.1,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_two_obj_and_place": {
+              "n": 10,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        },
+        "entropy_branch": {
+          "n": 60,
+          "stop_reasons": {
+            "horizon": 23,
+            "fork_prefix": 6,
+            "environment_done": 13,
+            "no_progress": 17,
+            "step_limit": 1
+          },
+          "keff_distribution": {
+            "2": 43,
+            "1": 27
+          },
+          "mean_compute_utilization_pct": 25.77,
+          "mean_env_steps_utilization_pct": 28.92,
+          "mean_resets_utilization_pct": 72.08,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 6.07,
+          "mean_null_steps": 7.85,
+          "mean_live_steps": 19.9,
+          "mean_spec_steps": 10.58,
+          "mean_replay_steps": 15.78,
+          "mean_executor_prefill": 39457.2,
+          "mean_executor_cached": 38597.8,
+          "mean_executor_decode": 2205.2,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_and_place_simple": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 3,
+              "y_commit_rate": 0.3,
+              "y_any": 3,
+              "y_any_rate": 0.3
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 5,
+              "y_commit_rate": 0.5,
+              "y_any": 6,
+              "y_any_rate": 0.6
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 1,
+              "y_commit_rate": 0.1,
+              "y_any": 1,
+              "y_any_rate": 0.1
+            },
+            "pick_two_obj_and_place": {
+              "n": 10,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        },
+        "llm_dynamic": {
+          "n": 60,
+          "stop_reasons": {
+            "no_progress": 27,
+            "fork_prefix": 7,
+            "environment_done": 10,
+            "horizon": 8,
+            "controller_stop": 7,
+            "step_limit": 1
+          },
+          "keff_distribution": {
+            "2": 19,
+            "1": 7,
+            "0": 3
+          },
+          "mean_compute_utilization_pct": 23.69,
+          "mean_env_steps_utilization_pct": 21.69,
+          "mean_resets_utilization_pct": 43.75,
+          "mean_controller_share_of_all_in_pct": 10.39,
+          "mean_invalid_steps": 4.65,
+          "mean_null_steps": 6.2,
+          "mean_live_steps": 19.35,
+          "mean_spec_steps": 4.03,
+          "mean_replay_steps": 11.32,
+          "mean_executor_prefill": 30596.8,
+          "mean_executor_cached": 32742.0,
+          "mean_executor_decode": 1847.8,
+          "mean_controller_prefill": 10639.9,
+          "mean_controller_decode": 128.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_and_place_simple": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 1,
+              "y_commit_rate": 0.1,
+              "y_any": 1,
+              "y_any_rate": 0.1
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 3,
+              "y_commit_rate": 0.3,
+              "y_any": 3,
+              "y_any_rate": 0.3
+            },
+            "pick_two_obj_and_place": {
+              "n": 10,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        },
+        "live_only": {
+          "n": 60,
+          "stop_reasons": {
+            "no_progress": 35,
+            "step_limit": 7,
+            "environment_done": 11,
+            "controller_stop": 7
+          },
+          "keff_distribution": {},
+          "mean_compute_utilization_pct": 22.37,
+          "mean_env_steps_utilization_pct": 12.79,
+          "mean_resets_utilization_pct": 25.0,
+          "mean_controller_share_of_all_in_pct": 10.82,
+          "mean_invalid_steps": 4.28,
+          "mean_null_steps": 5.78,
+          "mean_live_steps": 20.47,
+          "mean_spec_steps": 0.0,
+          "mean_replay_steps": 0.0,
+          "mean_executor_prefill": 26725.6,
+          "mean_executor_cached": 32804.4,
+          "mean_executor_decode": 1753.1,
+          "mean_controller_prefill": 10605.4,
+          "mean_controller_decode": 128.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_and_place_simple": {
+              "n": 10,
+              "y_commit": 4,
+              "y_commit_rate": 0.4,
+              "y_any": 4,
+              "y_any_rate": 0.4
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 1,
+              "y_commit_rate": 0.1,
+              "y_any": 1,
+              "y_any_rate": 0.1
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_two_obj_and_place": {
+              "n": 10,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        }
+      }
+    },
+    "seen_lock": {
+      "n_unique_tasks": 80,
+      "union_y_any_across_all_arms": 42,
+      "union_y_any_rate": 0.525,
+      "union_y_commit_across_all_arms": 39,
+      "union_y_commit_rate": 0.4875,
+      "arms": {
+        "single_react": {
+          "n": 80,
+          "stop_reasons": {
+            "no_progress": 51,
+            "environment_done": 22,
+            "step_limit": 7
+          },
+          "keff_distribution": {},
+          "mean_compute_utilization_pct": 9.02,
+          "mean_env_steps_utilization_pct": 11.74,
+          "mean_resets_utilization_pct": 25.0,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 3.84,
+          "mean_null_steps": 4.83,
+          "mean_live_steps": 18.79,
+          "mean_spec_steps": 0.0,
+          "mean_replay_steps": 0.0,
+          "mean_executor_prefill": 23809.6,
+          "mean_executor_cached": 0.0,
+          "mean_executor_decode": 679.3,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 13,
+              "y_commit": 6,
+              "y_commit_rate": 0.4615,
+              "y_any": 6,
+              "y_any_rate": 0.4615
+            },
+            "pick_and_place_simple": {
+              "n": 35,
+              "y_commit": 11,
+              "y_commit_rate": 0.3143,
+              "y_any": 11,
+              "y_any_rate": 0.3143
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 27,
+              "y_commit": 5,
+              "y_commit_rate": 0.1852,
+              "y_any": 5,
+              "y_any_rate": 0.1852
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 5,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        },
+        "independent_retry": {
+          "n": 80,
+          "stop_reasons": {
+            "environment_done": 35,
+            "no_progress": 37,
+            "budget_exhausted": 5,
+            "step_limit": 3
+          },
+          "keff_distribution": {},
+          "mean_compute_utilization_pct": 36.14,
+          "mean_env_steps_utilization_pct": 46.88,
+          "mean_resets_utilization_pct": 100.0,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 15.31,
+          "mean_null_steps": 18.8,
+          "mean_live_steps": 75.01,
+          "mean_spec_steps": 0.0,
+          "mean_replay_steps": 0.0,
+          "mean_executor_prefill": 94659.8,
+          "mean_executor_cached": 0.0,
+          "mean_executor_decode": 2733.0,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 13,
+              "y_commit": 6,
+              "y_commit_rate": 0.4615,
+              "y_any": 7,
+              "y_any_rate": 0.5385
+            },
+            "pick_and_place_simple": {
+              "n": 35,
+              "y_commit": 23,
+              "y_commit_rate": 0.6571,
+              "y_any": 24,
+              "y_any_rate": 0.6857
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 27,
+              "y_commit": 6,
+              "y_commit_rate": 0.2222,
+              "y_any": 7,
+              "y_any_rate": 0.2593
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 5,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 1,
+              "y_any_rate": 0.2
+            }
+          }
+        },
+        "fixed_branch": {
+          "n": 80,
+          "stop_reasons": {
+            "environment_done": 17,
+            "no_progress": 44,
+            "horizon": 11,
+            "fork_prefix": 5,
+            "step_limit": 3
+          },
+          "keff_distribution": {
+            "2": 21
+          },
+          "mean_compute_utilization_pct": 11.63,
+          "mean_env_steps_utilization_pct": 14.7,
+          "mean_resets_utilization_pct": 38.12,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 4.97,
+          "mean_null_steps": 5.96,
+          "mean_live_steps": 18.65,
+          "mean_spec_steps": 2.92,
+          "mean_replay_steps": 1.95,
+          "mean_executor_prefill": 27504.8,
+          "mean_executor_cached": 1523.3,
+          "mean_executor_decode": 913.5,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 13,
+              "y_commit": 4,
+              "y_commit_rate": 0.3077,
+              "y_any": 4,
+              "y_any_rate": 0.3077
+            },
+            "pick_and_place_simple": {
+              "n": 35,
+              "y_commit": 8,
+              "y_commit_rate": 0.2286,
+              "y_any": 8,
+              "y_any_rate": 0.2286
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 27,
+              "y_commit": 4,
+              "y_commit_rate": 0.1481,
+              "y_any": 4,
+              "y_any_rate": 0.1481
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 5,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        },
+        "invalid_backtrack": {
+          "n": 80,
+          "stop_reasons": {
+            "environment_done": 27,
+            "horizon": 2,
+            "fork_prefix": 14,
+            "no_progress": 34,
+            "step_limit": 3
+          },
+          "keff_distribution": {
+            "1": 43,
+            "2": 5
+          },
+          "mean_compute_utilization_pct": 12.38,
+          "mean_env_steps_utilization_pct": 19.71,
+          "mean_resets_utilization_pct": 41.56,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 4.47,
+          "mean_null_steps": 5.96,
+          "mean_live_steps": 18.69,
+          "mean_spec_steps": 3.25,
+          "mean_replay_steps": 9.6,
+          "mean_executor_prefill": 31840.8,
+          "mean_executor_cached": 2532.8,
+          "mean_executor_decode": 937.4,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 13,
+              "y_commit": 6,
+              "y_commit_rate": 0.4615,
+              "y_any": 6,
+              "y_any_rate": 0.4615
+            },
+            "pick_and_place_simple": {
+              "n": 35,
+              "y_commit": 16,
+              "y_commit_rate": 0.4571,
+              "y_any": 16,
+              "y_any_rate": 0.4571
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 27,
+              "y_commit": 5,
+              "y_commit_rate": 0.1852,
+              "y_any": 5,
+              "y_any_rate": 0.1852
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 5,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        },
+        "entropy_branch": {
+          "n": 79,
+          "stop_reasons": {
+            "environment_done": 20,
+            "horizon": 25,
+            "fork_prefix": 9,
+            "no_progress": 23,
+            "step_limit": 2
+          },
+          "keff_distribution": {
+            "2": 49,
+            "1": 27
+          },
+          "mean_compute_utilization_pct": 20.36,
+          "mean_env_steps_utilization_pct": 23.13,
+          "mean_resets_utilization_pct": 64.56,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 5.2,
+          "mean_null_steps": 7.46,
+          "mean_live_steps": 16.35,
+          "mean_spec_steps": 8.62,
+          "mean_replay_steps": 12.04,
+          "mean_executor_prefill": 29802.5,
+          "mean_executor_cached": 29850.3,
+          "mean_executor_decode": 1760.8,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 13,
+              "y_commit": 5,
+              "y_commit_rate": 0.3846,
+              "y_any": 6,
+              "y_any_rate": 0.4615
+            },
+            "pick_and_place_simple": {
+              "n": 35,
+              "y_commit": 11,
+              "y_commit_rate": 0.3143,
+              "y_any": 13,
+              "y_any_rate": 0.3714
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 27,
+              "y_commit": 4,
+              "y_commit_rate": 0.1481,
+              "y_any": 4,
+              "y_any_rate": 0.1481
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 4,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        }
+      }
+    }
+  },
+  "agentic_alfworld_mve_actor_only_20261128_v1": {
+    "preflight": {
+      "n_unique_tasks": 12,
+      "union_y_any_across_all_arms": 3,
+      "union_y_any_rate": 0.25,
+      "union_y_commit_across_all_arms": 3,
+      "union_y_commit_rate": 0.25,
+      "arms": {
+        "single_react": {
+          "n": 12,
+          "stop_reasons": {
+            "no_progress": 7,
+            "environment_done": 3,
+            "step_limit": 2
+          },
+          "keff_distribution": {},
+          "mean_compute_utilization_pct": 9.93,
+          "mean_env_steps_utilization_pct": 12.34,
+          "mean_resets_utilization_pct": 50.0,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 2.67,
+          "mean_null_steps": 2.75,
+          "mean_live_steps": 18.75,
+          "mean_spec_steps": 0.0,
+          "mean_replay_steps": 1.0,
+          "mean_executor_prefill": 27781.7,
+          "mean_executor_cached": 0.0,
+          "mean_executor_decode": 686.9,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 2,
+              "y_commit": 2,
+              "y_commit_rate": 1.0,
+              "y_any": 2,
+              "y_any_rate": 1.0
+            },
+            "pick_and_place_simple": {
+              "n": 2,
+              "y_commit": 1,
+              "y_commit_rate": 0.5,
+              "y_any": 1,
+              "y_any_rate": 0.5
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            },
+            "pick_two_obj_and_place": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        },
+        "fixed_branch": {
+          "n": 12,
+          "stop_reasons": {
+            "no_progress": 6,
+            "environment_done": 4,
+            "fork_prefix": 1,
+            "horizon": 1
+          },
+          "keff_distribution": {
+            "2": 3
+          },
+          "mean_compute_utilization_pct": 11.19,
+          "mean_env_steps_utilization_pct": 13.85,
+          "mean_resets_utilization_pct": 62.5,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 3.75,
+          "mean_null_steps": 3.83,
+          "mean_live_steps": 16.67,
+          "mean_spec_steps": 2.83,
+          "mean_replay_steps": 2.67,
+          "mean_executor_prefill": 27941.2,
+          "mean_executor_cached": 1408.7,
+          "mean_executor_decode": 823.3,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 2,
+              "y_commit": 2,
+              "y_commit_rate": 1.0,
+              "y_any": 2,
+              "y_any_rate": 1.0
+            },
+            "pick_and_place_simple": {
+              "n": 2,
+              "y_commit": 1,
+              "y_commit_rate": 0.5,
+              "y_any": 1,
+              "y_any_rate": 0.5
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            },
+            "pick_two_obj_and_place": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        },
+        "llm_dynamic": {
+          "n": 12,
+          "stop_reasons": {
+            "no_progress": 7,
+            "environment_done": 3,
+            "horizon": 1,
+            "controller_stop": 1
+          },
+          "keff_distribution": {
+            "2": 1
+          },
+          "mean_compute_utilization_pct": 18.23,
+          "mean_env_steps_utilization_pct": 12.76,
+          "mean_resets_utilization_pct": 54.17,
+          "mean_controller_share_of_all_in_pct": 12.19,
+          "mean_invalid_steps": 2.58,
+          "mean_null_steps": 2.67,
+          "mean_live_steps": 17.42,
+          "mean_spec_steps": 1.0,
+          "mean_replay_steps": 2.0,
+          "mean_executor_prefill": 29276.4,
+          "mean_executor_cached": 32964.2,
+          "mean_executor_decode": 1560.2,
+          "mean_controller_prefill": 10215.2,
+          "mean_controller_decode": 107.5,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 2,
+              "y_commit": 2,
+              "y_commit_rate": 1.0,
+              "y_any": 2,
+              "y_any_rate": 1.0
+            },
+            "pick_and_place_simple": {
+              "n": 2,
+              "y_commit": 1,
+              "y_commit_rate": 0.5,
+              "y_any": 1,
+              "y_any_rate": 0.5
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            },
+            "pick_two_obj_and_place": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        }
+      }
+    },
+    "dev_calibrate": {
+      "n_unique_tasks": 60,
+      "union_y_any_across_all_arms": 25,
+      "union_y_any_rate": 0.4167,
+      "union_y_commit_across_all_arms": 25,
+      "union_y_commit_rate": 0.4167,
+      "arms": {
+        "single_react": {
+          "n": 60,
+          "stop_reasons": {
+            "no_progress": 40,
+            "environment_done": 13,
+            "step_limit": 7
+          },
+          "keff_distribution": {},
+          "mean_compute_utilization_pct": 11.99,
+          "mean_env_steps_utilization_pct": 14.34,
+          "mean_resets_utilization_pct": 25.0,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 4.85,
+          "mean_null_steps": 6.23,
+          "mean_live_steps": 22.95,
+          "mean_spec_steps": 0.0,
+          "mean_replay_steps": 0.0,
+          "mean_executor_prefill": 30852.5,
+          "mean_executor_cached": 0.0,
+          "mean_executor_decode": 869.5,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 10,
+              "y_commit": 3,
+              "y_commit_rate": 0.3,
+              "y_any": 3,
+              "y_any_rate": 0.3
+            },
+            "pick_and_place_simple": {
+              "n": 10,
+              "y_commit": 3,
+              "y_commit_rate": 0.3,
+              "y_any": 3,
+              "y_any_rate": 0.3
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 1,
+              "y_commit_rate": 0.1,
+              "y_any": 1,
+              "y_any_rate": 0.1
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 4,
+              "y_commit_rate": 0.4,
+              "y_any": 4,
+              "y_any_rate": 0.4
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_two_obj_and_place": {
+              "n": 10,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        },
+        "independent_retry": {
+          "n": 60,
+          "stop_reasons": {
+            "environment_done": 19,
+            "no_progress": 37,
+            "budget_exhausted": 3,
+            "step_limit": 1
+          },
+          "keff_distribution": {},
+          "mean_compute_utilization_pct": 46.53,
+          "mean_env_steps_utilization_pct": 56.55,
+          "mean_resets_utilization_pct": 100.0,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 19.22,
+          "mean_null_steps": 24.48,
+          "mean_live_steps": 90.48,
+          "mean_spec_steps": 0.0,
+          "mean_replay_steps": 0.0,
+          "mean_executor_prefill": 118216.2,
+          "mean_executor_cached": 0.0,
+          "mean_executor_decode": 3397.1,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 10,
+              "y_commit": 3,
+              "y_commit_rate": 0.3,
+              "y_any": 3,
+              "y_any_rate": 0.3
+            },
+            "pick_and_place_simple": {
+              "n": 10,
+              "y_commit": 6,
+              "y_commit_rate": 0.6,
+              "y_any": 6,
+              "y_any_rate": 0.6
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 6,
+              "y_commit_rate": 0.6,
+              "y_any": 6,
+              "y_any_rate": 0.6
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_two_obj_and_place": {
+              "n": 10,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        },
+        "fixed_branch": {
+          "n": 60,
+          "stop_reasons": {
+            "fork_prefix": 6,
+            "environment_done": 14,
+            "no_progress": 21,
+            "horizon": 10,
+            "step_limit": 9
+          },
+          "keff_distribution": {
+            "2": 22
+          },
+          "mean_compute_utilization_pct": 15.03,
+          "mean_env_steps_utilization_pct": 18.36,
+          "mean_resets_utilization_pct": 43.33,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 5.4,
+          "mean_null_steps": 6.77,
+          "mean_live_steps": 22.75,
+          "mean_spec_steps": 4.1,
+          "mean_replay_steps": 2.53,
+          "mean_executor_prefill": 36602.1,
+          "mean_executor_cached": 1528.0,
+          "mean_executor_decode": 1120.1,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 10,
+              "y_commit": 3,
+              "y_commit_rate": 0.3,
+              "y_any": 3,
+              "y_any_rate": 0.3
+            },
+            "pick_and_place_simple": {
+              "n": 10,
+              "y_commit": 4,
+              "y_commit_rate": 0.4,
+              "y_any": 4,
+              "y_any_rate": 0.4
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 1,
+              "y_commit_rate": 0.1,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 4,
+              "y_commit_rate": 0.4,
+              "y_any": 4,
+              "y_any_rate": 0.4
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 1,
+              "y_commit_rate": 0.1,
+              "y_any": 1,
+              "y_any_rate": 0.1
+            },
+            "pick_two_obj_and_place": {
+              "n": 10,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        },
+        "invalid_backtrack": {
+          "n": 60,
+          "stop_reasons": {
+            "no_progress": 23,
+            "environment_done": 15,
+            "fork_prefix": 11,
+            "horizon": 8,
+            "step_limit": 3
+          },
+          "keff_distribution": {
+            "1": 35,
+            "2": 12,
+            "0": 1
+          },
+          "mean_compute_utilization_pct": 16.03,
+          "mean_env_steps_utilization_pct": 26.48,
+          "mean_resets_utilization_pct": 49.58,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 5.55,
+          "mean_null_steps": 7.35,
+          "mean_live_steps": 21.75,
+          "mean_spec_steps": 5.22,
+          "mean_replay_steps": 15.4,
+          "mean_executor_prefill": 39663.6,
+          "mean_executor_cached": 3013.1,
+          "mean_executor_decode": 1183.9,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 10,
+              "y_commit": 3,
+              "y_commit_rate": 0.3,
+              "y_any": 3,
+              "y_any_rate": 0.3
+            },
+            "pick_and_place_simple": {
+              "n": 10,
+              "y_commit": 3,
+              "y_commit_rate": 0.3,
+              "y_any": 3,
+              "y_any_rate": 0.3
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 1,
+              "y_commit_rate": 0.1,
+              "y_any": 1,
+              "y_any_rate": 0.1
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 6,
+              "y_commit_rate": 0.6,
+              "y_any": 6,
+              "y_any_rate": 0.6
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_two_obj_and_place": {
+              "n": 10,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        },
+        "entropy_branch": {
+          "n": 60,
+          "stop_reasons": {
+            "environment_done": 15,
+            "no_progress": 15,
+            "fork_prefix": 9,
+            "horizon": 21
+          },
+          "keff_distribution": {
+            "2": 41,
+            "1": 28
+          },
+          "mean_compute_utilization_pct": 24.91,
+          "mean_env_steps_utilization_pct": 30.15,
+          "mean_resets_utilization_pct": 70.83,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 5.93,
+          "mean_null_steps": 7.83,
+          "mean_live_steps": 19.4,
+          "mean_spec_steps": 10.37,
+          "mean_replay_steps": 18.47,
+          "mean_executor_prefill": 38397.4,
+          "mean_executor_cached": 36990.9,
+          "mean_executor_decode": 2163.7,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_and_place_simple": {
+              "n": 10,
+              "y_commit": 5,
+              "y_commit_rate": 0.5,
+              "y_any": 5,
+              "y_any_rate": 0.5
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 6,
+              "y_commit_rate": 0.6,
+              "y_any": 6,
+              "y_any_rate": 0.6
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_two_obj_and_place": {
+              "n": 10,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        },
+        "llm_dynamic": {
+          "n": 60,
+          "stop_reasons": {
+            "no_progress": 26,
+            "environment_done": 13,
+            "horizon": 7,
+            "controller_stop": 6,
+            "fork_prefix": 2,
+            "step_limit": 6
+          },
+          "keff_distribution": {
+            "2": 14,
+            "1": 6,
+            "0": 2
+          },
+          "mean_compute_utilization_pct": 24.24,
+          "mean_env_steps_utilization_pct": 22.75,
+          "mean_resets_utilization_pct": 39.17,
+          "mean_controller_share_of_all_in_pct": 12.15,
+          "mean_invalid_steps": 4.43,
+          "mean_null_steps": 5.52,
+          "mean_live_steps": 22.22,
+          "mean_spec_steps": 3.13,
+          "mean_replay_steps": 11.05,
+          "mean_executor_prefill": 37464.3,
+          "mean_executor_cached": 40310.5,
+          "mean_executor_decode": 2100.2,
+          "mean_controller_prefill": 13052.0,
+          "mean_controller_decode": 140.8,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 10,
+              "y_commit": 1,
+              "y_commit_rate": 0.1,
+              "y_any": 1,
+              "y_any_rate": 0.1
+            },
+            "pick_and_place_simple": {
+              "n": 10,
+              "y_commit": 5,
+              "y_commit_rate": 0.5,
+              "y_any": 5,
+              "y_any_rate": 0.5
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 1,
+              "y_commit_rate": 0.1,
+              "y_any": 1,
+              "y_any_rate": 0.1
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 4,
+              "y_commit_rate": 0.4,
+              "y_any": 4,
+              "y_any_rate": 0.4
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_two_obj_and_place": {
+              "n": 10,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        },
+        "live_only": {
+          "n": 60,
+          "stop_reasons": {
+            "no_progress": 29,
+            "environment_done": 12,
+            "step_limit": 13,
+            "controller_stop": 6
+          },
+          "keff_distribution": {},
+          "mean_compute_utilization_pct": 22.36,
+          "mean_env_steps_utilization_pct": 14.33,
+          "mean_resets_utilization_pct": 25.0,
+          "mean_controller_share_of_all_in_pct": 12.49,
+          "mean_invalid_steps": 4.1,
+          "mean_null_steps": 4.9,
+          "mean_live_steps": 22.93,
+          "mean_spec_steps": 0.0,
+          "mean_replay_steps": 0.0,
+          "mean_executor_prefill": 32659.2,
+          "mean_executor_cached": 38213.3,
+          "mean_executor_decode": 1965.6,
+          "mean_controller_prefill": 12531.5,
+          "mean_controller_decode": 138.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 10,
+              "y_commit": 1,
+              "y_commit_rate": 0.1,
+              "y_any": 1,
+              "y_any_rate": 0.1
+            },
+            "pick_and_place_simple": {
+              "n": 10,
+              "y_commit": 4,
+              "y_commit_rate": 0.4,
+              "y_any": 4,
+              "y_any_rate": 0.4
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 1,
+              "y_commit_rate": 0.1,
+              "y_any": 1,
+              "y_any_rate": 0.1
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 4,
+              "y_commit_rate": 0.4,
+              "y_any": 4,
+              "y_any_rate": 0.4
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_two_obj_and_place": {
+              "n": 10,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        }
+      }
+    },
+    "seen_lock": {
+      "n_unique_tasks": 140,
+      "union_y_any_across_all_arms": 55,
+      "union_y_any_rate": 0.3929,
+      "union_y_commit_across_all_arms": 54,
+      "union_y_commit_rate": 0.3857,
+      "arms": {
+        "single_react": {
+          "n": 140,
+          "stop_reasons": {
+            "environment_done": 27,
+            "no_progress": 96,
+            "step_limit": 17
+          },
+          "keff_distribution": {},
+          "mean_compute_utilization_pct": 10.99,
+          "mean_env_steps_utilization_pct": 13.56,
+          "mean_resets_utilization_pct": 25.0,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 4.57,
+          "mean_null_steps": 5.31,
+          "mean_live_steps": 21.7,
+          "mean_spec_steps": 0.0,
+          "mean_replay_steps": 0.0,
+          "mean_executor_prefill": 29003.9,
+          "mean_executor_cached": 0.0,
+          "mean_executor_decode": 786.3,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 13,
+              "y_commit": 6,
+              "y_commit_rate": 0.4615,
+              "y_any": 6,
+              "y_any_rate": 0.4615
+            },
+            "pick_and_place_simple": {
+              "n": 35,
+              "y_commit": 11,
+              "y_commit_rate": 0.3143,
+              "y_any": 11,
+              "y_any_rate": 0.3143
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 27,
+              "y_commit": 4,
+              "y_commit_rate": 0.1481,
+              "y_any": 4,
+              "y_any_rate": 0.1481
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 25,
+              "y_commit": 3,
+              "y_commit_rate": 0.12,
+              "y_any": 3,
+              "y_any_rate": 0.12
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 16,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            },
+            "pick_two_obj_and_place": {
+              "n": 24,
+              "y_commit": 1,
+              "y_commit_rate": 0.0417,
+              "y_any": 1,
+              "y_any_rate": 0.0417
+            }
+          }
+        },
+        "independent_retry": {
+          "n": 140,
+          "stop_reasons": {
+            "environment_done": 43,
+            "no_progress": 86,
+            "step_limit": 6,
+            "budget_exhausted": 5
+          },
+          "keff_distribution": {},
+          "mean_compute_utilization_pct": 41.48,
+          "mean_env_steps_utilization_pct": 51.51,
+          "mean_resets_utilization_pct": 99.82,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 17.72,
+          "mean_null_steps": 20.76,
+          "mean_live_steps": 82.41,
+          "mean_spec_steps": 0.0,
+          "mean_replay_steps": 0.0,
+          "mean_executor_prefill": 107872.5,
+          "mean_executor_cached": 0.0,
+          "mean_executor_decode": 2991.6,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 13,
+              "y_commit": 8,
+              "y_commit_rate": 0.6154,
+              "y_any": 8,
+              "y_any_rate": 0.6154
+            },
+            "pick_and_place_simple": {
+              "n": 35,
+              "y_commit": 20,
+              "y_commit_rate": 0.5714,
+              "y_any": 22,
+              "y_any_rate": 0.6286
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 27,
+              "y_commit": 5,
+              "y_commit_rate": 0.1852,
+              "y_any": 5,
+              "y_any_rate": 0.1852
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 25,
+              "y_commit": 6,
+              "y_commit_rate": 0.24,
+              "y_any": 6,
+              "y_any_rate": 0.24
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 16,
+              "y_commit": 1,
+              "y_commit_rate": 0.0625,
+              "y_any": 1,
+              "y_any_rate": 0.0625
+            },
+            "pick_two_obj_and_place": {
+              "n": 24,
+              "y_commit": 3,
+              "y_commit_rate": 0.125,
+              "y_any": 3,
+              "y_any_rate": 0.125
+            }
+          }
+        },
+        "fixed_branch": {
+          "n": 140,
+          "stop_reasons": {
+            "environment_done": 34,
+            "step_limit": 7,
+            "horizon": 20,
+            "no_progress": 66,
+            "fork_prefix": 13
+          },
+          "keff_distribution": {
+            "2": 39
+          },
+          "mean_compute_utilization_pct": 13.06,
+          "mean_env_steps_utilization_pct": 16.21,
+          "mean_resets_utilization_pct": 38.93,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 4.98,
+          "mean_null_steps": 5.86,
+          "mean_live_steps": 20.39,
+          "mean_spec_steps": 3.22,
+          "mean_replay_steps": 2.31,
+          "mean_executor_prefill": 31383.5,
+          "mean_executor_cached": 1483.2,
+          "mean_executor_decode": 979.6,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 13,
+              "y_commit": 6,
+              "y_commit_rate": 0.4615,
+              "y_any": 6,
+              "y_any_rate": 0.4615
+            },
+            "pick_and_place_simple": {
+              "n": 35,
+              "y_commit": 17,
+              "y_commit_rate": 0.4857,
+              "y_any": 17,
+              "y_any_rate": 0.4857
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 27,
+              "y_commit": 5,
+              "y_commit_rate": 0.1852,
+              "y_any": 5,
+              "y_any_rate": 0.1852
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 25,
+              "y_commit": 4,
+              "y_commit_rate": 0.16,
+              "y_any": 4,
+              "y_any_rate": 0.16
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 16,
+              "y_commit": 1,
+              "y_commit_rate": 0.0625,
+              "y_any": 1,
+              "y_any_rate": 0.0625
+            },
+            "pick_two_obj_and_place": {
+              "n": 24,
+              "y_commit": 1,
+              "y_commit_rate": 0.0417,
+              "y_any": 1,
+              "y_any_rate": 0.0417
+            }
+          }
+        },
+        "invalid_backtrack": {
+          "n": 140,
+          "stop_reasons": {
+            "environment_done": 36,
+            "horizon": 18,
+            "fork_prefix": 17,
+            "no_progress": 61,
+            "step_limit": 8
+          },
+          "keff_distribution": {
+            "1": 77,
+            "2": 18,
+            "0": 1
+          },
+          "mean_compute_utilization_pct": 15.24,
+          "mean_env_steps_utilization_pct": 24.46,
+          "mean_resets_utilization_pct": 45.18,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 5.0,
+          "mean_null_steps": 6.26,
+          "mean_live_steps": 21.78,
+          "mean_spec_steps": 4.15,
+          "mean_replay_steps": 13.21,
+          "mean_executor_prefill": 39071.9,
+          "mean_executor_cached": 2906.1,
+          "mean_executor_decode": 1105.1,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 13,
+              "y_commit": 6,
+              "y_commit_rate": 0.4615,
+              "y_any": 6,
+              "y_any_rate": 0.4615
+            },
+            "pick_and_place_simple": {
+              "n": 35,
+              "y_commit": 18,
+              "y_commit_rate": 0.5143,
+              "y_any": 18,
+              "y_any_rate": 0.5143
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 27,
+              "y_commit": 4,
+              "y_commit_rate": 0.1481,
+              "y_any": 4,
+              "y_any_rate": 0.1481
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 25,
+              "y_commit": 4,
+              "y_commit_rate": 0.16,
+              "y_any": 4,
+              "y_any_rate": 0.16
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 16,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            },
+            "pick_two_obj_and_place": {
+              "n": 24,
+              "y_commit": 2,
+              "y_commit_rate": 0.0833,
+              "y_any": 2,
+              "y_any_rate": 0.0833
+            }
+          }
+        },
+        "entropy_branch": {
+          "n": 140,
+          "stop_reasons": {
+            "environment_done": 34,
+            "no_progress": 41,
+            "horizon": 36,
+            "fork_prefix": 27,
+            "step_limit": 2
+          },
+          "keff_distribution": {
+            "2": 87,
+            "1": 42,
+            "0": 1
+          },
+          "mean_compute_utilization_pct": 22.51,
+          "mean_env_steps_utilization_pct": 25.94,
+          "mean_resets_utilization_pct": 63.57,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 5.26,
+          "mean_null_steps": 6.48,
+          "mean_live_steps": 18.93,
+          "mean_spec_steps": 8.74,
+          "mean_replay_steps": 13.84,
+          "mean_executor_prefill": 35397.2,
+          "mean_executor_cached": 34641.0,
+          "mean_executor_decode": 1943.8,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 13,
+              "y_commit": 5,
+              "y_commit_rate": 0.3846,
+              "y_any": 5,
+              "y_any_rate": 0.3846
+            },
+            "pick_and_place_simple": {
+              "n": 35,
+              "y_commit": 20,
+              "y_commit_rate": 0.5714,
+              "y_any": 20,
+              "y_any_rate": 0.5714
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 27,
+              "y_commit": 2,
+              "y_commit_rate": 0.0741,
+              "y_any": 2,
+              "y_any_rate": 0.0741
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 25,
+              "y_commit": 5,
+              "y_commit_rate": 0.2,
+              "y_any": 5,
+              "y_any_rate": 0.2
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 16,
+              "y_commit": 1,
+              "y_commit_rate": 0.0625,
+              "y_any": 1,
+              "y_any_rate": 0.0625
+            },
+            "pick_two_obj_and_place": {
+              "n": 24,
+              "y_commit": 1,
+              "y_commit_rate": 0.0417,
+              "y_any": 2,
+              "y_any_rate": 0.0833
+            }
+          }
+        }
+      }
+    },
+    "sealed_test": {
+      "n_unique_tasks": 70,
+      "union_y_any_across_all_arms": 42,
+      "union_y_any_rate": 0.6,
+      "union_y_commit_across_all_arms": 40,
+      "union_y_commit_rate": 0.5714,
+      "arms": {
+        "llm_dynamic": {
+          "n": 70,
+          "stop_reasons": {
+            "controller_stop": 3,
+            "no_progress": 32,
+            "horizon": 10,
+            "fork_prefix": 3,
+            "environment_done": 21,
+            "step_limit": 1
+          },
+          "keff_distribution": {
+            "2": 19,
+            "1": 9
+          },
+          "mean_compute_utilization_pct": 18.56,
+          "mean_env_steps_utilization_pct": 18.29,
+          "mean_resets_utilization_pct": 41.79,
+          "mean_controller_share_of_all_in_pct": 11.67,
+          "mean_invalid_steps": 3.69,
+          "mean_null_steps": 5.14,
+          "mean_live_steps": 16.27,
+          "mean_spec_steps": 3.61,
+          "mean_replay_steps": 9.37,
+          "mean_executor_prefill": 25869.7,
+          "mean_executor_cached": 27409.2,
+          "mean_executor_decode": 1653.2,
+          "mean_controller_prefill": 8649.4,
+          "mean_controller_decode": 111.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 18,
+              "y_commit": 5,
+              "y_commit_rate": 0.2778,
+              "y_any": 9,
+              "y_any_rate": 0.5
+            },
+            "pick_and_place_simple": {
+              "n": 24,
+              "y_commit": 10,
+              "y_commit_rate": 0.4167,
+              "y_any": 10,
+              "y_any_rate": 0.4167
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 28,
+              "y_commit": 6,
+              "y_commit_rate": 0.2143,
+              "y_any": 6,
+              "y_any_rate": 0.2143
+            }
+          }
+        },
+        "independent_retry": {
+          "n": 70,
+          "stop_reasons": {
+            "no_progress": 30,
+            "environment_done": 34,
+            "budget_exhausted": 6
+          },
+          "keff_distribution": {},
+          "mean_compute_utilization_pct": 34.68,
+          "mean_env_steps_utilization_pct": 43.62,
+          "mean_resets_utilization_pct": 99.64,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 12.86,
+          "mean_null_steps": 18.03,
+          "mean_live_steps": 69.8,
+          "mean_spec_steps": 0.0,
+          "mean_replay_steps": 0.0,
+          "mean_executor_prefill": 81685.7,
+          "mean_executor_cached": 0.0,
+          "mean_executor_decode": 2629.7,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 18,
+              "y_commit": 6,
+              "y_commit_rate": 0.3333,
+              "y_any": 10,
+              "y_any_rate": 0.5556
+            },
+            "pick_and_place_simple": {
+              "n": 24,
+              "y_commit": 18,
+              "y_commit_rate": 0.75,
+              "y_any": 18,
+              "y_any_rate": 0.75
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 28,
+              "y_commit": 10,
+              "y_commit_rate": 0.3571,
+              "y_any": 11,
+              "y_any_rate": 0.3929
+            }
+          }
+        },
+        "single_react": {
+          "n": 70,
+          "stop_reasons": {
+            "environment_done": 26,
+            "no_progress": 39,
+            "step_limit": 5
+          },
+          "keff_distribution": {},
+          "mean_compute_utilization_pct": 10.16,
+          "mean_env_steps_utilization_pct": 12.51,
+          "mean_resets_utilization_pct": 25.0,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 3.8,
+          "mean_null_steps": 5.14,
+          "mean_live_steps": 20.01,
+          "mean_spec_steps": 0.0,
+          "mean_replay_steps": 0.0,
+          "mean_executor_prefill": 24403.5,
+          "mean_executor_cached": 0.0,
+          "mean_executor_decode": 763.1,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 18,
+              "y_commit": 7,
+              "y_commit_rate": 0.3889,
+              "y_any": 7,
+              "y_any_rate": 0.3889
+            },
+            "pick_and_place_simple": {
+              "n": 24,
+              "y_commit": 9,
+              "y_commit_rate": 0.375,
+              "y_any": 9,
+              "y_any_rate": 0.375
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 28,
+              "y_commit": 7,
+              "y_commit_rate": 0.25,
+              "y_any": 7,
+              "y_any_rate": 0.25
+            }
+          }
+        }
+      }
+    }
+  },
+  "agentic_alfworld_mve_8b_selfctrl_20261128_v1": {
+    "preflight": {
+      "n_unique_tasks": 12,
+      "union_y_any_across_all_arms": 4,
+      "union_y_any_rate": 0.3333,
+      "union_y_commit_across_all_arms": 4,
+      "union_y_commit_rate": 0.3333,
+      "arms": {
+        "single_react": {
+          "n": 12,
+          "stop_reasons": {
+            "no_progress": 7,
+            "environment_done": 4,
+            "step_limit": 1
+          },
+          "keff_distribution": {},
+          "mean_compute_utilization_pct": 8.77,
+          "mean_env_steps_utilization_pct": 11.77,
+          "mean_resets_utilization_pct": 50.0,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 3.83,
+          "mean_null_steps": 4.0,
+          "mean_live_steps": 17.83,
+          "mean_spec_steps": 0.0,
+          "mean_replay_steps": 1.0,
+          "mean_executor_prefill": 23314.9,
+          "mean_executor_cached": 0.0,
+          "mean_executor_decode": 651.1,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 2,
+              "y_commit": 2,
+              "y_commit_rate": 1.0,
+              "y_any": 2,
+              "y_any_rate": 1.0
+            },
+            "pick_and_place_simple": {
+              "n": 2,
+              "y_commit": 1,
+              "y_commit_rate": 0.5,
+              "y_any": 1,
+              "y_any_rate": 0.5
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 2,
+              "y_commit": 1,
+              "y_commit_rate": 0.5,
+              "y_any": 1,
+              "y_any_rate": 0.5
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            },
+            "pick_two_obj_and_place": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        },
+        "fixed_branch": {
+          "n": 12,
+          "stop_reasons": {
+            "no_progress": 5,
+            "environment_done": 4,
+            "fork_prefix": 1,
+            "step_limit": 1,
+            "horizon": 1
+          },
+          "keff_distribution": {
+            "2": 2
+          },
+          "mean_compute_utilization_pct": 11.88,
+          "mean_env_steps_utilization_pct": 14.43,
+          "mean_resets_utilization_pct": 58.33,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 3.83,
+          "mean_null_steps": 3.92,
+          "mean_live_steps": 18.75,
+          "mean_spec_steps": 2.0,
+          "mean_replay_steps": 2.33,
+          "mean_executor_prefill": 31742.3,
+          "mean_executor_cached": 1419.5,
+          "mean_executor_decode": 878.9,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 2,
+              "y_commit": 2,
+              "y_commit_rate": 1.0,
+              "y_any": 2,
+              "y_any_rate": 1.0
+            },
+            "pick_and_place_simple": {
+              "n": 2,
+              "y_commit": 1,
+              "y_commit_rate": 0.5,
+              "y_any": 1,
+              "y_any_rate": 0.5
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            },
+            "pick_two_obj_and_place": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        },
+        "llm_dynamic": {
+          "n": 12,
+          "stop_reasons": {
+            "no_progress": 7,
+            "environment_done": 3,
+            "horizon": 1,
+            "step_limit": 1
+          },
+          "keff_distribution": {
+            "2": 1
+          },
+          "mean_compute_utilization_pct": 19.66,
+          "mean_env_steps_utilization_pct": 14.06,
+          "mean_resets_utilization_pct": 54.17,
+          "mean_controller_share_of_all_in_pct": 9.85,
+          "mean_invalid_steps": 2.92,
+          "mean_null_steps": 3.0,
+          "mean_live_steps": 18.5,
+          "mean_spec_steps": 1.0,
+          "mean_replay_steps": 3.0,
+          "mean_executor_prefill": 28255.8,
+          "mean_executor_cached": 30800.0,
+          "mean_executor_decode": 1539.2,
+          "mean_controller_prefill": 10229.3,
+          "mean_controller_decode": 111.2,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 2,
+              "y_commit": 2,
+              "y_commit_rate": 1.0,
+              "y_any": 2,
+              "y_any_rate": 1.0
+            },
+            "pick_and_place_simple": {
+              "n": 2,
+              "y_commit": 1,
+              "y_commit_rate": 0.5,
+              "y_any": 1,
+              "y_any_rate": 0.5
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            },
+            "pick_two_obj_and_place": {
+              "n": 2,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        }
+      }
+    },
+    "dev_calibrate": {
+      "n_unique_tasks": 60,
+      "union_y_any_across_all_arms": 26,
+      "union_y_any_rate": 0.4333,
+      "union_y_commit_across_all_arms": 24,
+      "union_y_commit_rate": 0.4,
+      "arms": {
+        "single_react": {
+          "n": 60,
+          "stop_reasons": {
+            "environment_done": 13,
+            "no_progress": 38,
+            "step_limit": 9
+          },
+          "keff_distribution": {},
+          "mean_compute_utilization_pct": 12.3,
+          "mean_env_steps_utilization_pct": 14.82,
+          "mean_resets_utilization_pct": 25.0,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 4.82,
+          "mean_null_steps": 6.22,
+          "mean_live_steps": 23.72,
+          "mean_spec_steps": 0.0,
+          "mean_replay_steps": 0.0,
+          "mean_executor_prefill": 32868.8,
+          "mean_executor_cached": 0.0,
+          "mean_executor_decode": 911.4,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_and_place_simple": {
+              "n": 10,
+              "y_commit": 3,
+              "y_commit_rate": 0.3,
+              "y_any": 3,
+              "y_any_rate": 0.3
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 4,
+              "y_commit_rate": 0.4,
+              "y_any": 4,
+              "y_any_rate": 0.4
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 1,
+              "y_commit_rate": 0.1,
+              "y_any": 1,
+              "y_any_rate": 0.1
+            },
+            "pick_two_obj_and_place": {
+              "n": 10,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        },
+        "independent_retry": {
+          "n": 60,
+          "stop_reasons": {
+            "environment_done": 19,
+            "no_progress": 37,
+            "budget_exhausted": 2,
+            "step_limit": 2
+          },
+          "keff_distribution": {},
+          "mean_compute_utilization_pct": 44.69,
+          "mean_env_steps_utilization_pct": 54.74,
+          "mean_resets_utilization_pct": 100.0,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 16.75,
+          "mean_null_steps": 21.75,
+          "mean_live_steps": 87.58,
+          "mean_spec_steps": 0.0,
+          "mean_replay_steps": 0.0,
+          "mean_executor_prefill": 117556.1,
+          "mean_executor_cached": 0.0,
+          "mean_executor_decode": 3336.5,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 3,
+              "y_any_rate": 0.3
+            },
+            "pick_and_place_simple": {
+              "n": 10,
+              "y_commit": 6,
+              "y_commit_rate": 0.6,
+              "y_any": 6,
+              "y_any_rate": 0.6
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 3,
+              "y_commit_rate": 0.3,
+              "y_any": 3,
+              "y_any_rate": 0.3
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 5,
+              "y_commit_rate": 0.5,
+              "y_any": 6,
+              "y_any_rate": 0.6
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_two_obj_and_place": {
+              "n": 10,
+              "y_commit": 1,
+              "y_commit_rate": 0.1,
+              "y_any": 1,
+              "y_any_rate": 0.1
+            }
+          }
+        },
+        "fixed_branch": {
+          "n": 60,
+          "stop_reasons": {
+            "fork_prefix": 4,
+            "no_progress": 24,
+            "environment_done": 15,
+            "step_limit": 9,
+            "horizon": 8
+          },
+          "keff_distribution": {
+            "2": 19,
+            "1": 1
+          },
+          "mean_compute_utilization_pct": 16.19,
+          "mean_env_steps_utilization_pct": 19.16,
+          "mean_resets_utilization_pct": 41.25,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 4.78,
+          "mean_null_steps": 6.78,
+          "mean_live_steps": 24.4,
+          "mean_spec_steps": 3.82,
+          "mean_replay_steps": 2.43,
+          "mean_executor_prefill": 41321.2,
+          "mean_executor_cached": 1545.1,
+          "mean_executor_decode": 1224.2,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 10,
+              "y_commit": 4,
+              "y_commit_rate": 0.4,
+              "y_any": 4,
+              "y_any_rate": 0.4
+            },
+            "pick_and_place_simple": {
+              "n": 10,
+              "y_commit": 4,
+              "y_commit_rate": 0.4,
+              "y_any": 4,
+              "y_any_rate": 0.4
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 3,
+              "y_commit_rate": 0.3,
+              "y_any": 3,
+              "y_any_rate": 0.3
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_two_obj_and_place": {
+              "n": 10,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        },
+        "invalid_backtrack": {
+          "n": 60,
+          "stop_reasons": {
+            "environment_done": 14,
+            "no_progress": 27,
+            "horizon": 11,
+            "fork_prefix": 6,
+            "step_limit": 2
+          },
+          "keff_distribution": {
+            "1": 36,
+            "2": 10,
+            "0": 1
+          },
+          "mean_compute_utilization_pct": 15.89,
+          "mean_env_steps_utilization_pct": 26.19,
+          "mean_resets_utilization_pct": 48.33,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 6.02,
+          "mean_null_steps": 7.47,
+          "mean_live_steps": 22.1,
+          "mean_spec_steps": 5.0,
+          "mean_replay_steps": 14.8,
+          "mean_executor_prefill": 39931.6,
+          "mean_executor_cached": 3114.2,
+          "mean_executor_decode": 1209.2,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_and_place_simple": {
+              "n": 10,
+              "y_commit": 5,
+              "y_commit_rate": 0.5,
+              "y_any": 6,
+              "y_any_rate": 0.6
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 4,
+              "y_commit_rate": 0.4,
+              "y_any": 4,
+              "y_any_rate": 0.4
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 1,
+              "y_commit_rate": 0.1,
+              "y_any": 1,
+              "y_any_rate": 0.1
+            },
+            "pick_two_obj_and_place": {
+              "n": 10,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        },
+        "entropy_branch": {
+          "n": 60,
+          "stop_reasons": {
+            "horizon": 24,
+            "fork_prefix": 10,
+            "environment_done": 12,
+            "no_progress": 14
+          },
+          "keff_distribution": {
+            "2": 45,
+            "1": 25
+          },
+          "mean_compute_utilization_pct": 23.82,
+          "mean_env_steps_utilization_pct": 29.29,
+          "mean_resets_utilization_pct": 72.92,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 5.45,
+          "mean_null_steps": 7.45,
+          "mean_live_steps": 18.42,
+          "mean_spec_steps": 10.67,
+          "mean_replay_steps": 17.78,
+          "mean_executor_prefill": 37597.7,
+          "mean_executor_cached": 35159.3,
+          "mean_executor_decode": 2087.7,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_and_place_simple": {
+              "n": 10,
+              "y_commit": 4,
+              "y_commit_rate": 0.4,
+              "y_any": 5,
+              "y_any_rate": 0.5
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 1,
+              "y_commit_rate": 0.1,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 4,
+              "y_commit_rate": 0.4,
+              "y_any": 5,
+              "y_any_rate": 0.5
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 1,
+              "y_commit_rate": 0.1,
+              "y_any": 1,
+              "y_any_rate": 0.1
+            },
+            "pick_two_obj_and_place": {
+              "n": 10,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        },
+        "llm_dynamic": {
+          "n": 60,
+          "stop_reasons": {
+            "no_progress": 32,
+            "environment_done": 14,
+            "horizon": 3,
+            "step_limit": 5,
+            "controller_stop": 5,
+            "fork_prefix": 1
+          },
+          "keff_distribution": {
+            "2": 5
+          },
+          "mean_compute_utilization_pct": 24.07,
+          "mean_env_steps_utilization_pct": 15.71,
+          "mean_resets_utilization_pct": 29.17,
+          "mean_controller_share_of_all_in_pct": 10.09,
+          "mean_invalid_steps": 4.42,
+          "mean_null_steps": 5.42,
+          "mean_live_steps": 22.25,
+          "mean_spec_steps": 0.98,
+          "mean_replay_steps": 1.9,
+          "mean_executor_prefill": 31185.9,
+          "mean_executor_cached": 36534.2,
+          "mean_executor_decode": 1933.8,
+          "mean_controller_prefill": 12227.2,
+          "mean_controller_decode": 137.5,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 10,
+              "y_commit": 4,
+              "y_commit_rate": 0.4,
+              "y_any": 4,
+              "y_any_rate": 0.4
+            },
+            "pick_and_place_simple": {
+              "n": 10,
+              "y_commit": 3,
+              "y_commit_rate": 0.3,
+              "y_any": 3,
+              "y_any_rate": 0.3
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 4,
+              "y_commit_rate": 0.4,
+              "y_any": 4,
+              "y_any_rate": 0.4
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 1,
+              "y_commit_rate": 0.1,
+              "y_any": 1,
+              "y_any_rate": 0.1
+            },
+            "pick_two_obj_and_place": {
+              "n": 10,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        },
+        "live_only": {
+          "n": 60,
+          "stop_reasons": {
+            "no_progress": 33,
+            "environment_done": 14,
+            "step_limit": 8,
+            "controller_stop": 5
+          },
+          "keff_distribution": {},
+          "mean_compute_utilization_pct": 23.08,
+          "mean_env_steps_utilization_pct": 13.75,
+          "mean_resets_utilization_pct": 25.0,
+          "mean_controller_share_of_all_in_pct": 10.12,
+          "mean_invalid_steps": 4.25,
+          "mean_null_steps": 5.2,
+          "mean_live_steps": 22.0,
+          "mean_spec_steps": 0.0,
+          "mean_replay_steps": 0.0,
+          "mean_executor_prefill": 29335.3,
+          "mean_executor_cached": 35054.3,
+          "mean_executor_decode": 1859.6,
+          "mean_controller_prefill": 11738.0,
+          "mean_controller_decode": 134.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 10,
+              "y_commit": 4,
+              "y_commit_rate": 0.4,
+              "y_any": 4,
+              "y_any_rate": 0.4
+            },
+            "pick_and_place_simple": {
+              "n": 10,
+              "y_commit": 3,
+              "y_commit_rate": 0.3,
+              "y_any": 3,
+              "y_any_rate": 0.3
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 2,
+              "y_commit_rate": 0.2,
+              "y_any": 2,
+              "y_any_rate": 0.2
+            },
+            "pick_cool_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 4,
+              "y_commit_rate": 0.4,
+              "y_any": 4,
+              "y_any_rate": 0.4
+            },
+            "pick_heat_then_place_in_recep": {
+              "n": 10,
+              "y_commit": 1,
+              "y_commit_rate": 0.1,
+              "y_any": 1,
+              "y_any_rate": 0.1
+            },
+            "pick_two_obj_and_place": {
+              "n": 10,
+              "y_commit": 0,
+              "y_commit_rate": 0.0,
+              "y_any": 0,
+              "y_any_rate": 0.0
+            }
+          }
+        }
+      }
+    },
+    "seen_lock": {
+      "n_unique_tasks": 61,
+      "union_y_any_across_all_arms": 35,
+      "union_y_any_rate": 0.5738,
+      "union_y_commit_across_all_arms": 34,
+      "union_y_commit_rate": 0.5574,
+      "arms": {
+        "single_react": {
+          "n": 61,
+          "stop_reasons": {
+            "environment_done": 18,
+            "no_progress": 41,
+            "step_limit": 2
+          },
+          "keff_distribution": {},
+          "mean_compute_utilization_pct": 6.53,
+          "mean_env_steps_utilization_pct": 9.13,
+          "mean_resets_utilization_pct": 25.0,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 3.49,
+          "mean_null_steps": 4.62,
+          "mean_live_steps": 14.61,
+          "mean_spec_steps": 0.0,
+          "mean_replay_steps": 0.0,
+          "mean_executor_prefill": 14808.6,
+          "mean_executor_cached": 0.0,
+          "mean_executor_decode": 518.9,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 13,
+              "y_commit": 6,
+              "y_commit_rate": 0.4615,
+              "y_any": 6,
+              "y_any_rate": 0.4615
+            },
+            "pick_and_place_simple": {
+              "n": 35,
+              "y_commit": 11,
+              "y_commit_rate": 0.3143,
+              "y_any": 11,
+              "y_any_rate": 0.3143
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 13,
+              "y_commit": 1,
+              "y_commit_rate": 0.0769,
+              "y_any": 1,
+              "y_any_rate": 0.0769
+            }
+          }
+        },
+        "independent_retry": {
+          "n": 61,
+          "stop_reasons": {
+            "environment_done": 29,
+            "no_progress": 29,
+            "step_limit": 2,
+            "budget_exhausted": 1
+          },
+          "keff_distribution": {},
+          "mean_compute_utilization_pct": 29.16,
+          "mean_env_steps_utilization_pct": 39.56,
+          "mean_resets_utilization_pct": 100.0,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 15.36,
+          "mean_null_steps": 19.39,
+          "mean_live_steps": 63.3,
+          "mean_spec_steps": 0.0,
+          "mean_replay_steps": 0.0,
+          "mean_executor_prefill": 68212.2,
+          "mean_executor_cached": 0.0,
+          "mean_executor_decode": 2290.2,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 13,
+              "y_commit": 8,
+              "y_commit_rate": 0.6154,
+              "y_any": 8,
+              "y_any_rate": 0.6154
+            },
+            "pick_and_place_simple": {
+              "n": 35,
+              "y_commit": 20,
+              "y_commit_rate": 0.5714,
+              "y_any": 20,
+              "y_any_rate": 0.5714
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 13,
+              "y_commit": 1,
+              "y_commit_rate": 0.0769,
+              "y_any": 1,
+              "y_any_rate": 0.0769
+            }
+          }
+        },
+        "fixed_branch": {
+          "n": 61,
+          "stop_reasons": {
+            "environment_done": 17,
+            "no_progress": 32,
+            "horizon": 8,
+            "fork_prefix": 3,
+            "step_limit": 1
+          },
+          "keff_distribution": {
+            "2": 17
+          },
+          "mean_compute_utilization_pct": 9.71,
+          "mean_env_steps_utilization_pct": 12.87,
+          "mean_resets_utilization_pct": 38.93,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 4.41,
+          "mean_null_steps": 5.57,
+          "mean_live_steps": 15.61,
+          "mean_spec_steps": 3.08,
+          "mean_replay_steps": 1.9,
+          "mean_executor_prefill": 20591.9,
+          "mean_executor_cached": 1310.9,
+          "mean_executor_decode": 789.5,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 13,
+              "y_commit": 5,
+              "y_commit_rate": 0.3846,
+              "y_any": 5,
+              "y_any_rate": 0.3846
+            },
+            "pick_and_place_simple": {
+              "n": 35,
+              "y_commit": 11,
+              "y_commit_rate": 0.3143,
+              "y_any": 11,
+              "y_any_rate": 0.3143
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 13,
+              "y_commit": 1,
+              "y_commit_rate": 0.0769,
+              "y_any": 1,
+              "y_any_rate": 0.0769
+            }
+          }
+        },
+        "invalid_backtrack": {
+          "n": 61,
+          "stop_reasons": {
+            "environment_done": 23,
+            "fork_prefix": 6,
+            "no_progress": 25,
+            "horizon": 6,
+            "step_limit": 1
+          },
+          "keff_distribution": {
+            "1": 33,
+            "2": 8
+          },
+          "mean_compute_utilization_pct": 10.87,
+          "mean_env_steps_utilization_pct": 18.58,
+          "mean_resets_utilization_pct": 45.08,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 4.92,
+          "mean_null_steps": 6.51,
+          "mean_live_steps": 15.43,
+          "mean_spec_steps": 4.0,
+          "mean_replay_steps": 10.3,
+          "mean_executor_prefill": 24603.1,
+          "mean_executor_cached": 2777.5,
+          "mean_executor_decode": 862.5,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 13,
+              "y_commit": 5,
+              "y_commit_rate": 0.3846,
+              "y_any": 6,
+              "y_any_rate": 0.4615
+            },
+            "pick_and_place_simple": {
+              "n": 35,
+              "y_commit": 16,
+              "y_commit_rate": 0.4571,
+              "y_any": 16,
+              "y_any_rate": 0.4571
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 13,
+              "y_commit": 2,
+              "y_commit_rate": 0.1538,
+              "y_any": 2,
+              "y_any_rate": 0.1538
+            }
+          }
+        },
+        "entropy_branch": {
+          "n": 60,
+          "stop_reasons": {
+            "environment_done": 20,
+            "no_progress": 17,
+            "horizon": 12,
+            "fork_prefix": 10,
+            "step_limit": 1
+          },
+          "keff_distribution": {
+            "2": 35,
+            "1": 16
+          },
+          "mean_compute_utilization_pct": 15.75,
+          "mean_env_steps_utilization_pct": 19.11,
+          "mean_resets_utilization_pct": 60.83,
+          "mean_controller_share_of_all_in_pct": 0.0,
+          "mean_invalid_steps": 4.58,
+          "mean_null_steps": 6.2,
+          "mean_live_steps": 12.85,
+          "mean_spec_steps": 7.92,
+          "mean_replay_steps": 9.82,
+          "mean_executor_prefill": 21771.1,
+          "mean_executor_cached": 21758.3,
+          "mean_executor_decode": 1422.5,
+          "mean_controller_prefill": 0.0,
+          "mean_controller_decode": 0.0,
+          "task_types": {
+            "look_at_obj_in_light": {
+              "n": 13,
+              "y_commit": 5,
+              "y_commit_rate": 0.3846,
+              "y_any": 5,
+              "y_any_rate": 0.3846
+            },
+            "pick_and_place_simple": {
+              "n": 35,
+              "y_commit": 13,
+              "y_commit_rate": 0.3714,
+              "y_any": 13,
+              "y_any_rate": 0.3714
+            },
+            "pick_clean_then_place_in_recep": {
+              "n": 12,
+              "y_commit": 2,
+              "y_commit_rate": 0.1667,
+              "y_any": 2,
+              "y_any_rate": 0.1667
+            }
+          }
+        }
+      }
+    }
+  }
+}

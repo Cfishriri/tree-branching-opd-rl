@@ -1,0 +1,38 @@
+"""Render the fixed offline summary; does not recompute statistics."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import uuid
+
+OUT=Path(__file__).resolve().parent
+TEMPLATE=r'''<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>节点反馈覆盖</title><style>
+*{box-sizing:border-box}body{margin:0;padding:22px;background:var(--background,#fff);color:var(--foreground,#171717);font:14px/1.65 var(--font-sans,"Microsoft YaHei",sans-serif)}h1{font-size:23px;margin:0 0 5px}h2{font-size:17px;margin:18px 0 8px}.muted,footer{color:var(--muted-foreground,#62676e)}.note{padding:13px;border:1px solid var(--border,#ddd);background:var(--muted,#f5f5f5);color:var(--foreground,#171717);border-radius:8px;margin:14px 0}.switch{display:flex;gap:7px;flex-wrap:wrap;margin:14px 0}button,select{font:inherit;padding:6px 10px;border:1px solid var(--input,#ccc);border-radius:6px;background:var(--background,#fff);color:var(--foreground,#171717)}button{cursor:pointer}button:hover{background:var(--accent,#e7edf6);color:var(--accent-foreground,#171717)}button[aria-selected=true]{background:var(--primary,#233b5c);color:var(--primary-foreground,#fff)}button:focus-visible,select:focus-visible{outline:2px solid var(--ring,#4f80cc);outline-offset:2px}.scroll{overflow-x:auto;border:1px solid var(--border,#ddd);border-radius:7px}table{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap}th,td{padding:10px;text-align:right;border-bottom:1px solid var(--border,#ddd)}th{background:var(--muted,#f5f5f5);color:var(--foreground,#171717)}th:first-child,td:first-child{text-align:left}tr.main td{font-weight:700;background:var(--accent,#eef3fa);color:var(--accent-foreground,#171717)}.definition{font-size:12px;line-height:1.8}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.card{border:1px solid var(--border,#ddd);border-radius:8px;padding:14px;background:var(--card,#fff);color:var(--card-foreground,#171717)}.card h2{margin-top:0}footer{font-size:12px;margin-top:18px}@media(max-width:850px){body{padding:14px}.grid{grid-template-columns:1fr}}
+</style></head><body><h1>节点反馈：采到了多少可用观察？</h1><div class="muted">900 条确认集记录 · 90 题 × 2 seeds × 5 臂 · 2026-11-30</div>
+<div class="note">“公开即时响应视图”仅由观察原文与可用动作表去重，不是真实状态或严格信息增益。共享动作前缀只计一次；有效边排除 INVALID、不合法动作和 Nothing happens.。无全局事件账本，无法还原固定 E 时刻的覆盖。</div>
+<div class="switch"><button data-subset="all_endpoint" aria-selected="true">全部终点（每臂180）</button><button data-subset="all_five_failed_E160" aria-selected="false">五臂共同失败（每臂80，E=160）</button></div>
+<p id="subsetNote"></p><label for="kind">任务类型 </label><select id="kind"><option value="all">全部任务类型</option></select><h2>五臂覆盖与成本（每 episode 平均）</h2><div class="scroll"><table id="metrics"></table></div>
+<p class="definition">有效视图排除 root；有效转移去重 (父视图, 动作, 子视图)。多动作点：同一精确动作前缀至少两种合法且非空反馈动作；非根与深度≥6用于区分根重试。历史重走率=1−去重历史边/E；无效率采用账本 invalid/E，两者可能重叠，不能相加。墙钟为保存记录，未做硬件归一化。</p>
+<h2>D3_1B 的配对差值</h2><div class="scroll"><table id="pairs"></table></div><p class="definition">差值=D3_1B−对照；括号为2000次场景整簇 bootstrap 描述性95%区间，保留同题实际 seeds。仅全类型展示区间，不做p值或因果判定。共同失败子集按结果后验筛选，不能外推总体。</p>
+<div class="grid"><section class="card"><h2>现有记录支持</h2><ul><li>离线采集与去重可行，动作、观察、可用动作和digest均已保存。</li><li>D3_1B比N_X有更多同前缀有效动作反馈，且并非全在根节点。</li><li>D3_1B与H4覆盖差较小，更多反馈尚不等于更高成功率或有用监督。</li></ul></section><section class="card"><h2>训练证据仍缺</h2><ul><li>完整事件时序、控制器输入与动作来源，无法定义逐E样本池。</li><li>同状态干预、可靠节点价值标签与训练后效果，尚未证明多采节点能改善策略。</li><li>事实抽取尚待标准化，未完整度量严格新事实。</li></ul></section></div>
+<details><summary>日志可确认的同路径任务里程碑覆盖（辅助）</summary><p class="definition">每episode最佳单一路径曾依次达到目标可见→拿取→处理（或第二实例/灯光）→正确放置→分支公开成功。不跨分支拼链，不代表终点物理状态；“完整有序链”与官方成功分开。</p><div class="scroll"><table id="milestones"></table></div></details>
+<footer>ANALYZED：已有记录的CPU分析，没有重跑模型或环境、没有启动新实验。口径与来源见 METRIC_PLAN.md、summary.json、manifest.json。</footer><script id="data" type="application/json">__DATA__</script><script>
+"use strict";const D=JSON.parse(document.getElementById('data').textContent);let subset='all_endpoint';const names={pick_and_place_simple:'单物体放置',pick_cool_then_place_in_recep:'冷却后放置',pick_heat_then_place_in_recep:'加热后放置',pick_clean_then_place_in_recep:'清洗后放置',pick_two_obj_and_place:'双物体放置',look_at_obj_in_light:'灯下观察'};
+function el(t,s){const x=document.createElement(t);if(s!==undefined)x.textContent=String(s);return x}function build(id,headers,rows){const table=document.getElementById(id),head=el('thead'),tr=el('tr');headers.forEach(h=>tr.append(el('th',h)));head.append(tr);const body=el('tbody');rows.forEach(r=>{const tr=el('tr');if(String(r[0]).startsWith('D3_1B'))tr.className='main';r.forEach(v=>tr.append(el('td',v)));body.append(tr)});table.replaceChildren(head,body)}function fmt(x,n=2){return x===undefined?'—':x.toFixed(n)}
+function render(){const kind=document.getElementById('kind').value,agg=kind==='all'?D[subset]:D.by_task_type[kind][subset];document.querySelectorAll('[data-subset]').forEach(b=>b.setAttribute('aria-selected',b.dataset.subset===subset));document.getElementById('subsetNote').textContent=subset==='all_endpoint'?'全部终点：成功后提前停止，E不相等；这是实际终点描述，不能当固定预算因果比较。':'共同失败：80个task-seed五臂都失败、均E=160；后验困难子集不能代表总体等预算效应。';build('metrics',['臂 / n','E','有效视图','有效转移','多动作点','非根点','深度≥6','无效率','历史重走率','墙钟秒'],Object.entries(agg).map(([a,x])=>[a+' / '+x.n,...['E','valid_unique_public_views_excluding_root','valid_unique_public_transitions','multi_valid_action_prefix_nodes','multi_valid_action_prefix_nodes_nonroot','multi_valid_action_prefix_nodes_depth6'].map(k=>x.n?fmt(x[k].mean):'—'),x.n?fmt(x.ledger_invalid_fraction.mean*100)+'%':'—',x.n?fmt(x.history_revisit_fraction.mean*100)+'%':'—',x.n?fmt(x.wall_seconds.mean,1):'—']));const ps=subset==='all_endpoint'?D.paired_all_endpoint:D.paired_all_five_failed_E160;build('pairs',['对照','有效视图差 [区间]','有效转移差 [区间]','多动作点差 [区间]'],kind!=='all'?[['分层均值见上表；区间仅展示全类型','—','—','—']]:Object.entries(ps).map(([a,x])=>[a.replace('D3_1B_minus_',''),...['valid_unique_public_views_excluding_root','valid_unique_public_transitions','multi_valid_action_prefix_nodes'].map(k=>{const z=x.metrics[k];return fmt(z.difference)+' ['+z.descriptive_cluster_ci95.map(v=>fmt(v)).join(', ')+']'})]));build('milestones',['臂 / n','目标可见链','拿取链','处理链','放置链','完整有序链','官方成功'],Object.entries(agg).map(([a,x])=>[a+' / '+x.n,...['milestone_seen','milestone_taken','milestone_processed','milestone_placed','milestone_full_ordered_chain'].map(k=>x.n?x.milestone_coverage[k]+' / '+x.n:'—'),x.successes+' / '+x.n]))}
+Object.keys(D.by_task_type).forEach(k=>{const o=el('option',names[k]||k);o.value=k;document.getElementById('kind').append(o)});document.querySelectorAll('[data-subset]').forEach(b=>b.addEventListener('click',()=>{subset=b.dataset.subset;render()}));document.getElementById('kind').addEventListener('change',render);render();window.NODE_INFO_READY=true;
+</script></body></html>'''
+
+def main():
+    data=json.loads((OUT/'summary.json').read_text(encoding='utf8'))
+    page=TEMPLATE.replace('__DATA__',json.dumps(data,ensure_ascii=False,separators=(',',':')).replace('<','\u003c')).encode('utf8')
+    assert len(page)<512*1024 and b'100vh' not in page and bytes([63])*3 not in page
+    (OUT/'node_information.html').write_bytes(page)
+    scratch=os.environ.get('ORCA_CHAT_SCRATCH_DIR');saved=None
+    if scratch:
+        saved=Path(scratch)/('v2-node-information-20261130-'+uuid.uuid4().hex[:8]+'.html');saved.write_bytes(page)
+    result=dict(bytes=len(page),sha256=hashlib.sha256(page).hexdigest(),scratch_page=str(saved) if saved else None)
+    (OUT/'visual_manifest.json').write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf8')
+    print(json.dumps(result,ensure_ascii=False))
+
+if __name__=='__main__':main()

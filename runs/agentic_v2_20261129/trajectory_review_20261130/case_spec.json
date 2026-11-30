@@ -1,0 +1,82 @@
+[
+  {
+    "short_title": "铅笔：可行前缀被弃",
+    "title": "灯下看铅笔：无分叉消融弃掉了后来可成功的前缀",
+    "meaning": "拿到铅笔，并在台灯照明下观察它。",
+    "task_id": "train/look_at_obj_in_light-Pencil-None-DeskLamp-302/trial_T20190909_231416_306847",
+    "seed": 20261130,
+    "left": {"arm": "D_no_fork", "branch_id": "edcd996b8e9962c1fc7c"},
+    "right": {"arm": "N_X", "branch_id": "edcd996b8e9962c1fc7c"},
+    "key_steps": [{"arm": "D_no_fork", "branch_id": "edcd996b8e9962c1fc7c", "steps": [3]}, {"arm": "N_X", "branch_id": "edcd996b8e9962c1fc7c", "steps": [3, 12]}],
+    "summary": "D_no_fork 的分支在第 3 个动作后弃枝；N_X 保存了完全相同的前三步，并在该路径第 12 步使用台灯后成功。主臂 D3_1B 在本题同样失败，但它不是左侧的无分叉消融。",
+    "notes": [
+      "第 1—3 步为 go to desk 1、take pencil 3 from desk 1、examine pencil 3；对照分支继续到第 12 步成功。",
+      "这支持“弃掉了已观测可成功路径的前缀”的样本级诊断；不证明在相同隐藏随机状态下继续一定成功。",
+      "可切换 D3_1B 查看主臂失败，或 H4 查看另一条成功记录。原始成功标签不改。"
+    ]
+  },
+  {
+    "short_title": "手巾：完成一半即弃",
+    "title": "两条手巾：刚放好第一条时放弃",
+    "meaning": "找到两条手巾，并把它们放到马桶。",
+    "task_id": "train/pick_two_obj_and_place-HandTowel-None-Toilet-409/trial_T20190909_081043_762420",
+    "seed": 20261130,
+    "left": {"arm": "D_no_fork", "branch_id": "4361ee1939213d288414"},
+    "right": {"arm": "N_X", "branch_id": "4361ee1939213d288414"},
+    "key_steps": [{"arm": "D_no_fork", "branch_id": "4361ee1939213d288414", "steps": [34]}, {"arm": "N_X", "branch_id": "4361ee1939213d288414", "steps": [34, 35, 36, 37, 38]}],
+    "summary": "两条路径前 34 个动作完全相同。D_no_fork 在第 34 步放好第一条手巾后弃枝；N_X 的第 35—38 步拿取并放好第二条，随后成功。",
+    "notes": [
+      "第 34 步是阶段性进展，并非整题完成；第 35—38 步是同一条 N_X 分支的后续。",
+      "此处失败来自 D_no_fork 消融；D3_1B 和 H4 在这一题均成功，不能把该错误记到 D3_1B。",
+      "本例展示进度信号与停滞/弃枝决策可能不协调，但缺少控制器事件与理由，不能还原它为何弃枝。"
+    ]
+  },
+  {
+    "short_title": "加热杯：重复处理",
+    "title": "加热马克杯：处理已成功，却没及时转向放置",
+    "meaning": "把马克杯加热后放到咖啡机。",
+    "task_id": "train/pick_heat_then_place_in_recep-Mug-None-CoffeeMachine-7/trial_T20190908_134328_888805",
+    "seed": 20261130,
+    "left": {"arm": "D3_1B", "branch_id": "1001ac6bf08bf1ad7467"},
+    "right": {"arm": "H4", "branch_id": "d116e559bad3a2892220"},
+    "key_steps": [{"arm": "D3_1B", "branch_id": "1001ac6bf08bf1ad7467", "steps": [30, 33, 45, 48, 50]}, {"arm": "H4", "branch_id": "d116e559bad3a2892220", "steps": [32, 35]}],
+    "summary": "D3_1B 的这条分支第 30 步已收到加热成功观察，之后反复加热，最后触及 50 步上限。H4 也重复加热过，但第 32 步返回咖啡机，第 35 步完成放置并成功。",
+    "notes": [
+      "D3_1B 在局部第 33/35/37/39/41/43/45 步又执行 heat，第 48 步把物体放到微波炉，第 50 步达到局部步数上限。",
+      "本条 episode 的 abandon_branch_count=0；这类失败不能归到过早弃枝。",
+      "H4 的成功与 D3_1B 的失败是记录对照；尚不能单独归因于某一次分叉、熵信号或控制器能力。"
+    ]
+  },
+  {
+    "short_title": "冷却杯：共同瓶颈",
+    "title": "冷却马克杯：丢失持物状态，另一分支又处理错对象",
+    "meaning": "把马克杯冷却后放到架子。",
+    "task_id": "train/pick_cool_then_place_in_recep-Mug-None-Shelf-7/trial_T20190908_193015_839594",
+    "seed": 20261130,
+    "left": {"arm": "D3_1B", "branch_id": "22f630329676c89f9992"},
+    "right": {"arm": "N_X", "branch_id": "bd1fb34bde3eb3583b9a"},
+    "key_steps": [{"arm": "D3_1B", "branch_id": "22f630329676c89f9992", "steps": [13, 15, 18, 19, 21]}, {"arm": "D3_1B", "branch_id": "521683cf066d17f1793e", "steps": [45, 47, 49]}, {"arm": "N_X", "branch_id": "bd1fb34bde3eb3583b9a", "steps": [13, 15, 18, 19, 21]}],
+    "summary": "五臂都失败并用满 E=160。D3_1B 的默认分支第 13 步拿到 mug，第 15 步又把它放入水槽；第 18 步打开冰箱后，连续出现 INVALID。另一分支实际冷却并放置的是 cup，而目标是 mug。",
+    "notes": [
+      "默认 D3_1B 分支局部第 19—21 步为 INVALID；观察和可用动作表可核对当时 mug 不在手上。",
+      "切到 D3_1B 分支 521683cf066d17f1793e：第 45 步拿 cup 1、第 47 步 cool cup 1、第 49 步放到 shelf；动作合法但对象不符。",
+      "两段证据来自不同分支，不能拼成“同一个 mug 变成 cup”；共同失败也不证明其他未观测路径不可解。"
+    ]
+  },
+  {
+    "short_title": "信用卡：主臂救回",
+    "title": "放置信用卡：D3_1B 成功的反向案例",
+    "meaning": "把信用卡放到书桌。",
+    "task_id": "train/pick_and_place_simple-CreditCard-None-Desk-307/trial_T20190907_143724_810881",
+    "seed": 20261130,
+    "left": {"arm": "D3_1B", "branch_id": "8ed2671df29404e14d72"},
+    "right": {"arm": "N_X", "branch_id": "4bfa2dafcae9302c63ca"},
+    "key_steps": [{"arm": "D3_1B", "branch_id": "8ed2671df29404e14d72", "steps": [13, 16, 18]}, {"arm": "N_X", "branch_id": "4bfa2dafcae9302c63ca", "steps": [11, 12, 14]}],
+    "summary": "D3_1B 在本题成功，其他四臂都失败。N_X 默认分支第 11 步拿到信用卡，之后三步都是 INVALID；D3_1B 的成功分支第 15—18 步依次到边桌、拿卡、到书桌、放卡，完成目标。",
+    "notes": [
+      "D3_1B 成功路径前面曾放过错误物体 cd 2，但后来拿到并正确放置信用卡；不能因此断言它在内部识别并反思了错误。",
+      "本题 D3_1B 的 E=111（live=32、spec=79）；其他四臂 E=160。分支路径长度不是它的总交互预算。",
+      "没有完整事件账本，无法确证成功分支来自哪次 O 展开或何时被选中；本例用于避免只挑 D3_1B 失败样本。"
+    ]
+  }
+]

@@ -1,0 +1,1160 @@
+{
+  "scope": "Read-only local artifact review; no SSH and no GPU tasks",
+  "sources": {
+    "runs\\old_takeover_20261126\\bf16_results.json": "4b99aff9328365caac22f6ec5ce0e2bf93e926e55649f9f7650d1aadad8693ed",
+    "runs\\dual_g2_20261126_v1\\fp32_results.json": "6a0896b3ce105c1a61eebafa2b52b8385efe7c7a2d932b182daafa25defc58f2",
+    "runs\\old_takeover_20261126\\audit_completed.json": "ae0a10a6a3d262e9746328c7a2388c2ab4acbceaa4c723689aa2d986102077a8",
+    "runs\\old_takeover_20261126\\bf16_manifest.json": "f3b251618632196152d3633a20f54cff83303ef626de6e956e77cda04d0c46c3",
+    "runs\\dual_g2_20261126_v1\\fp32_status.json": "39be8127ca3c812890fc0588c3dd262125feb41852bc134b766c794881310bc6",
+    "runs\\dual_g2_20261126_v1\\latest_now.json": "e6b4d224afd17946336e7b1c8e657b650117bee9b6efe28e601fa2049d99603b",
+    "runs\\summary_report_20261126\\raw\\bf16_eager_results.json": "122200db0648fb61d32cf0804e226f6955c6df628eb3bbb8191aef04921f3c4a"
+  },
+  "rows": [
+    {
+      "mode": "bf16_sdpa",
+      "example_id": "train/shuffled/13",
+      "rewards": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tokens": 992,
+      "gradient": {
+        "cached_gradient_norm": 0.08274291455745697,
+        "ratio_one_gradient_norm": 0.11971284449100494,
+        "cosine": 0.7395592331886292,
+        "relative_l2_difference": 0.6757504940032959,
+        "repeated_train_forward": {
+          "ratio_tokens": 992,
+          "ratio_outside_fraction": 0.0,
+          "active_clip_fraction": 0.0,
+          "abs_logp_p99": 0.0,
+          "ratio_min": 1.0,
+          "ratio_max": 1.0,
+          "abs_logp_p50": 0.0,
+          "abs_logp_p95": 0.0,
+          "abs_logp_max": 0.0
+        },
+        "note": "Ratio-one is a clipping sensitivity control, not a replacement behavior policy"
+      },
+      "cached_batch_vs_stored_behavior": {
+        "ratio_tokens": 992,
+        "ratio_outside_fraction": 0.006048386916518211,
+        "active_clip_fraction": 0.004032257944345474,
+        "abs_logp_p99": 0.13783717155456543,
+        "ratio_min": 0.7838351726531982,
+        "ratio_max": 1.2625705003738403,
+        "abs_logp_p50": 1.1917472875211388e-06,
+        "abs_logp_p95": 0.047982413321733475,
+        "abs_logp_max": 0.24355649948120117
+      },
+      "cached_batch_vs_cached_single": {
+        "ratio_tokens": 992,
+        "ratio_outside_fraction": 0.002016128972172737,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.1097707450389862,
+        "ratio_min": 0.8275197148323059,
+        "ratio_max": 1.6276637315750122,
+        "abs_logp_p50": 1.6688845789758489e-06,
+        "abs_logp_p95": 0.02945641055703163,
+        "abs_logp_max": 0.48714566230773926
+      },
+      "cached_batch_prefill_vs_cached_batch": {
+        "ratio_tokens": 992,
+        "ratio_outside_fraction": 0.0030241934582591057,
+        "active_clip_fraction": 0.0010080644860863686,
+        "abs_logp_p99": 0.11842324584722519,
+        "ratio_min": 0.6145337224006653,
+        "ratio_max": 1.2461638450622559,
+        "abs_logp_p50": 1.6654257706250064e-06,
+        "abs_logp_p95": 0.0507785864174366,
+        "abs_logp_max": 0.486891508102417
+      },
+      "full_trimmed_vs_cached_batch": {
+        "ratio_tokens": 992,
+        "ratio_outside_fraction": 0.0030241934582591057,
+        "active_clip_fraction": 0.002016128972172737,
+        "abs_logp_p99": 0.10866679251194,
+        "ratio_min": 0.7846169471740723,
+        "ratio_max": 1.224330186843872,
+        "abs_logp_p50": 1.6688090909156017e-06,
+        "abs_logp_p95": 0.0498751737177372,
+        "abs_logp_max": 0.24255967140197754
+      },
+      "full_trimmed_vs_stored_behavior": {
+        "ratio_tokens": 992,
+        "ratio_outside_fraction": 0.0030241934582591057,
+        "active_clip_fraction": 0.002016128972172737,
+        "abs_logp_p99": 0.1327946037054062,
+        "ratio_min": 0.6165521740913391,
+        "ratio_max": 1.3638862371444702,
+        "abs_logp_p50": 1.490106569690397e-06,
+        "abs_logp_p95": 0.04135562479496002,
+        "abs_logp_max": 0.4836122989654541
+      },
+      "all_vs_trimmed_first32": {
+        "ratio_tokens": 128,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.0,
+        "ratio_min": 1.0,
+        "ratio_max": 1.0,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 0.0,
+        "abs_logp_max": 0.0
+      },
+      "train_vs_eval": {
+        "ratio_tokens": 992,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.0,
+        "ratio_min": 1.0,
+        "ratio_max": 1.0,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 0.0,
+        "abs_logp_max": 0.0
+      }
+    },
+    {
+      "mode": "bf16_sdpa",
+      "example_id": "train/shuffled/15",
+      "rewards": [
+        1.0,
+        1.0,
+        1.0,
+        0.0
+      ],
+      "tokens": 589,
+      "gradient": {
+        "cached_gradient_norm": 0.27402955293655396,
+        "ratio_one_gradient_norm": 0.3520783483982086,
+        "cosine": 0.684594452381134,
+        "relative_l2_difference": 0.7364669442176819,
+        "repeated_train_forward": {
+          "ratio_tokens": 589,
+          "ratio_outside_fraction": 0.0,
+          "active_clip_fraction": 0.0,
+          "abs_logp_p99": 0.0,
+          "ratio_min": 1.0,
+          "ratio_max": 1.0,
+          "abs_logp_p50": 0.0,
+          "abs_logp_p95": 0.0,
+          "abs_logp_max": 0.0
+        },
+        "note": "Ratio-one is a clipping sensitivity control, not a replacement behavior policy"
+      },
+      "cached_batch_vs_stored_behavior": {
+        "ratio_tokens": 589,
+        "ratio_outside_fraction": 0.0016977929044514894,
+        "active_clip_fraction": 0.0016977929044514894,
+        "abs_logp_p99": 0.156892791390419,
+        "ratio_min": 0.7955805063247681,
+        "ratio_max": 1.1932834386825562,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 0.023167302832007408,
+        "abs_logp_max": 0.2286832332611084
+      },
+      "cached_batch_vs_cached_single": {
+        "ratio_tokens": 589,
+        "ratio_outside_fraction": 0.006791171617805958,
+        "active_clip_fraction": 0.005093378480523825,
+        "abs_logp_p99": 0.17645122110843658,
+        "ratio_min": 0.7630528807640076,
+        "ratio_max": 1.2077089548110962,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 0.02625630982220173,
+        "abs_logp_max": 0.270427942276001
+      },
+      "cached_batch_prefill_vs_cached_batch": {
+        "ratio_tokens": 589,
+        "ratio_outside_fraction": 0.005093378480523825,
+        "active_clip_fraction": 0.0016977929044514894,
+        "abs_logp_p99": 0.11806551367044449,
+        "ratio_min": 0.7856090068817139,
+        "ratio_max": 1.2569422721862793,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 0.021326223388314247,
+        "abs_logp_max": 0.24129605293273926
+      },
+      "full_trimmed_vs_cached_batch": {
+        "ratio_tokens": 589,
+        "ratio_outside_fraction": 0.008488964289426804,
+        "active_clip_fraction": 0.005093378480523825,
+        "abs_logp_p99": 0.17863860726356506,
+        "ratio_min": 0.5414433479309082,
+        "ratio_max": 1.2569438219070435,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 0.07345093041658401,
+        "abs_logp_max": 0.6135168075561523
+      },
+      "full_trimmed_vs_stored_behavior": {
+        "ratio_tokens": 589,
+        "ratio_outside_fraction": 0.003395585808902979,
+        "active_clip_fraction": 0.003395585808902979,
+        "abs_logp_p99": 0.14516419172286987,
+        "ratio_min": 0.49606698751449585,
+        "ratio_max": 1.2109520435333252,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 0.03326978161931038,
+        "abs_logp_max": 0.7010443210601807
+      },
+      "all_vs_trimmed_first32": {
+        "ratio_tokens": 128,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.0,
+        "ratio_min": 1.0,
+        "ratio_max": 1.0,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 0.0,
+        "abs_logp_max": 0.0
+      },
+      "train_vs_eval": {
+        "ratio_tokens": 589,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.0,
+        "ratio_min": 1.0,
+        "ratio_max": 1.0,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 0.0,
+        "abs_logp_max": 0.0
+      }
+    },
+    {
+      "mode": "bf16_sdpa",
+      "example_id": "train/shuffled/16",
+      "rewards": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "tokens": 726,
+      "gradient": null,
+      "cached_batch_vs_stored_behavior": {
+        "ratio_tokens": 726,
+        "ratio_outside_fraction": 0.002754820976406336,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.12240070104598999,
+        "ratio_min": 0.790574312210083,
+        "ratio_max": 1.2890300750732422,
+        "abs_logp_p50": 1.3112835404172074e-06,
+        "abs_logp_p95": 0.04192459583282471,
+        "abs_logp_max": 0.2538900375366211
+      },
+      "cached_batch_vs_cached_single": {
+        "ratio_tokens": 726,
+        "ratio_outside_fraction": 0.00413223123177886,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.12877972424030304,
+        "ratio_min": 0.7913495898246765,
+        "ratio_max": 1.2065914869308472,
+        "abs_logp_p50": 1.0132528132089647e-06,
+        "abs_logp_p95": 0.05233663320541382,
+        "abs_logp_max": 0.23401546478271484
+      },
+      "cached_batch_prefill_vs_cached_batch": {
+        "ratio_tokens": 726,
+        "ratio_outside_fraction": 0.001377410488203168,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.1195659339427948,
+        "ratio_min": 0.7748255133628845,
+        "ratio_max": 1.1787627935409546,
+        "abs_logp_p50": 1.6689166386640863e-06,
+        "abs_logp_p95": 0.057058051228523254,
+        "abs_logp_max": 0.25511741638183594
+      },
+      "full_trimmed_vs_cached_batch": {
+        "ratio_tokens": 726,
+        "ratio_outside_fraction": 0.00413223123177886,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.12493526935577393,
+        "ratio_min": 0.7393711805343628,
+        "ratio_max": 1.270835518836975,
+        "abs_logp_p50": 2.1350360839278437e-06,
+        "abs_logp_p95": 0.05944327265024185,
+        "abs_logp_max": 0.3019552230834961
+      },
+      "full_trimmed_vs_stored_behavior": {
+        "ratio_tokens": 726,
+        "ratio_outside_fraction": 0.001377410488203168,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.11850683391094208,
+        "ratio_min": 0.8505824208259583,
+        "ratio_max": 1.2682777643203735,
+        "abs_logp_p50": 1.4304737305792514e-06,
+        "abs_logp_p95": 0.04784071445465088,
+        "abs_logp_max": 0.23765993118286133
+      },
+      "all_vs_trimmed_first32": {
+        "ratio_tokens": 128,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.0,
+        "ratio_min": 1.0,
+        "ratio_max": 1.0,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 0.0,
+        "abs_logp_max": 0.0
+      }
+    },
+    {
+      "mode": "bf16_sdpa",
+      "example_id": "train/shuffled/24",
+      "rewards": [
+        1.0,
+        0.0,
+        1.0,
+        1.0
+      ],
+      "tokens": 960,
+      "gradient": {
+        "cached_gradient_norm": 0.14245733618736267,
+        "ratio_one_gradient_norm": 0.12641073763370514,
+        "cosine": 0.9962129592895508,
+        "relative_l2_difference": 0.17120756208896637,
+        "repeated_train_forward": {
+          "ratio_tokens": 960,
+          "ratio_outside_fraction": 0.0,
+          "active_clip_fraction": 0.0,
+          "abs_logp_p99": 0.0,
+          "ratio_min": 1.0,
+          "ratio_max": 1.0,
+          "abs_logp_p50": 0.0,
+          "abs_logp_p95": 0.0,
+          "abs_logp_max": 0.0
+        },
+        "note": "Ratio-one is a clipping sensitivity control, not a replacement behavior policy"
+      },
+      "cached_batch_vs_stored_behavior": {
+        "ratio_tokens": 960,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.11830276995897293,
+        "ratio_min": 0.805894136428833,
+        "ratio_max": 1.1632925271987915,
+        "abs_logp_p50": 2.3841823804104934e-07,
+        "abs_logp_p95": 0.01722310483455658,
+        "abs_logp_max": 0.21580290794372559
+      },
+      "cached_batch_vs_cached_single": {
+        "ratio_tokens": 960,
+        "ratio_outside_fraction": 0.0031250000465661287,
+        "active_clip_fraction": 0.0020833334419876337,
+        "abs_logp_p99": 0.1366889476776123,
+        "ratio_min": 0.8058941960334778,
+        "ratio_max": 1.2747102975845337,
+        "abs_logp_p50": 3.550667315721512e-07,
+        "abs_logp_p95": 0.03202863037586212,
+        "abs_logp_max": 0.24271893501281738
+      },
+      "cached_batch_prefill_vs_cached_batch": {
+        "ratio_tokens": 960,
+        "ratio_outside_fraction": 0.0031250000465661287,
+        "active_clip_fraction": 0.0020833334419876337,
+        "abs_logp_p99": 0.13191187381744385,
+        "ratio_min": 0.7866012454032898,
+        "ratio_max": 1.2407939434051514,
+        "abs_logp_p50": 2.3841835172788706e-07,
+        "abs_logp_p95": 0.0364350900053978,
+        "abs_logp_max": 0.24003386497497559
+      },
+      "full_trimmed_vs_cached_batch": {
+        "ratio_tokens": 960,
+        "ratio_outside_fraction": 0.004166666883975267,
+        "active_clip_fraction": 0.0020833334419876337,
+        "abs_logp_p99": 0.1626526117324829,
+        "ratio_min": 0.786282479763031,
+        "ratio_max": 1.2421271800994873,
+        "abs_logp_p50": 2.384184938364342e-07,
+        "abs_logp_p95": 0.048309195786714554,
+        "abs_logp_max": 0.24043917655944824
+      },
+      "full_trimmed_vs_stored_behavior": {
+        "ratio_tokens": 960,
+        "ratio_outside_fraction": 0.0020833334419876337,
+        "active_clip_fraction": 0.0010416667209938169,
+        "abs_logp_p99": 0.15497922897338867,
+        "ratio_min": 0.8195236325263977,
+        "ratio_max": 1.2054834365844727,
+        "abs_logp_p50": 3.576087692636065e-07,
+        "abs_logp_p95": 0.048827096819877625,
+        "abs_logp_max": 0.19903206825256348
+      },
+      "all_vs_trimmed_first32": {
+        "ratio_tokens": 128,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.0,
+        "ratio_min": 1.0,
+        "ratio_max": 1.0,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 0.0,
+        "abs_logp_max": 0.0
+      },
+      "train_vs_eval": {
+        "ratio_tokens": 960,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.0,
+        "ratio_min": 1.0,
+        "ratio_max": 1.0,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 0.0,
+        "abs_logp_max": 0.0
+      }
+    },
+    {
+      "mode": "fp32_sdpa",
+      "example_id": "train/shuffled/13",
+      "rewards": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tokens": 992,
+      "gradient": null,
+      "cached_batch_vs_stored_behavior": {
+        "ratio_tokens": 992,
+        "ratio_outside_fraction": 0.002016128972172737,
+        "active_clip_fraction": 0.002016128972172737,
+        "abs_logp_p99": 0.12660551071166992,
+        "ratio_min": 0.5327687859535217,
+        "ratio_max": 1.1997965574264526,
+        "abs_logp_p50": 7.747636118438095e-06,
+        "abs_logp_p95": 0.04417886584997177,
+        "abs_logp_max": 0.6296677589416504
+      },
+      "cached_batch_vs_cached_single": {
+        "ratio_tokens": 992,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 6.2960498325992376e-06,
+        "ratio_min": 0.9999852180480957,
+        "ratio_max": 1.0000096559524536,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 3.153087163809687e-06,
+        "abs_logp_max": 1.4781951904296875e-05
+      },
+      "cached_batch_prefill_vs_cached_batch": {
+        "ratio_tokens": 992,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 8.127695764414966e-06,
+        "ratio_min": 0.9999847412109375,
+        "ratio_max": 1.0000576972961426,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 2.9206275939941406e-06,
+        "abs_logp_max": 5.7697296142578125e-05
+      },
+      "full_trimmed_vs_cached_batch": {
+        "ratio_tokens": 992,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 4.770517989527434e-05,
+        "ratio_min": 0.9999215602874756,
+        "ratio_max": 1.000086784362793,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 2.0386281903483905e-05,
+        "abs_logp_max": 8.678436279296875e-05
+      },
+      "full_trimmed_vs_stored_behavior": {
+        "ratio_tokens": 992,
+        "ratio_outside_fraction": 0.002016128972172737,
+        "active_clip_fraction": 0.002016128972172737,
+        "abs_logp_p99": 0.12656347453594208,
+        "ratio_min": 0.5327864289283752,
+        "ratio_max": 1.199820876121521,
+        "abs_logp_p50": 7.747636118438095e-06,
+        "abs_logp_p95": 0.04415100812911987,
+        "abs_logp_max": 0.6296346187591553
+      },
+      "all_vs_trimmed_first32": {
+        "ratio_tokens": 128,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.0,
+        "ratio_min": 1.0,
+        "ratio_max": 1.0,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 0.0,
+        "abs_logp_max": 0.0
+      }
+    },
+    {
+      "mode": "fp32_sdpa",
+      "example_id": "train/shuffled/15",
+      "rewards": [
+        1.0,
+        1.0,
+        1.0,
+        0.0
+      ],
+      "tokens": 589,
+      "gradient": null,
+      "cached_batch_vs_stored_behavior": {
+        "ratio_tokens": 589,
+        "ratio_outside_fraction": 0.0016977929044514894,
+        "active_clip_fraction": 0.0016977929044514894,
+        "abs_logp_p99": 0.10843861103057861,
+        "ratio_min": 0.7903713583946228,
+        "ratio_max": 1.136418104171753,
+        "abs_logp_p50": 2.3841721485950984e-07,
+        "abs_logp_p95": 0.04061459004878998,
+        "abs_logp_max": 0.23525238037109375
+      },
+      "cached_batch_vs_cached_single": {
+        "ratio_tokens": 589,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 5.637401045532897e-06,
+        "ratio_min": 0.999981164932251,
+        "ratio_max": 1.0000112056732178,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 2.2172898752614856e-06,
+        "abs_logp_max": 1.8835067749023438e-05
+      },
+      "cached_batch_prefill_vs_cached_batch": {
+        "ratio_tokens": 589,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 8.459086529910564e-06,
+        "ratio_min": 0.9999793767929077,
+        "ratio_max": 1.0000108480453491,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 3.2186508178710938e-06,
+        "abs_logp_max": 2.0623207092285156e-05
+      },
+      "full_trimmed_vs_cached_batch": {
+        "ratio_tokens": 589,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 4.5700056944042444e-05,
+        "ratio_min": 0.9999232292175293,
+        "ratio_max": 1.0000793933868408,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 1.9133069145027548e-05,
+        "abs_logp_max": 7.939338684082031e-05
+      },
+      "full_trimmed_vs_stored_behavior": {
+        "ratio_tokens": 589,
+        "ratio_outside_fraction": 0.0016977929044514894,
+        "active_clip_fraction": 0.0016977929044514894,
+        "abs_logp_p99": 0.10846901684999466,
+        "ratio_min": 0.7903708815574646,
+        "ratio_max": 1.1364102363586426,
+        "abs_logp_p50": 2.3841721485950984e-07,
+        "abs_logp_p95": 0.040624961256980896,
+        "abs_logp_max": 0.2352529764175415
+      },
+      "all_vs_trimmed_first32": {
+        "ratio_tokens": 128,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.0,
+        "ratio_min": 1.0,
+        "ratio_max": 1.0,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 0.0,
+        "abs_logp_max": 0.0
+      }
+    },
+    {
+      "mode": "fp32_sdpa",
+      "example_id": "train/shuffled/16",
+      "rewards": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "tokens": 726,
+      "gradient": null,
+      "cached_batch_vs_stored_behavior": {
+        "ratio_tokens": 726,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.1217731237411499,
+        "ratio_min": 0.863864004611969,
+        "ratio_max": 1.145450472831726,
+        "abs_logp_p50": 2.9800867196172476e-06,
+        "abs_logp_p95": 0.046062108129262924,
+        "abs_logp_max": 0.14633989334106445
+      },
+      "cached_batch_vs_cached_single": {
+        "ratio_tokens": 726,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 4.887580871582031e-06,
+        "ratio_min": 0.9999909400939941,
+        "ratio_max": 1.0000076293945312,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 2.3543834686279297e-06,
+        "abs_logp_max": 9.059906005859375e-06
+      },
+      "cached_batch_prefill_vs_cached_batch": {
+        "ratio_tokens": 726,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 8.240342140197754e-06,
+        "ratio_min": 0.9999889135360718,
+        "ratio_max": 1.0000145435333252,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 3.039836883544922e-06,
+        "abs_logp_max": 1.4483928680419922e-05
+      },
+      "full_trimmed_vs_cached_batch": {
+        "ratio_tokens": 726,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 5.519390106201172e-05,
+        "ratio_min": 0.999915599822998,
+        "ratio_max": 1.0000944137573242,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 2.193450927734375e-05,
+        "abs_logp_max": 9.441375732421875e-05
+      },
+      "full_trimmed_vs_stored_behavior": {
+        "ratio_tokens": 726,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.12177127599716187,
+        "ratio_min": 0.8638728857040405,
+        "ratio_max": 1.1453537940979004,
+        "abs_logp_p50": 2.9800867196172476e-06,
+        "abs_logp_p95": 0.04603271186351776,
+        "abs_logp_max": 0.14632964134216309
+      },
+      "all_vs_trimmed_first32": {
+        "ratio_tokens": 128,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.0,
+        "ratio_min": 1.0,
+        "ratio_max": 1.0,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 0.0,
+        "abs_logp_max": 0.0
+      }
+    },
+    {
+      "mode": "fp32_sdpa",
+      "example_id": "train/shuffled/24",
+      "rewards": [
+        1.0,
+        0.0,
+        1.0,
+        1.0
+      ],
+      "tokens": 960,
+      "gradient": null,
+      "cached_batch_vs_stored_behavior": {
+        "ratio_tokens": 960,
+        "ratio_outside_fraction": 0.0010416667209938169,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.11494975537061691,
+        "ratio_min": 0.8239831328392029,
+        "ratio_max": 1.2580616474151611,
+        "abs_logp_p50": 5.960405360383447e-07,
+        "abs_logp_p95": 0.04031125083565712,
+        "abs_logp_max": 0.22957217693328857
+      },
+      "cached_batch_vs_cached_single": {
+        "ratio_tokens": 960,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 5.6868811952881515e-06,
+        "ratio_min": 0.9999904632568359,
+        "ratio_max": 1.0000135898590088,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 1.7143784134532325e-06,
+        "abs_logp_max": 1.3589859008789062e-05
+      },
+      "cached_batch_prefill_vs_cached_batch": {
+        "ratio_tokens": 960,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 6.535061402246356e-06,
+        "ratio_min": 0.9999866485595703,
+        "ratio_max": 1.0001012086868286,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 2.5048848328879103e-06,
+        "abs_logp_max": 0.00010120868682861328
+      },
+      "full_trimmed_vs_cached_batch": {
+        "ratio_tokens": 960,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 4.5597756979987025e-05,
+        "ratio_min": 0.9998996257781982,
+        "ratio_max": 1.0001219511032104,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 2.0429481082828715e-05,
+        "abs_logp_max": 0.00012195110321044922
+      },
+      "full_trimmed_vs_stored_behavior": {
+        "ratio_tokens": 960,
+        "ratio_outside_fraction": 0.0010416667209938169,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.11498888581991196,
+        "ratio_min": 0.8239328861236572,
+        "ratio_max": 1.258215069770813,
+        "abs_logp_p50": 5.960405360383447e-07,
+        "abs_logp_p95": 0.04027971997857094,
+        "abs_logp_max": 0.22969412803649902
+      },
+      "all_vs_trimmed_first32": {
+        "ratio_tokens": 128,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.0,
+        "ratio_min": 1.0,
+        "ratio_max": 1.0,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 0.0,
+        "abs_logp_max": 0.0
+      }
+    },
+    {
+      "mode": "bf16_eager",
+      "example_id": "train/shuffled/13",
+      "rewards": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tokens": 992,
+      "gradient": {
+        "cached_gradient_norm": 0.0787028893828392,
+        "ratio_one_gradient_norm": 0.11551292985677719,
+        "cosine": 0.6683510541915894,
+        "relative_l2_difference": 0.7447378039360046,
+        "repeated_train_forward": {
+          "ratio_tokens": 992,
+          "ratio_outside_fraction": 0.0,
+          "active_clip_fraction": 0.0,
+          "abs_logp_p99": 0.0,
+          "ratio_min": 1.0,
+          "ratio_max": 1.0,
+          "abs_logp_p50": 0.0,
+          "abs_logp_p95": 0.0,
+          "abs_logp_max": 0.0
+        },
+        "note": "Ratio-one is a clipping sensitivity control, not a replacement behavior policy"
+      },
+      "cached_batch_vs_stored_behavior": {
+        "ratio_tokens": 992,
+        "ratio_outside_fraction": 0.004032257944345474,
+        "active_clip_fraction": 0.004032257944345474,
+        "abs_logp_p99": 0.13028500974178314,
+        "ratio_min": 0.48277804255485535,
+        "ratio_max": 1.1595227718353271,
+        "abs_logp_p50": 1.907342493723263e-06,
+        "abs_logp_p95": 0.04918481409549713,
+        "abs_logp_max": 0.7281982898712158
+      },
+      "cached_batch_vs_cached_single": {
+        "ratio_tokens": 992,
+        "ratio_outside_fraction": 0.005040322430431843,
+        "active_clip_fraction": 0.0010080644860863686,
+        "abs_logp_p99": 0.12671424448490143,
+        "ratio_min": 0.7920345664024353,
+        "ratio_max": 2.0951976776123047,
+        "abs_logp_p50": 1.668908225838095e-06,
+        "abs_logp_p95": 0.06009868159890175,
+        "abs_logp_max": 0.7396478652954102
+      },
+      "cached_batch_prefill_vs_cached_batch": {
+        "ratio_tokens": 992,
+        "ratio_outside_fraction": 0.006048386916518211,
+        "active_clip_fraction": 0.0030241934582591057,
+        "abs_logp_p99": 0.14041534066200256,
+        "ratio_min": 0.7975079417228699,
+        "ratio_max": 1.6313384771347046,
+        "abs_logp_p50": 3.4346658139838837e-06,
+        "abs_logp_p95": 0.06045130267739296,
+        "abs_logp_max": 0.48940086364746094
+      },
+      "full_trimmed_vs_cached_batch": {
+        "ratio_tokens": 992,
+        "ratio_outside_fraction": 0.005040322430431843,
+        "active_clip_fraction": 0.0010080644860863686,
+        "abs_logp_p99": 0.16091689467430115,
+        "ratio_min": 0.7863100171089172,
+        "ratio_max": 1.627663254737854,
+        "abs_logp_p50": 3.0395021894946694e-06,
+        "abs_logp_p95": 0.06378502398729324,
+        "abs_logp_max": 0.48714542388916016
+      },
+      "full_trimmed_vs_stored_behavior": {
+        "ratio_tokens": 992,
+        "ratio_outside_fraction": 0.005040322430431843,
+        "active_clip_fraction": 0.002016128972172737,
+        "abs_logp_p99": 0.16465575993061066,
+        "ratio_min": 0.6140201091766357,
+        "ratio_max": 1.2467869520187378,
+        "abs_logp_p50": 3.5762036532105412e-06,
+        "abs_logp_p95": 0.06941855698823929,
+        "abs_logp_max": 0.48772764205932617
+      },
+      "all_vs_trimmed_first32": {
+        "ratio_tokens": 128,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.0,
+        "ratio_min": 1.0,
+        "ratio_max": 1.0,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 0.0,
+        "abs_logp_max": 0.0
+      },
+      "train_vs_eval": {
+        "ratio_tokens": 992,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.0,
+        "ratio_min": 1.0,
+        "ratio_max": 1.0,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 0.0,
+        "abs_logp_max": 0.0
+      }
+    },
+    {
+      "mode": "bf16_eager",
+      "example_id": "train/shuffled/15",
+      "rewards": [
+        1.0,
+        1.0,
+        1.0,
+        0.0
+      ],
+      "tokens": 589,
+      "gradient": {
+        "cached_gradient_norm": 0.12891310453414917,
+        "ratio_one_gradient_norm": 0.3388092517852783,
+        "cosine": 0.35615065693855286,
+        "relative_l2_difference": 0.9348636269569397,
+        "repeated_train_forward": {
+          "ratio_tokens": 589,
+          "ratio_outside_fraction": 0.0,
+          "active_clip_fraction": 0.0,
+          "abs_logp_p99": 0.0,
+          "ratio_min": 1.0,
+          "ratio_max": 1.0,
+          "abs_logp_p50": 0.0,
+          "abs_logp_p95": 0.0,
+          "abs_logp_max": 0.0
+        },
+        "note": "Ratio-one is a clipping sensitivity control, not a replacement behavior policy"
+      },
+      "cached_batch_vs_stored_behavior": {
+        "ratio_tokens": 589,
+        "ratio_outside_fraction": 0.0016977929044514894,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.17287549376487732,
+        "ratio_min": 0.8108768463134766,
+        "ratio_max": 1.3155943155288696,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 0.07152226567268372,
+        "abs_logp_max": 0.274288535118103
+      },
+      "cached_batch_vs_cached_single": {
+        "ratio_tokens": 589,
+        "ratio_outside_fraction": 0.0016977929044514894,
+        "active_clip_fraction": 0.0016977929044514894,
+        "abs_logp_p99": 0.11456599086523056,
+        "ratio_min": 0.7537274956703186,
+        "ratio_max": 1.1856845617294312,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 0.01758362539112568,
+        "abs_logp_max": 0.28272438049316406
+      },
+      "cached_batch_prefill_vs_cached_batch": {
+        "ratio_tokens": 589,
+        "ratio_outside_fraction": 0.003395585808902979,
+        "active_clip_fraction": 0.003395585808902979,
+        "abs_logp_p99": 0.16340090334415436,
+        "ratio_min": 0.7447057962417603,
+        "ratio_max": 1.1922426223754883,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 0.044266339391469955,
+        "abs_logp_max": 0.29476600885391235
+      },
+      "full_trimmed_vs_cached_batch": {
+        "ratio_tokens": 589,
+        "ratio_outside_fraction": 0.006791171617805958,
+        "active_clip_fraction": 0.006791171617805958,
+        "abs_logp_p99": 0.18177564442157745,
+        "ratio_min": 0.3477567732334137,
+        "ratio_max": 1.2108618021011353,
+        "abs_logp_p50": 1.1827796697616577e-07,
+        "abs_logp_p95": 0.06131931021809578,
+        "abs_logp_max": 1.0562520027160645
+      },
+      "full_trimmed_vs_stored_behavior": {
+        "ratio_tokens": 589,
+        "ratio_outside_fraction": 0.008488964289426804,
+        "active_clip_fraction": 0.006791171617805958,
+        "abs_logp_p99": 0.18900595605373383,
+        "ratio_min": 0.45750683546066284,
+        "ratio_max": 1.2108616828918457,
+        "abs_logp_p50": 1.1920923270736239e-07,
+        "abs_logp_p95": 0.02776809222996235,
+        "abs_logp_max": 0.7819634675979614
+      },
+      "all_vs_trimmed_first32": {
+        "ratio_tokens": 128,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.0,
+        "ratio_min": 1.0,
+        "ratio_max": 1.0,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 0.0,
+        "abs_logp_max": 0.0
+      },
+      "train_vs_eval": {
+        "ratio_tokens": 589,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.0,
+        "ratio_min": 1.0,
+        "ratio_max": 1.0,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 0.0,
+        "abs_logp_max": 0.0
+      }
+    },
+    {
+      "mode": "bf16_eager",
+      "example_id": "train/shuffled/16",
+      "rewards": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "tokens": 726,
+      "gradient": null,
+      "cached_batch_vs_stored_behavior": {
+        "ratio_tokens": 726,
+        "ratio_outside_fraction": 0.002754820976406336,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.1335580050945282,
+        "ratio_min": 0.8030592799186707,
+        "ratio_max": 1.2684369087219238,
+        "abs_logp_p50": 1.90729224414099e-06,
+        "abs_logp_p95": 0.07413116097450256,
+        "abs_logp_max": 0.23778533935546875
+      },
+      "cached_batch_vs_cached_single": {
+        "ratio_tokens": 726,
+        "ratio_outside_fraction": 0.002754820976406336,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.13270783424377441,
+        "ratio_min": 0.8681480288505554,
+        "ratio_max": 1.2544606924057007,
+        "abs_logp_p50": 1.5497062122449279e-06,
+        "abs_logp_p95": 0.05906715244054794,
+        "abs_logp_max": 0.22670578956604004
+      },
+      "cached_batch_prefill_vs_cached_batch": {
+        "ratio_tokens": 726,
+        "ratio_outside_fraction": 0.002754820976406336,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.13277748227119446,
+        "ratio_min": 0.7834812998771667,
+        "ratio_max": 1.257491111755371,
+        "abs_logp_p50": 1.6931387563090539e-06,
+        "abs_logp_p95": 0.06927838921546936,
+        "abs_logp_max": 0.24400806427001953
+      },
+      "full_trimmed_vs_cached_batch": {
+        "ratio_tokens": 726,
+        "ratio_outside_fraction": 0.002754820976406336,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.14481116831302643,
+        "ratio_min": 0.7964293956756592,
+        "ratio_max": 1.2569348812103271,
+        "abs_logp_p50": 1.7881270650832448e-06,
+        "abs_logp_p95": 0.05954282730817795,
+        "abs_logp_max": 0.22867608070373535
+      },
+      "full_trimmed_vs_stored_behavior": {
+        "ratio_tokens": 726,
+        "ratio_outside_fraction": 0.001377410488203168,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.1449946016073227,
+        "ratio_min": 0.7971026301383972,
+        "ratio_max": 1.1784077882766724,
+        "abs_logp_p50": 1.9073113435297273e-06,
+        "abs_logp_p95": 0.07796400785446167,
+        "abs_logp_max": 0.22677183151245117
+      },
+      "all_vs_trimmed_first32": {
+        "ratio_tokens": 128,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.0,
+        "ratio_min": 1.0,
+        "ratio_max": 1.0,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 0.0,
+        "abs_logp_max": 0.0
+      }
+    },
+    {
+      "mode": "bf16_eager",
+      "example_id": "train/shuffled/24",
+      "rewards": [
+        1.0,
+        0.0,
+        1.0,
+        1.0
+      ],
+      "tokens": 960,
+      "gradient": {
+        "cached_gradient_norm": 0.12868565320968628,
+        "ratio_one_gradient_norm": 0.12346550077199936,
+        "cosine": 0.985934853553772,
+        "relative_l2_difference": 0.18651270866394043,
+        "repeated_train_forward": {
+          "ratio_tokens": 960,
+          "ratio_outside_fraction": 0.0,
+          "active_clip_fraction": 0.0,
+          "abs_logp_p99": 0.0,
+          "ratio_min": 1.0,
+          "ratio_max": 1.0,
+          "abs_logp_p50": 0.0,
+          "abs_logp_p95": 0.0,
+          "abs_logp_max": 0.0
+        },
+        "note": "Ratio-one is a clipping sensitivity control, not a replacement behavior policy"
+      },
+      "cached_batch_vs_stored_behavior": {
+        "ratio_tokens": 960,
+        "ratio_outside_fraction": 0.0020833334419876337,
+        "active_clip_fraction": 0.0020833334419876337,
+        "abs_logp_p99": 0.1618049144744873,
+        "ratio_min": 0.7951868176460266,
+        "ratio_max": 1.2055256366729736,
+        "abs_logp_p50": 3.576270728444797e-07,
+        "abs_logp_p95": 0.04518252983689308,
+        "abs_logp_max": 0.22917819023132324
+      },
+      "cached_batch_vs_cached_single": {
+        "ratio_tokens": 960,
+        "ratio_outside_fraction": 0.0031250000465661287,
+        "active_clip_fraction": 0.0031250000465661287,
+        "abs_logp_p99": 0.14244627952575684,
+        "ratio_min": 0.7952269911766052,
+        "ratio_max": 1.2420355081558228,
+        "abs_logp_p50": 2.3840948415454477e-07,
+        "abs_logp_p95": 0.03568897396326065,
+        "abs_logp_max": 0.2291276454925537
+      },
+      "cached_batch_prefill_vs_cached_batch": {
+        "ratio_tokens": 960,
+        "ratio_outside_fraction": 0.0020833334419876337,
+        "active_clip_fraction": 0.0010416667209938169,
+        "abs_logp_p99": 0.12760265171527863,
+        "ratio_min": 0.8050000071525574,
+        "ratio_max": 1.2496200799942017,
+        "abs_logp_p50": 4.760804586112499e-07,
+        "abs_logp_p95": 0.030424047261476517,
+        "abs_logp_max": 0.2228395938873291
+      },
+      "full_trimmed_vs_cached_batch": {
+        "ratio_tokens": 960,
+        "ratio_outside_fraction": 0.0031250000465661287,
+        "active_clip_fraction": 0.0020833334419876337,
+        "abs_logp_p99": 0.12988819181919098,
+        "ratio_min": 0.8299686312675476,
+        "ratio_max": 1.250089406967163,
+        "abs_logp_p50": 4.516914486885071e-07,
+        "abs_logp_p95": 0.04084324091672897,
+        "abs_logp_max": 0.22321510314941406
+      },
+      "full_trimmed_vs_stored_behavior": {
+        "ratio_tokens": 960,
+        "ratio_outside_fraction": 0.0031250000465661287,
+        "active_clip_fraction": 0.0031250000465661287,
+        "abs_logp_p99": 0.15366007387638092,
+        "ratio_min": 0.7895761728286743,
+        "ratio_max": 1.2340266704559326,
+        "abs_logp_p50": 3.576274707484117e-07,
+        "abs_logp_p95": 0.04865939915180206,
+        "abs_logp_max": 0.23625898361206055
+      },
+      "all_vs_trimmed_first32": {
+        "ratio_tokens": 128,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.0,
+        "ratio_min": 1.0,
+        "ratio_max": 1.0,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 0.0,
+        "abs_logp_max": 0.0
+      },
+      "train_vs_eval": {
+        "ratio_tokens": 960,
+        "ratio_outside_fraction": 0.0,
+        "active_clip_fraction": 0.0,
+        "abs_logp_p99": 0.0,
+        "ratio_min": 1.0,
+        "ratio_max": 1.0,
+        "abs_logp_p50": 0.0,
+        "abs_logp_p95": 0.0,
+        "abs_logp_max": 0.0
+      }
+    }
+  ],
+  "costs": {
+    "bf16_sdpa": {
+      "status": "completed",
+      "groups": 4,
+      "formal_training_ready": false,
+      "seconds": 375.0110063403845,
+      "peak_cuda_gib": 28.37465810775757
+    },
+    "fp32_sdpa": {
+      "status": "completed",
+      "groups": 4,
+      "formal_training_ready": false,
+      "seconds": 417.1421064324677,
+      "peak_cuda_gib": 56.567585468292236
+    },
+    "bf16_eager": {
+      "status": "completed",
+      "groups": 4,
+      "formal_training_ready": false,
+      "seconds": 416.00731132924557,
+      "peak_cuda_gib": 28.378809452056885
+    }
+  },
+  "eager_results": "Complete downloaded four-group results reviewed locally; download performed by parent, no SSH by reviewer.",
+  "acceptance_spec": {
+    "source": "docs/HARD_MATH_COEVOLUTION_B_SPEC_20261125.md:155",
+    "min_questions": 32,
+    "min_loss_tokens": 10000,
+    "delta_p99_max": 0.02,
+    "delta_max": 0.1,
+    "ratio_outside_fraction": 0,
+    "active_clip_fraction": 0
+  },
+  "limitations": [
+    "Fixed historical actions, 4 groups and 3267 loss tokens, not fresh actor-training acceptance.",
+    "FP32 promotes BF16-loaded weights and has no gradient check; it does not recover native FP32 checkpoint weights.",
+    "FP32 internal path agreement does not make historical BF16 behavior denominators equal to FP32 recomputation.",
+    "Gradient cosine compares stored-denominator gradient against ratio-one sensitivity control on identical fixed actions; it is not a learning-benefit or generalization metric.",
+    "All statuses remain formal_training_ready=false. No new generation or optimizer updates in these audits.",
+    "Existing logprob_audit.py conservatively hardcodes formal_training_ready=false and does not implement an automatic pass decision.",
+    "Elapsed times are not throughput comparisons: BF16 runs include gradient diagnostics whereas FP32 run omits them."
+  ]
+}

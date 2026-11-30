@@ -1,0 +1,17 @@
+{
+  "device": "cpu",
+  "torch": "2.6.0+cpu",
+  "transformers": "4.51.3",
+  "actual_Qwen3": true,
+  "policy_logits_bitwise_equal": true,
+  "checkpoint_vs_full_logits_max_absolute_error": 1.1920928955078125e-07,
+  "B_gradient_norm": 1.1563193798065186,
+  "B_gradient_coordinates": 384,
+  "A_nonzero_gradient_coordinates": 0,
+  "checkpoint_off_after_measurement": true,
+  "eval_restored": true,
+  "use_cache_unchanged": true,
+  "weights_unchanged": true,
+  "logits_to_keep": true,
+  "gate_passed": true
+}

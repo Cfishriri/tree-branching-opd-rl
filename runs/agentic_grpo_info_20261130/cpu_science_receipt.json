@@ -1,0 +1,231 @@
+{
+  "device": "cpu",
+  "torch": "2.6.0+cpu",
+  "transformers": "4.51.3",
+  "configuration": {
+    "vocab_size": 19,
+    "max_position_embeddings": 128,
+    "hidden_size": 16,
+    "intermediate_size": 24,
+    "num_hidden_layers": 2,
+    "num_attention_heads": 2,
+    "use_sliding_window": false,
+    "sliding_window": 4096,
+    "max_window_layers": 28,
+    "num_key_value_heads": 1,
+    "head_dim": 8,
+    "hidden_act": "silu",
+    "initializer_range": 0.02,
+    "rms_norm_eps": 1e-06,
+    "use_cache": true,
+    "rope_theta": 10000.0,
+    "rope_scaling": null,
+    "attention_bias": false,
+    "attention_dropout": 0.0,
+    "return_dict": true,
+    "output_hidden_states": false,
+    "output_attentions": false,
+    "torchscript": false,
+    "torch_dtype": null,
+    "use_bfloat16": false,
+    "tf_legacy_loss": false,
+    "pruned_heads": {},
+    "tie_word_embeddings": false,
+    "chunk_size_feed_forward": 0,
+    "is_encoder_decoder": false,
+    "is_decoder": false,
+    "cross_attention_hidden_size": null,
+    "add_cross_attention": false,
+    "tie_encoder_decoder": false,
+    "max_length": 20,
+    "min_length": 0,
+    "do_sample": false,
+    "early_stopping": false,
+    "num_beams": 1,
+    "num_beam_groups": 1,
+    "diversity_penalty": 0.0,
+    "temperature": 1.0,
+    "top_k": 50,
+    "top_p": 1.0,
+    "typical_p": 1.0,
+    "repetition_penalty": 1.0,
+    "length_penalty": 1.0,
+    "no_repeat_ngram_size": 0,
+    "encoder_no_repeat_ngram_size": 0,
+    "bad_words_ids": null,
+    "num_return_sequences": 1,
+    "output_scores": false,
+    "return_dict_in_generate": false,
+    "forced_bos_token_id": null,
+    "forced_eos_token_id": null,
+    "remove_invalid_values": false,
+    "exponential_decay_length_penalty": null,
+    "suppress_tokens": null,
+    "begin_suppress_tokens": null,
+    "architectures": null,
+    "finetuning_task": null,
+    "id2label": {
+      "0": "LABEL_0",
+      "1": "LABEL_1"
+    },
+    "label2id": {
+      "LABEL_0": 0,
+      "LABEL_1": 1
+    },
+    "tokenizer_class": null,
+    "prefix": null,
+    "bos_token_id": 1,
+    "pad_token_id": null,
+    "eos_token_id": 18,
+    "sep_token_id": null,
+    "decoder_start_token_id": null,
+    "task_specific_params": null,
+    "problem_type": null,
+    "_name_or_path": "",
+    "_attn_implementation_autoset": true,
+    "transformers_version": "4.51.3",
+    "model_type": "qwen3"
+  },
+  "policy_logits_bitwise_equal": true,
+  "policy_temperature_logprob_bitwise_equal": true,
+  "A_nonzero_grad_coordinates": 0,
+  "B_gradient_coordinates": 384,
+  "B_gradient_norm": 0.22331686317920685,
+  "unique_vs_expanded_max_absolute_error": 7.450580596923828e-09,
+  "unique_vs_expanded_close": true,
+  "shared_prefix_coefficient": 0.0,
+  "second_seed": {
+    "cosine": 0.14517946541309357,
+    "primary_norm": 0.22331684827804565,
+    "secondary_norm": 0.2037467211484909
+  },
+  "weight_receipt": {
+    "weights_unchanged": true,
+    "max_behavior_logprob_error": 0.0,
+    "optimizer_steps": 0
+  },
+  "lora_manifest": [
+    {
+      "name": "model.layers.0.self_attn.q_proj",
+      "A_shape": [
+        8,
+        16
+      ],
+      "B_shape": [
+        16,
+        8
+      ],
+      "scale": 1.0,
+      "rank": 8,
+      "alpha": 8,
+      "seed": 20261130,
+      "module_seed": 672213557993399057,
+      "A_sha256": "5f3798fbe34c722ec6b081ba38a9cdec310d56f7d37d1e1757961900c200cefe",
+      "B_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+      "A_row_norms": [
+        0.6007221937179565,
+        0.6507824063301086,
+        0.5506733655929565,
+        0.5219594836235046,
+        0.6586769819259644,
+        0.5443585515022278,
+        0.597897469997406,
+        0.5545262694358826
+      ],
+      "A_row_rank": 8,
+      "B_zero": true
+    },
+    {
+      "name": "model.layers.0.self_attn.v_proj",
+      "A_shape": [
+        8,
+        16
+      ],
+      "B_shape": [
+        8,
+        8
+      ],
+      "scale": 1.0,
+      "rank": 8,
+      "alpha": 8,
+      "seed": 20261130,
+      "module_seed": 686188188256290939,
+      "A_sha256": "6aa77c74bb078016a04b49f287358e6011333714f9b6b33dca7c21238b404a5e",
+      "B_sha256": "5341e6b2646979a70e57653007a1f310169421ec9bdd9f1a5648f75ade005af1",
+      "A_row_norms": [
+        0.5421117544174194,
+        0.5312277674674988,
+        0.6946351528167725,
+        0.5190781354904175,
+        0.6491371989250183,
+        0.6081420183181763,
+        0.4588417112827301,
+        0.5318679809570312
+      ],
+      "A_row_rank": 8,
+      "B_zero": true
+    },
+    {
+      "name": "model.layers.1.self_attn.q_proj",
+      "A_shape": [
+        8,
+        16
+      ],
+      "B_shape": [
+        16,
+        8
+      ],
+      "scale": 1.0,
+      "rank": 8,
+      "alpha": 8,
+      "seed": 20261130,
+      "module_seed": 1104631503025523233,
+      "A_sha256": "6aa1220f83e6c9627749cd95e9ff2c27fd7000989ecb34e4b13c14f7fb1d05c8",
+      "B_sha256": "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+      "A_row_norms": [
+        0.4912157952785492,
+        0.5315041542053223,
+        0.5757427215576172,
+        0.5508638024330139,
+        0.48699042201042175,
+        0.6266390085220337,
+        0.5892090797424316,
+        0.5688114762306213
+      ],
+      "A_row_rank": 8,
+      "B_zero": true
+    },
+    {
+      "name": "model.layers.1.self_attn.v_proj",
+      "A_shape": [
+        8,
+        16
+      ],
+      "B_shape": [
+        8,
+        8
+      ],
+      "scale": 1.0,
+      "rank": 8,
+      "alpha": 8,
+      "seed": 20261130,
+      "module_seed": 642406689994578181,
+      "A_sha256": "684b88b2553d29d1818303837e092f5669216a92dcbe73a110c6c8279d2601be",
+      "B_sha256": "5341e6b2646979a70e57653007a1f310169421ec9bdd9f1a5648f75ade005af1",
+      "A_row_norms": [
+        0.5566326975822449,
+        0.5371244549751282,
+        0.5724073648452759,
+        0.5554444789886475,
+        0.5487505793571472,
+        0.47002536058425903,
+        0.5607960224151611,
+        0.6469337940216064
+      ],
+      "A_row_rank": 8,
+      "B_zero": true
+    }
+  ],
+  "test_sha256": "dab4b1f2d6edbe82b8a51f15712e2ab35b5f998b94c8b304a1d1f88c933b2a3a",
+  "evidence_boundary": "random-initialized tiny actual Qwen3 CPU; no pretrained 8B/14B or GPU inference"
+}

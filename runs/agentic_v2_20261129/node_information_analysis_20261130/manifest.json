@@ -1,0 +1,28 @@
+{
+  "date": "2026-11-30",
+  "timezone": "Asia/Shanghai",
+  "origin_skill": "academic-research-suite/experiment-agent",
+  "mode": "validate",
+  "verification": "ANALYZED",
+  "inputs": [
+    {
+      "path": "runs\\agentic_v2_20261129\\results_dev_dual_v2_20261130\\confirm_v2\\episodes.jsonl",
+      "sha256": "574d28185ea94c977771a7722ce11c2977510b050407202e6a73a4774d4bb9ac"
+    },
+    {
+      "path": "runs\\agentic_v2_20261129\\analysis_20261130\\analyze_v2.py",
+      "sha256": "e743564ee09e46edf4b4ec9936742ea5bb354e835e17f82272f5320ce700cdce"
+    },
+    {
+      "path": "runs\\agentic_v2_20261129\\trajectory_review_20261130\\selected_traces.json",
+      "sha256": "17ec82a0e2bbef033c75302ce4ee6050046eae26545b4621ea8b651238949cf8"
+    },
+    {
+      "path": "runs\\agentic_v2_20261129\\node_information_analysis_20261130\\METRIC_PLAN.md",
+      "sha256": "7db3a4038c8fbccbcd11af817d702bb7db316c9c9233a7a6cfda0e839079e143"
+    }
+  ],
+  "numpy_version": "2.4.4",
+  "bootstrap_draws": 2000,
+  "bootstrap_seed": 20261130
+}

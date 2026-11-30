@@ -1,0 +1,4174 @@
+{
+  "snapshot_at": "2026-11-29T20:35:59.348326+08:00",
+  "inventory_convenience_counts_used": false,
+  "stages": {
+    "dev": {
+      "completed": 19,
+      "arms": {
+        "D3_1B": {
+          "n": 3,
+          "event_trace_coverage": 0,
+          "Y_commit": 1,
+          "Y_any": 1,
+          "counts": {
+            "controller_calls": 142,
+            "controller_triggers": 142,
+            "controller_parse_failures": 3,
+            "continue_count": 109,
+            "fork_count": 9,
+            "abandon_branch_count": 24,
+            "E": 431,
+            "live_steps": 278,
+            "spec_steps": 153,
+            "replay_steps": 280,
+            "reset_calls": 50,
+            "invalid_steps": 84,
+            "null_steps": 209,
+            "natural_supplement_count": 15,
+            "constrained_supplement_count": 6,
+            "review_discarded": 24
+          },
+          "decisions_proportion": {
+            "continue": 0.7676056338028169,
+            "fork": 0.06338028169014084,
+            "abandon_branch": 0.16901408450704225
+          },
+          "K_eff": {
+            "2": 9
+          },
+          "episode_details": [
+            {
+              "task_id": "train/pick_heat_then_place_in_recep-Egg-None-GarbageCan-20/trial_T20190909_114130_123227",
+              "task_type": "pick_heat_then_place_in_recep",
+              "scene_group": "20",
+              "seed": 20261129,
+              "Y_commit": 0,
+              "Y_any": 0,
+              "E": 160,
+              "live": 112,
+              "spec": 48,
+              "resets": 10,
+              "controller_counts": {
+                "controller_calls": 48,
+                "controller_parse_failures": 0,
+                "continue_count": 44,
+                "fork_count": 2,
+                "abandon_branch_count": 2
+              },
+              "episode_stop_reason": "exploration_exhausted",
+              "local_end_reasons": [
+                {
+                  "branch_id": "53e084a6ea8eab046bb1",
+                  "reason": "abandon_branch",
+                  "E": 29
+                },
+                {
+                  "branch_id": "6daeb363c5441cfbb1e1",
+                  "reason": "public_cycle",
+                  "E": 44
+                },
+                {
+                  "branch_id": "a71329994b96dbe1db1b",
+                  "reason": "public_cycle",
+                  "E": 67
+                },
+                {
+                  "branch_id": "089a58fcea02b0c0a085",
+                  "reason": "local_step_limit",
+                  "E": 129
+                },
+                {
+                  "branch_id": "983952197bd0416c2395",
+                  "reason": "abandon_branch",
+                  "E": 157
+                }
+              ],
+              "abandonments": [
+                {
+                  "branch_id": "53e084a6ea8eab046bb1",
+                  "absolute_depth": 29
+                },
+                {
+                  "branch_id": "983952197bd0416c2395",
+                  "absolute_depth": 33
+                }
+              ],
+              "trace": {}
+            },
+            {
+              "task_id": "train/pick_clean_then_place_in_recep-Cloth-None-Dresser-413/trial_T20190906_194709_189668",
+              "task_type": "pick_clean_then_place_in_recep",
+              "scene_group": "413",
+              "seed": 20261129,
+              "Y_commit": 1,
+              "Y_any": 1,
+              "E": 111,
+              "live": 62,
+              "spec": 49,
+              "resets": 12,
+              "controller_counts": {
+                "controller_calls": 30,
+                "controller_parse_failures": 2,
+                "continue_count": 24,
+                "fork_count": 4,
+                "abandon_branch_count": 2
+              },
+              "episode_stop_reason": "public_success",
+              "local_end_reasons": [
+                {
+                  "branch_id": "4cfda7aa29719afdd0a6",
+                  "reason": "public_cycle",
+                  "E": 4
+                },
+                {
+                  "branch_id": "465357e7575391f76ce6",
+                  "reason": "public_cycle",
+                  "E": 13
+                },
+                {
+                  "branch_id": "edb7cf168ad19e08c5ec",
+                  "reason": "public_cycle",
+                  "E": 24
+                },
+                {
+                  "branch_id": "dfe6bc140092b8774c5f",
+                  "reason": "abandon_branch",
+                  "E": 36
+                },
+                {
+                  "branch_id": "831a570b9ffe44746d9c",
+                  "reason": "public_cycle",
+                  "E": 48
+                },
+                {
+                  "branch_id": "f26065f6d832ba7aab43",
+                  "reason": "public_cycle",
+                  "E": 58
+                },
+                {
+                  "branch_id": "503333bb433cc290501b",
+                  "reason": "public_cycle",
+                  "E": 66
+                },
+                {
+                  "branch_id": "551639241dd4e2c0b1cd",
+                  "reason": "abandon_branch",
+                  "E": 78
+                },
+                {
+                  "branch_id": "251fc8f2925fe759bc9d",
+                  "reason": "public_cycle",
+                  "E": 91
+                },
+                {
+                  "branch_id": "902a9455d2f1d9d45fb1",
+                  "reason": "public_cycle",
+                  "E": 109
+                }
+              ],
+              "abandonments": [
+                {
+                  "branch_id": "dfe6bc140092b8774c5f",
+                  "absolute_depth": 12
+                },
+                {
+                  "branch_id": "551639241dd4e2c0b1cd",
+                  "absolute_depth": 12
+                }
+              ],
+              "trace": {}
+            },
+            {
+              "task_id": "train/look_at_obj_in_light-Bowl-None-DeskLamp-305/trial_T20190908_233020_632529",
+              "task_type": "look_at_obj_in_light",
+              "scene_group": "305",
+              "seed": 20261129,
+              "Y_commit": 0,
+              "Y_any": 0,
+              "E": 160,
+              "live": 104,
+              "spec": 56,
+              "resets": 28,
+              "controller_counts": {
+                "controller_calls": 64,
+                "controller_parse_failures": 1,
+                "continue_count": 41,
+                "fork_count": 3,
+                "abandon_branch_count": 20
+              },
+              "episode_stop_reason": "exploration_exhausted",
+              "local_end_reasons": [
+                {
+                  "branch_id": "7b10aa96b342fb23b27d",
+                  "reason": "public_cycle",
+                  "E": 10
+                },
+                {
+                  "branch_id": "beb256fe57035bcbb870",
+                  "reason": "public_cycle",
+                  "E": 23
+                },
+                {
+                  "branch_id": "3d6451ce0241468ec564",
+                  "reason": "abandon_branch",
+                  "E": 27
+                },
+                {
+                  "branch_id": "617ff82ea2cfafaa5d53",
+                  "reason": "public_cycle",
+                  "E": 57
+                },
+                {
+                  "branch_id": "db8138aa435d48d72e74",
+                  "reason": "public_cycle",
+                  "E": 75
+                },
+                {
+                  "branch_id": "65c8cdbdaacdf546b5b9",
+                  "reason": "abandon_branch",
+                  "E": 76
+                },
+                {
+                  "branch_id": "09600e0822d6504fd820",
+                  "reason": "abandon_branch",
+                  "E": 81
+                },
+                {
+                  "branch_id": "b56936a46daa5248575a",
+                  "reason": "abandon_branch",
+                  "E": 87
+                },
+                {
+                  "branch_id": "88b23c10ac80967c6761",
+                  "reason": "abandon_branch",
+                  "E": 90
+                },
+                {
+                  "branch_id": "250fd0168120f1282eb3",
+                  "reason": "abandon_branch",
+                  "E": 99
+                },
+                {
+                  "branch_id": "a983d100e7390d5e6a16",
+                  "reason": "abandon_branch",
+                  "E": 105
+                },
+                {
+                  "branch_id": "7f25046b090a0cadc3d5",
+                  "reason": "abandon_branch",
+                  "E": 108
+                },
+                {
+                  "branch_id": "bfcde1f2008b59435575",
+                  "reason": "abandon_branch",
+                  "E": 114
+                },
+                {
+                  "branch_id": "b7400030598cae64124b",
+                  "reason": "abandon_branch",
+                  "E": 117
+                },
+                {
+                  "branch_id": "580036efee547c11f4db",
+                  "reason": "abandon_branch",
+                  "E": 123
+                },
+                {
+                  "branch_id": "4f31bccef5359516a033",
+                  "reason": "abandon_branch",
+                  "E": 126
+                },
+                {
+                  "branch_id": "8a8acef687d3111512fe",
+                  "reason": "abandon_branch",
+                  "E": 132
+                },
+                {
+                  "branch_id": "11f2cd86d181e5fdd576",
+                  "reason": "abandon_branch",
+                  "E": 135
+                },
+                {
+                  "branch_id": "ce6d3865148e11027553",
+                  "reason": "abandon_branch",
+                  "E": 141
+                },
+                {
+                  "branch_id": "628a591d1dd26283479d",
+                  "reason": "abandon_branch",
+                  "E": 144
+                },
+                {
+                  "branch_id": "88ede727485251664fb6",
+                  "reason": "abandon_branch",
+                  "E": 147
+                },
+                {
+                  "branch_id": "1b0c50afdcf641dfd919",
+                  "reason": "abandon_branch",
+                  "E": 150
+                },
+                {
+                  "branch_id": "36e9b66dba80395f2ede",
+                  "reason": "abandon_branch",
+                  "E": 153
+                },
+                {
+                  "branch_id": "86e00c93cd7738647fa0",
+                  "reason": "abandon_branch",
+                  "E": 156
+                }
+              ],
+              "abandonments": [
+                {
+                  "branch_id": "3d6451ce0241468ec564",
+                  "absolute_depth": 4
+                },
+                {
+                  "branch_id": "65c8cdbdaacdf546b5b9",
+                  "absolute_depth": 31
+                },
+                {
+                  "branch_id": "09600e0822d6504fd820",
+                  "absolute_depth": 5
+                },
+                {
+                  "branch_id": "b56936a46daa5248575a",
+                  "absolute_depth": 6
+                },
+                {
+                  "branch_id": "88b23c10ac80967c6761",
+                  "absolute_depth": 3
+                },
+                {
+                  "branch_id": "250fd0168120f1282eb3",
+                  "absolute_depth": 9
+                },
+                {
+                  "branch_id": "a983d100e7390d5e6a16",
+                  "absolute_depth": 6
+                },
+                {
+                  "branch_id": "7f25046b090a0cadc3d5",
+                  "absolute_depth": 3
+                },
+                {
+                  "branch_id": "bfcde1f2008b59435575",
+                  "absolute_depth": 6
+                },
+                {
+                  "branch_id": "b7400030598cae64124b",
+                  "absolute_depth": 3
+                },
+                {
+                  "branch_id": "580036efee547c11f4db",
+                  "absolute_depth": 6
+                },
+                {
+                  "branch_id": "4f31bccef5359516a033",
+                  "absolute_depth": 3
+                },
+                {
+                  "branch_id": "8a8acef687d3111512fe",
+                  "absolute_depth": 6
+                },
+                {
+                  "branch_id": "11f2cd86d181e5fdd576",
+                  "absolute_depth": 3
+                },
+                {
+                  "branch_id": "ce6d3865148e11027553",
+                  "absolute_depth": 6
+                },
+                {
+                  "branch_id": "628a591d1dd26283479d",
+                  "absolute_depth": 3
+                },
+                {
+                  "branch_id": "88ede727485251664fb6",
+                  "absolute_depth": 3
+                },
+                {
+                  "branch_id": "1b0c50afdcf641dfd919",
+                  "absolute_depth": 3
+                },
+                {
+                  "branch_id": "36e9b66dba80395f2ede",
+                  "absolute_depth": 3
+                },
+                {
+                  "branch_id": "86e00c93cd7738647fa0",
+                  "absolute_depth": 3
+                }
+              ],
+              "trace": {}
+            }
+          ],
+          "failure_E": {
+            "n": 2,
+            "min": 160,
+            "max": 160,
+            "mean": 160,
+            "median": 160.0,
+            "below10": 0,
+            "values": [
+              160,
+              160
+            ]
+          },
+          "absolute_abandon_depths": {
+            "n": 24,
+            "min": 3,
+            "max": 33,
+            "mean": 8.375,
+            "median": 5.5,
+            "below10": 19,
+            "values": [
+              29,
+              33,
+              12,
+              12,
+              4,
+              31,
+              5,
+              6,
+              3,
+              9,
+              6,
+              3,
+              6,
+              3,
+              6,
+              3,
+              6,
+              3,
+              6,
+              3,
+              3,
+              3,
+              3,
+              3
+            ]
+          },
+          "abandon_since_restore": {
+            "n": 0,
+            "min": null,
+            "max": null,
+            "mean": null,
+            "median": null,
+            "below10": 0,
+            "values": []
+          },
+          "feasible_denominators": {},
+          "postparse_actions_when_fork_feasible": {},
+          "suffix_lengths": {
+            "n": 0,
+            "min": null,
+            "max": null,
+            "mean": null,
+            "median": null,
+            "below10": 0,
+            "values": []
+          },
+          "suffix_reasons": {},
+          "local_end_reasons": {
+            "abandon_branch": 24,
+            "public_cycle": 14,
+            "local_step_limit": 1
+          },
+          "successful_parse_continues": 0,
+          "parse_fallbacks": 0
+        },
+        "D_no_fork": {
+          "n": 3,
+          "event_trace_coverage": 0,
+          "Y_commit": 1,
+          "Y_any": 1,
+          "counts": {
+            "controller_calls": 148,
+            "controller_triggers": 148,
+            "controller_parse_failures": 1,
+            "continue_count": 145,
+            "fork_count": 0,
+            "abandon_branch_count": 3,
+            "E": 342,
+            "live_steps": 342,
+            "spec_steps": 0,
+            "replay_steps": 0,
+            "reset_calls": 25,
+            "invalid_steps": 78,
+            "null_steps": 115,
+            "natural_supplement_count": 0,
+            "constrained_supplement_count": 0,
+            "review_discarded": 3
+          },
+          "decisions_proportion": {
+            "continue": 0.9797297297297297,
+            "fork": 0.0,
+            "abandon_branch": 0.02027027027027027
+          },
+          "K_eff": {},
+          "episode_details": [
+            {
+              "task_id": "train/pick_cool_then_place_in_recep-Apple-None-Microwave-6/trial_T20190908_114123_087113",
+              "task_type": "pick_cool_then_place_in_recep",
+              "scene_group": "6",
+              "seed": 20261129,
+              "Y_commit": 1,
+              "Y_any": 1,
+              "E": 22,
+              "live": 22,
+              "spec": 0,
+              "resets": 2,
+              "controller_counts": {
+                "controller_calls": 9,
+                "controller_parse_failures": 0,
+                "continue_count": 9,
+                "fork_count": 0,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "public_success",
+              "local_end_reasons": [
+                {
+                  "branch_id": "490dfb89f8c3cce46843",
+                  "reason": "public_cycle",
+                  "E": 13
+                }
+              ],
+              "abandonments": [],
+              "trace": {}
+            },
+            {
+              "task_id": "train/pick_heat_then_place_in_recep-Egg-None-GarbageCan-20/trial_T20190909_114130_123227",
+              "task_type": "pick_heat_then_place_in_recep",
+              "scene_group": "20",
+              "seed": 20261129,
+              "Y_commit": 0,
+              "Y_any": 0,
+              "E": 160,
+              "live": 160,
+              "spec": 0,
+              "resets": 5,
+              "controller_counts": {
+                "controller_calls": 61,
+                "controller_parse_failures": 0,
+                "continue_count": 60,
+                "fork_count": 0,
+                "abandon_branch_count": 1
+              },
+              "episode_stop_reason": "exploration_exhausted",
+              "local_end_reasons": [
+                {
+                  "branch_id": "53e084a6ea8eab046bb1",
+                  "reason": "abandon_branch",
+                  "E": 29
+                },
+                {
+                  "branch_id": "6daeb363c5441cfbb1e1",
+                  "reason": "public_cycle",
+                  "E": 44
+                },
+                {
+                  "branch_id": "a71329994b96dbe1db1b",
+                  "reason": "public_cycle",
+                  "E": 67
+                },
+                {
+                  "branch_id": "fb99479ab115a26aad16",
+                  "reason": "local_step_limit",
+                  "E": 117
+                }
+              ],
+              "abandonments": [
+                {
+                  "branch_id": "53e084a6ea8eab046bb1",
+                  "absolute_depth": 29
+                }
+              ],
+              "trace": {}
+            },
+            {
+              "task_id": "train/pick_clean_then_place_in_recep-Cloth-None-Dresser-413/trial_T20190906_194709_189668",
+              "task_type": "pick_clean_then_place_in_recep",
+              "scene_group": "413",
+              "seed": 20261129,
+              "Y_commit": 0,
+              "Y_any": 0,
+              "E": 160,
+              "live": 160,
+              "spec": 0,
+              "resets": 18,
+              "controller_counts": {
+                "controller_calls": 78,
+                "controller_parse_failures": 1,
+                "continue_count": 76,
+                "fork_count": 0,
+                "abandon_branch_count": 2
+              },
+              "episode_stop_reason": "exploration_exhausted",
+              "local_end_reasons": [
+                {
+                  "branch_id": "5c1b81b7b77137869afb",
+                  "reason": "public_cycle",
+                  "E": 4
+                },
+                {
+                  "branch_id": "4cfda7aa29719afdd0a6",
+                  "reason": "public_cycle",
+                  "E": 15
+                },
+                {
+                  "branch_id": "465357e7575391f76ce6",
+                  "reason": "abandon_branch",
+                  "E": 27
+                },
+                {
+                  "branch_id": "edb7cf168ad19e08c5ec",
+                  "reason": "public_cycle",
+                  "E": 39
+                },
+                {
+                  "branch_id": "dfe6bc140092b8774c5f",
+                  "reason": "public_cycle",
+                  "E": 48
+                },
+                {
+                  "branch_id": "831a570b9ffe44746d9c",
+                  "reason": "public_cycle",
+                  "E": 58
+                },
+                {
+                  "branch_id": "c91e95073df7df2979d7",
+                  "reason": "abandon_branch",
+                  "E": 70
+                },
+                {
+                  "branch_id": "275a6aadce5d0721cce2",
+                  "reason": "public_cycle",
+                  "E": 79
+                },
+                {
+                  "branch_id": "870c8d57eb785da5a347",
+                  "reason": "public_cycle",
+                  "E": 87
+                },
+                {
+                  "branch_id": "551639241dd4e2c0b1cd",
+                  "reason": "public_cycle",
+                  "E": 95
+                },
+                {
+                  "branch_id": "66e9a0340ec5f7f9e37b",
+                  "reason": "public_cycle",
+                  "E": 104
+                },
+                {
+                  "branch_id": "1dc6d6175991cdafaf22",
+                  "reason": "public_cycle",
+                  "E": 108
+                },
+                {
+                  "branch_id": "42ae21d9e6c349500fb4",
+                  "reason": "public_cycle",
+                  "E": 116
+                },
+                {
+                  "branch_id": "7b51657b4f6339ec8786",
+                  "reason": "public_cycle",
+                  "E": 130
+                },
+                {
+                  "branch_id": "db98552b7a698854146e",
+                  "reason": "public_cycle",
+                  "E": 138
+                },
+                {
+                  "branch_id": "e54a5a59602135ceeb59",
+                  "reason": "public_cycle",
+                  "E": 146
+                },
+                {
+                  "branch_id": "14b660e073bca22c0355",
+                  "reason": "public_cycle",
+                  "E": 159
+                }
+              ],
+              "abandonments": [
+                {
+                  "branch_id": "465357e7575391f76ce6",
+                  "absolute_depth": 12
+                },
+                {
+                  "branch_id": "c91e95073df7df2979d7",
+                  "absolute_depth": 12
+                }
+              ],
+              "trace": {}
+            }
+          ],
+          "failure_E": {
+            "n": 2,
+            "min": 160,
+            "max": 160,
+            "mean": 160,
+            "median": 160.0,
+            "below10": 0,
+            "values": [
+              160,
+              160
+            ]
+          },
+          "absolute_abandon_depths": {
+            "n": 3,
+            "min": 12,
+            "max": 29,
+            "mean": 17.666666666666668,
+            "median": 12,
+            "below10": 0,
+            "values": [
+              29,
+              12,
+              12
+            ]
+          },
+          "abandon_since_restore": {
+            "n": 0,
+            "min": null,
+            "max": null,
+            "mean": null,
+            "median": null,
+            "below10": 0,
+            "values": []
+          },
+          "feasible_denominators": {},
+          "postparse_actions_when_fork_feasible": {},
+          "suffix_lengths": {
+            "n": 0,
+            "min": null,
+            "max": null,
+            "mean": null,
+            "median": null,
+            "below10": 0,
+            "values": []
+          },
+          "suffix_reasons": {},
+          "local_end_reasons": {
+            "public_cycle": 18,
+            "abandon_branch": 3,
+            "local_step_limit": 1
+          },
+          "successful_parse_continues": 0,
+          "parse_fallbacks": 0
+        },
+        "H4": {
+          "n": 5,
+          "event_trace_coverage": 0,
+          "Y_commit": 3,
+          "Y_any": 3,
+          "counts": {
+            "controller_calls": 0,
+            "controller_triggers": 114,
+            "controller_parse_failures": 0,
+            "continue_count": 96,
+            "fork_count": 18,
+            "abandon_branch_count": 0,
+            "E": 533,
+            "live_steps": 217,
+            "spec_steps": 316,
+            "replay_steps": 288,
+            "reset_calls": 56,
+            "invalid_steps": 149,
+            "null_steps": 277,
+            "natural_supplement_count": 0,
+            "constrained_supplement_count": 0,
+            "review_discarded": 0
+          },
+          "decisions_proportion": {
+            "continue": 0.8421052631578947,
+            "fork": 0.15789473684210525,
+            "abandon_branch": 0.0
+          },
+          "K_eff": {
+            "2": 17,
+            "1": 1
+          },
+          "episode_details": [
+            {
+              "task_id": "train/pick_clean_then_place_in_recep-Cloth-None-Dresser-413/trial_T20190906_194709_189668",
+              "task_type": "pick_clean_then_place_in_recep",
+              "scene_group": "413",
+              "seed": 20261129,
+              "Y_commit": 0,
+              "Y_any": 0,
+              "E": 160,
+              "live": 25,
+              "spec": 135,
+              "resets": 21,
+              "controller_counts": {
+                "controller_calls": 0,
+                "controller_parse_failures": 0,
+                "continue_count": 14,
+                "fork_count": 7,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "exploration_exhausted",
+              "local_end_reasons": [
+                {
+                  "branch_id": "4cfda7aa29719afdd0a6",
+                  "reason": "public_cycle",
+                  "E": 4
+                },
+                {
+                  "branch_id": "465357e7575391f76ce6",
+                  "reason": "public_cycle",
+                  "E": 13
+                },
+                {
+                  "branch_id": "edb7cf168ad19e08c5ec",
+                  "reason": "public_cycle",
+                  "E": 24
+                },
+                {
+                  "branch_id": "c91e95073df7df2979d7",
+                  "reason": "public_cycle",
+                  "E": 46
+                },
+                {
+                  "branch_id": "831a570b9ffe44746d9c",
+                  "reason": "public_cycle",
+                  "E": 47
+                },
+                {
+                  "branch_id": "551639241dd4e2c0b1cd",
+                  "reason": "public_cycle",
+                  "E": 68
+                },
+                {
+                  "branch_id": "870c8d57eb785da5a347",
+                  "reason": "public_cycle",
+                  "E": 69
+                },
+                {
+                  "branch_id": "42ae21d9e6c349500fb4",
+                  "reason": "public_cycle",
+                  "E": 93
+                },
+                {
+                  "branch_id": "1dc6d6175991cdafaf22",
+                  "reason": "public_cycle",
+                  "E": 94
+                },
+                {
+                  "branch_id": "7b51657b4f6339ec8786",
+                  "reason": "public_cycle",
+                  "E": 98
+                },
+                {
+                  "branch_id": "e54a5a59602135ceeb59",
+                  "reason": "public_cycle",
+                  "E": 127
+                },
+                {
+                  "branch_id": "14b660e073bca22c0355",
+                  "reason": "public_cycle",
+                  "E": 129
+                },
+                {
+                  "branch_id": "c7bf03c764a513e090c9",
+                  "reason": "public_cycle",
+                  "E": 138
+                },
+                {
+                  "branch_id": "62d2811ee19c03f66e5f",
+                  "reason": "public_cycle",
+                  "E": 146
+                },
+                {
+                  "branch_id": "20a5b84fd7169a0c6baf",
+                  "reason": "public_cycle",
+                  "E": 150
+                },
+                {
+                  "branch_id": "e5dbccb399cb019d2b0c",
+                  "reason": "public_cycle",
+                  "E": 160
+                }
+              ],
+              "abandonments": [],
+              "trace": {}
+            },
+            {
+              "task_id": "train/look_at_obj_in_light-Bowl-None-DeskLamp-305/trial_T20190908_233020_632529",
+              "task_type": "look_at_obj_in_light",
+              "scene_group": "305",
+              "seed": 20261129,
+              "Y_commit": 0,
+              "Y_any": 0,
+              "E": 160,
+              "live": 64,
+              "spec": 96,
+              "resets": 17,
+              "controller_counts": {
+                "controller_calls": 0,
+                "controller_parse_failures": 0,
+                "continue_count": 34,
+                "fork_count": 6,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "exploration_exhausted",
+              "local_end_reasons": [
+                {
+                  "branch_id": "68a0a8563ddd79a57f2b",
+                  "reason": "public_cycle",
+                  "E": 10
+                },
+                {
+                  "branch_id": "04a2d8004edc37be57c6",
+                  "reason": "public_cycle",
+                  "E": 21
+                },
+                {
+                  "branch_id": "b8fe8b1a3c260a3543dd",
+                  "reason": "public_cycle",
+                  "E": 29
+                },
+                {
+                  "branch_id": "4aa82aeb474495c6d2c1",
+                  "reason": "public_cycle",
+                  "E": 40
+                },
+                {
+                  "branch_id": "f24431d51d73207d3ec9",
+                  "reason": "public_cycle",
+                  "E": 52
+                },
+                {
+                  "branch_id": "f2637c88e251a2c0295c",
+                  "reason": "public_cycle",
+                  "E": 87
+                },
+                {
+                  "branch_id": "d18097f2b38e7d289867",
+                  "reason": "public_cycle",
+                  "E": 89
+                },
+                {
+                  "branch_id": "09888f563d1541fd4968",
+                  "reason": "public_cycle",
+                  "E": 116
+                },
+                {
+                  "branch_id": "56cee7dca472065d4976",
+                  "reason": "public_cycle",
+                  "E": 123
+                },
+                {
+                  "branch_id": "d10a7b158b3a95fffd98",
+                  "reason": "public_cycle",
+                  "E": 128
+                },
+                {
+                  "branch_id": "046800871f8b054c10e9",
+                  "reason": "public_cycle",
+                  "E": 155
+                },
+                {
+                  "branch_id": "6e84970be4b74eef1773",
+                  "reason": "public_cycle",
+                  "E": 158
+                }
+              ],
+              "abandonments": [],
+              "trace": {}
+            },
+            {
+              "task_id": "train/pick_and_place_simple-Book-None-Desk-314/trial_T20190908_111952_629798",
+              "task_type": "pick_and_place_simple",
+              "scene_group": "314",
+              "seed": 20261129,
+              "Y_commit": 1,
+              "Y_any": 1,
+              "E": 147,
+              "live": 75,
+              "spec": 72,
+              "resets": 11,
+              "controller_counts": {
+                "controller_calls": 0,
+                "controller_parse_failures": 0,
+                "continue_count": 26,
+                "fork_count": 4,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "public_success",
+              "local_end_reasons": [
+                {
+                  "branch_id": "4f096886f5afa8547fb8",
+                  "reason": "public_cycle",
+                  "E": 19
+                },
+                {
+                  "branch_id": "8cca0d361b90244fd9a1",
+                  "reason": "public_cycle",
+                  "E": 27
+                },
+                {
+                  "branch_id": "1634f66cf603c043c154",
+                  "reason": "public_cycle",
+                  "E": 46
+                },
+                {
+                  "branch_id": "bb6c2283a4b226b5c44e",
+                  "reason": "public_cycle",
+                  "E": 79
+                },
+                {
+                  "branch_id": "e3f9ebc9990423947339",
+                  "reason": "public_cycle",
+                  "E": 90
+                },
+                {
+                  "branch_id": "81e9a804aa8c21dc7619",
+                  "reason": "public_cycle",
+                  "E": 112
+                }
+              ],
+              "abandonments": [],
+              "trace": {}
+            },
+            {
+              "task_id": "train/pick_two_obj_and_place-Book-None-Bed-314/trial_T20190910_072531_402229",
+              "task_type": "pick_two_obj_and_place",
+              "scene_group": "314",
+              "seed": 20261129,
+              "Y_commit": 1,
+              "Y_any": 1,
+              "E": 44,
+              "live": 31,
+              "spec": 13,
+              "resets": 5,
+              "controller_counts": {
+                "controller_calls": 0,
+                "controller_parse_failures": 0,
+                "continue_count": 13,
+                "fork_count": 1,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "public_success",
+              "local_end_reasons": [
+                {
+                  "branch_id": "e96832a885d66418a155",
+                  "reason": "public_cycle",
+                  "E": 7
+                },
+                {
+                  "branch_id": "dcbebc367b81c3397545",
+                  "reason": "public_cycle",
+                  "E": 16
+                },
+                {
+                  "branch_id": "57d8eeb0fb48b5ce7f24",
+                  "reason": "public_cycle",
+                  "E": 23
+                }
+              ],
+              "abandonments": [],
+              "trace": {}
+            },
+            {
+              "task_id": "train/pick_cool_then_place_in_recep-Apple-None-Microwave-6/trial_T20190908_114123_087113",
+              "task_type": "pick_cool_then_place_in_recep",
+              "scene_group": "6",
+              "seed": 20261129,
+              "Y_commit": 1,
+              "Y_any": 1,
+              "E": 22,
+              "live": 22,
+              "spec": 0,
+              "resets": 2,
+              "controller_counts": {
+                "controller_calls": 0,
+                "controller_parse_failures": 0,
+                "continue_count": 9,
+                "fork_count": 0,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "public_success",
+              "local_end_reasons": [
+                {
+                  "branch_id": "490dfb89f8c3cce46843",
+                  "reason": "public_cycle",
+                  "E": 13
+                }
+              ],
+              "abandonments": [],
+              "trace": {}
+            }
+          ],
+          "failure_E": {
+            "n": 2,
+            "min": 160,
+            "max": 160,
+            "mean": 160,
+            "median": 160.0,
+            "below10": 0,
+            "values": [
+              160,
+              160
+            ]
+          },
+          "absolute_abandon_depths": {
+            "n": 0,
+            "min": null,
+            "max": null,
+            "mean": null,
+            "median": null,
+            "below10": 0,
+            "values": []
+          },
+          "abandon_since_restore": {
+            "n": 0,
+            "min": null,
+            "max": null,
+            "mean": null,
+            "median": null,
+            "below10": 0,
+            "values": []
+          },
+          "feasible_denominators": {},
+          "postparse_actions_when_fork_feasible": {},
+          "suffix_lengths": {
+            "n": 0,
+            "min": null,
+            "max": null,
+            "mean": null,
+            "median": null,
+            "below10": 0,
+            "values": []
+          },
+          "suffix_reasons": {},
+          "local_end_reasons": {
+            "public_cycle": 38
+          },
+          "successful_parse_continues": 0,
+          "parse_fallbacks": 0
+        },
+        "N_X": {
+          "n": 4,
+          "event_trace_coverage": 0,
+          "Y_commit": 3,
+          "Y_any": 3,
+          "counts": {
+            "controller_calls": 0,
+            "controller_triggers": 162,
+            "controller_parse_failures": 0,
+            "continue_count": 162,
+            "fork_count": 0,
+            "abandon_branch_count": 0,
+            "E": 400,
+            "live_steps": 400,
+            "spec_steps": 0,
+            "replay_steps": 0,
+            "reset_calls": 20,
+            "invalid_steps": 60,
+            "null_steps": 108,
+            "natural_supplement_count": 0,
+            "constrained_supplement_count": 0,
+            "review_discarded": 0
+          },
+          "decisions_proportion": {
+            "continue": 1.0,
+            "fork": 0.0,
+            "abandon_branch": 0.0
+          },
+          "K_eff": {},
+          "episode_details": [
+            {
+              "task_id": "train/pick_and_place_simple-Book-None-Desk-314/trial_T20190908_111952_629798",
+              "task_type": "pick_and_place_simple",
+              "scene_group": "314",
+              "seed": 20261129,
+              "Y_commit": 1,
+              "Y_any": 1,
+              "E": 160,
+              "live": 160,
+              "spec": 0,
+              "resets": 8,
+              "controller_counts": {
+                "controller_calls": 0,
+                "controller_parse_failures": 0,
+                "continue_count": 65,
+                "fork_count": 0,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "public_success",
+              "local_end_reasons": [
+                {
+                  "branch_id": "3b32f602d92e689fab51",
+                  "reason": "public_cycle",
+                  "E": 19
+                },
+                {
+                  "branch_id": "59dc5a4b6960b38c5482",
+                  "reason": "public_cycle",
+                  "E": 38
+                },
+                {
+                  "branch_id": "905ca85484dc40bba5f9",
+                  "reason": "public_cycle",
+                  "E": 61
+                },
+                {
+                  "branch_id": "1634f66cf603c043c154",
+                  "reason": "public_cycle",
+                  "E": 82
+                },
+                {
+                  "branch_id": "b831dd8bafa428e9add4",
+                  "reason": "public_cycle",
+                  "E": 104
+                },
+                {
+                  "branch_id": "bb6c2283a4b226b5c44e",
+                  "reason": "public_cycle",
+                  "E": 118
+                },
+                {
+                  "branch_id": "e3f9ebc9990423947339",
+                  "reason": "public_cycle",
+                  "E": 137
+                }
+              ],
+              "abandonments": [],
+              "trace": {}
+            },
+            {
+              "task_id": "train/pick_two_obj_and_place-Book-None-Bed-314/trial_T20190910_072531_402229",
+              "task_type": "pick_two_obj_and_place",
+              "scene_group": "314",
+              "seed": 20261129,
+              "Y_commit": 1,
+              "Y_any": 1,
+              "E": 58,
+              "live": 58,
+              "spec": 0,
+              "resets": 5,
+              "controller_counts": {
+                "controller_calls": 0,
+                "controller_parse_failures": 0,
+                "continue_count": 27,
+                "fork_count": 0,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "public_success",
+              "local_end_reasons": [
+                {
+                  "branch_id": "e96832a885d66418a155",
+                  "reason": "public_cycle",
+                  "E": 7
+                },
+                {
+                  "branch_id": "dcbebc367b81c3397545",
+                  "reason": "public_cycle",
+                  "E": 16
+                },
+                {
+                  "branch_id": "5152e98c6ce85870ea89",
+                  "reason": "public_cycle",
+                  "E": 23
+                },
+                {
+                  "branch_id": "474a516d28ff0e1c4ac2",
+                  "reason": "public_cycle",
+                  "E": 31
+                }
+              ],
+              "abandonments": [],
+              "trace": {}
+            },
+            {
+              "task_id": "train/pick_cool_then_place_in_recep-Apple-None-Microwave-6/trial_T20190908_114123_087113",
+              "task_type": "pick_cool_then_place_in_recep",
+              "scene_group": "6",
+              "seed": 20261129,
+              "Y_commit": 1,
+              "Y_any": 1,
+              "E": 22,
+              "live": 22,
+              "spec": 0,
+              "resets": 2,
+              "controller_counts": {
+                "controller_calls": 0,
+                "controller_parse_failures": 0,
+                "continue_count": 9,
+                "fork_count": 0,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "public_success",
+              "local_end_reasons": [
+                {
+                  "branch_id": "490dfb89f8c3cce46843",
+                  "reason": "public_cycle",
+                  "E": 13
+                }
+              ],
+              "abandonments": [],
+              "trace": {}
+            },
+            {
+              "task_id": "train/pick_heat_then_place_in_recep-Egg-None-GarbageCan-20/trial_T20190909_114130_123227",
+              "task_type": "pick_heat_then_place_in_recep",
+              "scene_group": "20",
+              "seed": 20261129,
+              "Y_commit": 0,
+              "Y_any": 0,
+              "E": 160,
+              "live": 160,
+              "spec": 0,
+              "resets": 5,
+              "controller_counts": {
+                "controller_calls": 0,
+                "controller_parse_failures": 0,
+                "continue_count": 61,
+                "fork_count": 0,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "exploration_exhausted",
+              "local_end_reasons": [
+                {
+                  "branch_id": "53e084a6ea8eab046bb1",
+                  "reason": "public_cycle",
+                  "E": 30
+                },
+                {
+                  "branch_id": "6daeb363c5441cfbb1e1",
+                  "reason": "public_cycle",
+                  "E": 45
+                },
+                {
+                  "branch_id": "a71329994b96dbe1db1b",
+                  "reason": "public_cycle",
+                  "E": 68
+                },
+                {
+                  "branch_id": "fb99479ab115a26aad16",
+                  "reason": "local_step_limit",
+                  "E": 118
+                }
+              ],
+              "abandonments": [],
+              "trace": {}
+            }
+          ],
+          "failure_E": {
+            "n": 1,
+            "min": 160,
+            "max": 160,
+            "mean": 160,
+            "median": 160,
+            "below10": 0,
+            "values": [
+              160
+            ]
+          },
+          "absolute_abandon_depths": {
+            "n": 0,
+            "min": null,
+            "max": null,
+            "mean": null,
+            "median": null,
+            "below10": 0,
+            "values": []
+          },
+          "abandon_since_restore": {
+            "n": 0,
+            "min": null,
+            "max": null,
+            "mean": null,
+            "median": null,
+            "below10": 0,
+            "values": []
+          },
+          "feasible_denominators": {},
+          "postparse_actions_when_fork_feasible": {},
+          "suffix_lengths": {
+            "n": 0,
+            "min": null,
+            "max": null,
+            "mean": null,
+            "median": null,
+            "below10": 0,
+            "values": []
+          },
+          "suffix_reasons": {},
+          "local_end_reasons": {
+            "public_cycle": 15,
+            "local_step_limit": 1
+          },
+          "successful_parse_continues": 0,
+          "parse_fallbacks": 0
+        },
+        "T_rule": {
+          "n": 4,
+          "event_trace_coverage": 0,
+          "Y_commit": 2,
+          "Y_any": 2,
+          "counts": {
+            "controller_calls": 0,
+            "controller_triggers": 112,
+            "controller_parse_failures": 0,
+            "continue_count": 103,
+            "fork_count": 9,
+            "abandon_branch_count": 0,
+            "E": 386,
+            "live_steps": 245,
+            "spec_steps": 141,
+            "replay_steps": 244,
+            "reset_calls": 34,
+            "invalid_steps": 89,
+            "null_steps": 213,
+            "natural_supplement_count": 16,
+            "constrained_supplement_count": 7,
+            "review_discarded": 0
+          },
+          "decisions_proportion": {
+            "continue": 0.9196428571428571,
+            "fork": 0.08035714285714286,
+            "abandon_branch": 0.0
+          },
+          "K_eff": {
+            "2": 9
+          },
+          "episode_details": [
+            {
+              "task_id": "train/pick_two_obj_and_place-Book-None-Bed-314/trial_T20190910_072531_402229",
+              "task_type": "pick_two_obj_and_place",
+              "scene_group": "314",
+              "seed": 20261129,
+              "Y_commit": 1,
+              "Y_any": 1,
+              "E": 44,
+              "live": 31,
+              "spec": 13,
+              "resets": 5,
+              "controller_counts": {
+                "controller_calls": 0,
+                "controller_parse_failures": 0,
+                "continue_count": 13,
+                "fork_count": 1,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "public_success",
+              "local_end_reasons": [
+                {
+                  "branch_id": "e96832a885d66418a155",
+                  "reason": "public_cycle",
+                  "E": 7
+                },
+                {
+                  "branch_id": "dcbebc367b81c3397545",
+                  "reason": "public_cycle",
+                  "E": 16
+                },
+                {
+                  "branch_id": "57d8eeb0fb48b5ce7f24",
+                  "reason": "public_cycle",
+                  "E": 23
+                }
+              ],
+              "abandonments": [],
+              "trace": {}
+            },
+            {
+              "task_id": "train/pick_cool_then_place_in_recep-Apple-None-Microwave-6/trial_T20190908_114123_087113",
+              "task_type": "pick_cool_then_place_in_recep",
+              "scene_group": "6",
+              "seed": 20261129,
+              "Y_commit": 1,
+              "Y_any": 1,
+              "E": 22,
+              "live": 22,
+              "spec": 0,
+              "resets": 2,
+              "controller_counts": {
+                "controller_calls": 0,
+                "controller_parse_failures": 0,
+                "continue_count": 9,
+                "fork_count": 0,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "public_success",
+              "local_end_reasons": [
+                {
+                  "branch_id": "490dfb89f8c3cce46843",
+                  "reason": "public_cycle",
+                  "E": 13
+                }
+              ],
+              "abandonments": [],
+              "trace": {}
+            },
+            {
+              "task_id": "train/look_at_obj_in_light-Bowl-None-DeskLamp-305/trial_T20190908_233020_632529",
+              "task_type": "look_at_obj_in_light",
+              "scene_group": "305",
+              "seed": 20261129,
+              "Y_commit": 0,
+              "Y_any": 0,
+              "E": 160,
+              "live": 56,
+              "spec": 104,
+              "resets": 16,
+              "controller_counts": {
+                "controller_calls": 0,
+                "controller_parse_failures": 0,
+                "continue_count": 27,
+                "fork_count": 7,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "exploration_exhausted",
+              "local_end_reasons": [
+                {
+                  "branch_id": "7b10aa96b342fb23b27d",
+                  "reason": "public_cycle",
+                  "E": 10
+                },
+                {
+                  "branch_id": "beb256fe57035bcbb870",
+                  "reason": "public_cycle",
+                  "E": 23
+                },
+                {
+                  "branch_id": "d28205fecddca263ac14",
+                  "reason": "public_cycle",
+                  "E": 34
+                },
+                {
+                  "branch_id": "6a98e3e67bf39642a134",
+                  "reason": "public_cycle",
+                  "E": 42
+                },
+                {
+                  "branch_id": "2832162dd29371e424e8",
+                  "reason": "public_cycle",
+                  "E": 76
+                },
+                {
+                  "branch_id": "fc219e9c24cba80aafa0",
+                  "reason": "public_cycle",
+                  "E": 81
+                },
+                {
+                  "branch_id": "73caef9c3a429613cd7f",
+                  "reason": "public_cycle",
+                  "E": 86
+                },
+                {
+                  "branch_id": "e56161eadfd588326766",
+                  "reason": "public_cycle",
+                  "E": 109
+                },
+                {
+                  "branch_id": "26f0598d8092c4c8681d",
+                  "reason": "public_cycle",
+                  "E": 124
+                },
+                {
+                  "branch_id": "e9c64f1f06d7a3211986",
+                  "reason": "public_cycle",
+                  "E": 151
+                }
+              ],
+              "abandonments": [],
+              "trace": {}
+            },
+            {
+              "task_id": "train/pick_and_place_simple-Book-None-Desk-314/trial_T20190908_111952_629798",
+              "task_type": "pick_and_place_simple",
+              "scene_group": "314",
+              "seed": 20261129,
+              "Y_commit": 0,
+              "Y_any": 0,
+              "E": 160,
+              "live": 136,
+              "spec": 24,
+              "resets": 11,
+              "controller_counts": {
+                "controller_calls": 0,
+                "controller_parse_failures": 0,
+                "continue_count": 54,
+                "fork_count": 1,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "exploration_exhausted",
+              "local_end_reasons": [
+                {
+                  "branch_id": "3b32f602d92e689fab51",
+                  "reason": "public_cycle",
+                  "E": 19
+                },
+                {
+                  "branch_id": "59dc5a4b6960b38c5482",
+                  "reason": "public_cycle",
+                  "E": 38
+                },
+                {
+                  "branch_id": "d85bebb9e0a53efc3b8e",
+                  "reason": "public_cycle",
+                  "E": 73
+                },
+                {
+                  "branch_id": "e5c710b0ddf189ec2450",
+                  "reason": "public_cycle",
+                  "E": 81
+                },
+                {
+                  "branch_id": "bb6c2283a4b226b5c44e",
+                  "reason": "public_cycle",
+                  "E": 102
+                },
+                {
+                  "branch_id": "e3f9ebc9990423947339",
+                  "reason": "public_cycle",
+                  "E": 124
+                },
+                {
+                  "branch_id": "81e9a804aa8c21dc7619",
+                  "reason": "public_cycle",
+                  "E": 138
+                },
+                {
+                  "branch_id": "9c18d06f4d37fe8bf416",
+                  "reason": "public_cycle",
+                  "E": 157
+                }
+              ],
+              "abandonments": [],
+              "trace": {}
+            }
+          ],
+          "failure_E": {
+            "n": 2,
+            "min": 160,
+            "max": 160,
+            "mean": 160,
+            "median": 160.0,
+            "below10": 0,
+            "values": [
+              160,
+              160
+            ]
+          },
+          "absolute_abandon_depths": {
+            "n": 0,
+            "min": null,
+            "max": null,
+            "mean": null,
+            "median": null,
+            "below10": 0,
+            "values": []
+          },
+          "abandon_since_restore": {
+            "n": 0,
+            "min": null,
+            "max": null,
+            "mean": null,
+            "median": null,
+            "below10": 0,
+            "values": []
+          },
+          "feasible_denominators": {},
+          "postparse_actions_when_fork_feasible": {},
+          "suffix_lengths": {
+            "n": 0,
+            "min": null,
+            "max": null,
+            "mean": null,
+            "median": null,
+            "below10": 0,
+            "values": []
+          },
+          "suffix_reasons": {},
+          "local_end_reasons": {
+            "public_cycle": 22
+          },
+          "successful_parse_continues": 0,
+          "parse_fallbacks": 0
+        }
+      },
+      "paired": {
+        "D_no_fork": {
+          "n": 2,
+          "both_success": 0,
+          "both_failure": 1,
+          "D3_wins": 1,
+          "D3_losses": 0,
+          "difference_pp": 50.0,
+          "exact_mcnemar_p": 1.0,
+          "matched_tasks": [
+            {
+              "task_id": "train/pick_clean_then_place_in_recep-Cloth-None-Dresser-413/trial_T20190906_194709_189668",
+              "seed": 20261129,
+              "D3": 1,
+              "baseline": 0
+            },
+            {
+              "task_id": "train/pick_heat_then_place_in_recep-Egg-None-GarbageCan-20/trial_T20190909_114130_123227",
+              "seed": 20261129,
+              "D3": 0,
+              "baseline": 0
+            }
+          ],
+          "caveat": "Exploratory ongoing completion-selected tiny single-seed subset; no confirmatory inferential validity or cluster/population guarantee."
+        },
+        "N_X": {
+          "n": 1,
+          "both_success": 0,
+          "both_failure": 1,
+          "D3_wins": 0,
+          "D3_losses": 0,
+          "difference_pp": 0.0,
+          "exact_mcnemar_p": 1.0,
+          "matched_tasks": [
+            {
+              "task_id": "train/pick_heat_then_place_in_recep-Egg-None-GarbageCan-20/trial_T20190909_114130_123227",
+              "seed": 20261129,
+              "D3": 0,
+              "baseline": 0
+            }
+          ],
+          "caveat": "Exploratory ongoing completion-selected tiny single-seed subset; no confirmatory inferential validity or cluster/population guarantee."
+        },
+        "T_rule": {
+          "n": 1,
+          "both_success": 0,
+          "both_failure": 1,
+          "D3_wins": 0,
+          "D3_losses": 0,
+          "difference_pp": 0.0,
+          "exact_mcnemar_p": 1.0,
+          "matched_tasks": [
+            {
+              "task_id": "train/look_at_obj_in_light-Bowl-None-DeskLamp-305/trial_T20190908_233020_632529",
+              "seed": 20261129,
+              "D3": 0,
+              "baseline": 0
+            }
+          ],
+          "caveat": "Exploratory ongoing completion-selected tiny single-seed subset; no confirmatory inferential validity or cluster/population guarantee."
+        },
+        "H4": {
+          "n": 2,
+          "both_success": 0,
+          "both_failure": 1,
+          "D3_wins": 1,
+          "D3_losses": 0,
+          "difference_pp": 50.0,
+          "exact_mcnemar_p": 1.0,
+          "matched_tasks": [
+            {
+              "task_id": "train/look_at_obj_in_light-Bowl-None-DeskLamp-305/trial_T20190908_233020_632529",
+              "seed": 20261129,
+              "D3": 0,
+              "baseline": 0
+            },
+            {
+              "task_id": "train/pick_clean_then_place_in_recep-Cloth-None-Dresser-413/trial_T20190906_194709_189668",
+              "seed": 20261129,
+              "D3": 1,
+              "baseline": 0
+            }
+          ],
+          "caveat": "Exploratory ongoing completion-selected tiny single-seed subset; no confirmatory inferential validity or cluster/population guarantee."
+        }
+      },
+      "statuses": [
+        {
+          "path": "C:\\Users\\23008\\orca\\workspaces\\orca-workspace\\\u5b9e\u9a8c\\runs\\v2_controller_audit_20261129_203256\\snapshot\\runs\\agentic_v2_20261129_dev_dual_v2\\dev_v2\\shard_0\\status.json",
+          "data": {
+            "status": "running",
+            "stage": "dev_v2",
+            "protocol": "v2",
+            "gate_passed": false,
+            "processed_episodes": 11,
+            "target_episodes": 84,
+            "determinism_verified": false,
+            "leakage_audit_passed": true,
+            "ledger_conserved": false,
+            "mean_episode_seconds": 153.22024732290512,
+            "peak_cuda_gib": 43.84915828704834,
+            "peak_reserved_cuda_gib": 46.2734375,
+            "error": null
+          }
+        }
+      ],
+      "manifests": [],
+      "duplicate_episode_keys": 0,
+      "manifest_units": 0,
+      "manifest_unique_units": 0,
+      "bad_json_lines": [],
+      "active_episode_events": [],
+      "completed_event_rows": 0
+    },
+    "preflight": {
+      "completed": 30,
+      "arms": {
+        "D3_1B": {
+          "n": 6,
+          "event_trace_coverage": 0,
+          "Y_commit": 2,
+          "Y_any": 2,
+          "counts": {
+            "controller_calls": 173,
+            "controller_triggers": 173,
+            "controller_parse_failures": 0,
+            "continue_count": 153,
+            "fork_count": 16,
+            "abandon_branch_count": 4,
+            "E": 654,
+            "live_steps": 381,
+            "spec_steps": 273,
+            "replay_steps": 373,
+            "reset_calls": 55,
+            "invalid_steps": 157,
+            "null_steps": 229,
+            "natural_supplement_count": 25,
+            "constrained_supplement_count": 8,
+            "review_discarded": 4
+          },
+          "decisions_proportion": {
+            "continue": 0.884393063583815,
+            "fork": 0.09248554913294797,
+            "abandon_branch": 0.023121387283236993
+          },
+          "K_eff": {
+            "2": 16
+          },
+          "episode_details": [
+            {
+              "task_id": "train/pick_heat_then_place_in_recep-Mug-None-CoffeeMachine-12/trial_T20190907_034122_883943",
+              "task_type": "pick_heat_then_place_in_recep",
+              "scene_group": "12",
+              "seed": 20261129,
+              "Y_commit": 0,
+              "Y_any": 0,
+              "E": 160,
+              "live": 95,
+              "spec": 65,
+              "resets": 13,
+              "controller_counts": {
+                "controller_calls": 43,
+                "controller_parse_failures": 0,
+                "continue_count": 39,
+                "fork_count": 4,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "exploration_exhausted",
+              "local_end_reasons": [
+                {
+                  "branch_id": "041c7bcccac0bc3afbb9",
+                  "reason": "public_cycle",
+                  "E": 10
+                },
+                {
+                  "branch_id": "365f3ff789ce8f38fd67",
+                  "reason": "public_cycle",
+                  "E": 17
+                },
+                {
+                  "branch_id": "fc76d2f70eb169ee5ade",
+                  "reason": "public_cycle",
+                  "E": 26
+                },
+                {
+                  "branch_id": "da56614eb4c2b59a897d",
+                  "reason": "public_cycle",
+                  "E": 35
+                },
+                {
+                  "branch_id": "ff2fdd9834e6af9495a9",
+                  "reason": "public_cycle",
+                  "E": 55
+                },
+                {
+                  "branch_id": "c03e1be4f1e71c9500fb",
+                  "reason": "public_cycle",
+                  "E": 64
+                },
+                {
+                  "branch_id": "1a86d4dc2f07110a9b85",
+                  "reason": "public_cycle",
+                  "E": 71
+                },
+                {
+                  "branch_id": "5823b3f679bac64939c7",
+                  "reason": "public_cycle",
+                  "E": 94
+                },
+                {
+                  "branch_id": "6aaea3f8ca0af0d9364c",
+                  "reason": "public_cycle",
+                  "E": 116
+                },
+                {
+                  "branch_id": "42351d297cf1d82ccc12",
+                  "reason": "public_cycle",
+                  "E": 123
+                },
+                {
+                  "branch_id": "e04a3ae30341ddb4b088",
+                  "reason": "public_cycle",
+                  "E": 145
+                }
+              ],
+              "abandonments": [],
+              "trace": {}
+            },
+            {
+              "task_id": "train/pick_clean_then_place_in_recep-ButterKnife-None-CounterTop-12/trial_T20190909_105721_508235",
+              "task_type": "pick_clean_then_place_in_recep",
+              "scene_group": "12",
+              "seed": 20261129,
+              "Y_commit": 0,
+              "Y_any": 0,
+              "E": 160,
+              "live": 125,
+              "spec": 35,
+              "resets": 8,
+              "controller_counts": {
+                "controller_calls": 48,
+                "controller_parse_failures": 0,
+                "continue_count": 45,
+                "fork_count": 2,
+                "abandon_branch_count": 1
+              },
+              "episode_stop_reason": "exploration_exhausted",
+              "local_end_reasons": [
+                {
+                  "branch_id": "8fadd4494cf40cab4ec7",
+                  "reason": "public_cycle",
+                  "E": 29
+                },
+                {
+                  "branch_id": "7d5f94a8a0da2d307807",
+                  "reason": "public_cycle",
+                  "E": 40
+                },
+                {
+                  "branch_id": "c506a4f8bbfee49696de",
+                  "reason": "abandon_branch",
+                  "E": 54
+                },
+                {
+                  "branch_id": "f81832e84ac348df26a6",
+                  "reason": "public_cycle",
+                  "E": 82
+                },
+                {
+                  "branch_id": "6838c16f074e6e1ad7b4",
+                  "reason": "public_cycle",
+                  "E": 110
+                },
+                {
+                  "branch_id": "6b9f23a645965ae28072",
+                  "reason": "public_cycle",
+                  "E": 118
+                },
+                {
+                  "branch_id": "2f95c77725d3a7e6b3cd",
+                  "reason": "public_cycle",
+                  "E": 147
+                }
+              ],
+              "abandonments": [
+                {
+                  "branch_id": "c506a4f8bbfee49696de",
+                  "absolute_depth": 14
+                }
+              ],
+              "trace": {}
+            },
+            {
+              "task_id": "train/look_at_obj_in_light-CellPhone-None-DeskLamp-316/trial_T20190907_075452_465579",
+              "task_type": "look_at_obj_in_light",
+              "scene_group": "316",
+              "seed": 20261129,
+              "Y_commit": 1,
+              "Y_any": 1,
+              "E": 3,
+              "live": 3,
+              "spec": 0,
+              "resets": 1,
+              "controller_counts": {
+                "controller_calls": 1,
+                "controller_parse_failures": 0,
+                "continue_count": 1,
+                "fork_count": 0,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "public_success",
+              "local_end_reasons": [],
+              "abandonments": [],
+              "trace": {}
+            },
+            {
+              "task_id": "train/pick_two_obj_and_place-Cloth-None-Toilet-417/trial_T20190908_152417_880895",
+              "task_type": "pick_two_obj_and_place",
+              "scene_group": "417",
+              "seed": 20261129,
+              "Y_commit": 0,
+              "Y_any": 0,
+              "E": 160,
+              "live": 86,
+              "spec": 74,
+              "resets": 17,
+              "controller_counts": {
+                "controller_calls": 44,
+                "controller_parse_failures": 0,
+                "continue_count": 38,
+                "fork_count": 4,
+                "abandon_branch_count": 2
+              },
+              "episode_stop_reason": "exploration_exhausted",
+              "local_end_reasons": [
+                {
+                  "branch_id": "e8875a5c0b10f9ad40aa",
+                  "reason": "public_cycle",
+                  "E": 10
+                },
+                {
+                  "branch_id": "00834f00d847cf447615",
+                  "reason": "public_cycle",
+                  "E": 21
+                },
+                {
+                  "branch_id": "ac01ed8939ef4f1ee6b1",
+                  "reason": "public_cycle",
+                  "E": 35
+                },
+                {
+                  "branch_id": "bd04a1a635181a5550cc",
+                  "reason": "public_cycle",
+                  "E": 44
+                },
+                {
+                  "branch_id": "b8d3947d8e2a491b7fed",
+                  "reason": "public_cycle",
+                  "E": 54
+                },
+                {
+                  "branch_id": "207fb81ba05de96ddb7e",
+                  "reason": "public_cycle",
+                  "E": 68
+                },
+                {
+                  "branch_id": "67623d00a9da63cf9aa2",
+                  "reason": "public_cycle",
+                  "E": 77
+                },
+                {
+                  "branch_id": "f2221d7aa0a6b9263986",
+                  "reason": "public_cycle",
+                  "E": 86
+                },
+                {
+                  "branch_id": "1453c0b06591c5cbd1e7",
+                  "reason": "abandon_branch",
+                  "E": 99
+                },
+                {
+                  "branch_id": "054418e2a3bc472266ad",
+                  "reason": "public_cycle",
+                  "E": 108
+                },
+                {
+                  "branch_id": "862a3d5fd2947be3baaa",
+                  "reason": "abandon_branch",
+                  "E": 121
+                },
+                {
+                  "branch_id": "edd3f660ac271826481b",
+                  "reason": "public_cycle",
+                  "E": 133
+                },
+                {
+                  "branch_id": "668d0e4a32ba3d9f5f10",
+                  "reason": "public_cycle",
+                  "E": 145
+                }
+              ],
+              "abandonments": [
+                {
+                  "branch_id": "1453c0b06591c5cbd1e7",
+                  "absolute_depth": 13
+                },
+                {
+                  "branch_id": "862a3d5fd2947be3baaa",
+                  "absolute_depth": 13
+                }
+              ],
+              "trace": {}
+            },
+            {
+              "task_id": "train/pick_and_place_simple-SprayBottle-None-CounterTop-417/trial_T20190909_091308_390069",
+              "task_type": "pick_and_place_simple",
+              "scene_group": "417",
+              "seed": 20261129,
+              "Y_commit": 0,
+              "Y_any": 0,
+              "E": 160,
+              "live": 61,
+              "spec": 99,
+              "resets": 15,
+              "controller_counts": {
+                "controller_calls": 33,
+                "controller_parse_failures": 0,
+                "continue_count": 26,
+                "fork_count": 6,
+                "abandon_branch_count": 1
+              },
+              "episode_stop_reason": "exploration_exhausted",
+              "local_end_reasons": [
+                {
+                  "branch_id": "de13bdb4ab9bf595aeac",
+                  "reason": "public_cycle",
+                  "E": 26
+                },
+                {
+                  "branch_id": "04783258816f4d35e0d2",
+                  "reason": "abandon_branch",
+                  "E": 69
+                },
+                {
+                  "branch_id": "f6dd57bae24e7c007d74",
+                  "reason": "local_step_limit",
+                  "E": 73
+                },
+                {
+                  "branch_id": "107b89b40afcc7b7090c",
+                  "reason": "local_step_limit",
+                  "E": 76
+                },
+                {
+                  "branch_id": "978b147b308b96ed350b",
+                  "reason": "public_cycle",
+                  "E": 86
+                },
+                {
+                  "branch_id": "b748d96ad329edd3b4ae",
+                  "reason": "public_cycle",
+                  "E": 109
+                },
+                {
+                  "branch_id": "6cfd624d1dca8e091564",
+                  "reason": "public_cycle",
+                  "E": 116
+                },
+                {
+                  "branch_id": "2695a3b54e726e33eea6",
+                  "reason": "public_cycle",
+                  "E": 139
+                },
+                {
+                  "branch_id": "c99e27838369e2f631d4",
+                  "reason": "public_cycle",
+                  "E": 142
+                }
+              ],
+              "abandonments": [
+                {
+                  "branch_id": "04783258816f4d35e0d2",
+                  "absolute_depth": 49
+                }
+              ],
+              "trace": {}
+            },
+            {
+              "task_id": "train/pick_cool_then_place_in_recep-Apple-None-Microwave-12/trial_T20190911_003046_688848",
+              "task_type": "pick_cool_then_place_in_recep",
+              "scene_group": "12",
+              "seed": 20261129,
+              "Y_commit": 1,
+              "Y_any": 1,
+              "E": 11,
+              "live": 11,
+              "spec": 0,
+              "resets": 1,
+              "controller_counts": {
+                "controller_calls": 4,
+                "controller_parse_failures": 0,
+                "continue_count": 4,
+                "fork_count": 0,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "public_success",
+              "local_end_reasons": [],
+              "abandonments": [],
+              "trace": {}
+            }
+          ],
+          "failure_E": {
+            "n": 4,
+            "min": 160,
+            "max": 160,
+            "mean": 160,
+            "median": 160.0,
+            "below10": 0,
+            "values": [
+              160,
+              160,
+              160,
+              160
+            ]
+          },
+          "absolute_abandon_depths": {
+            "n": 4,
+            "min": 13,
+            "max": 49,
+            "mean": 22.25,
+            "median": 13.5,
+            "below10": 0,
+            "values": [
+              14,
+              13,
+              13,
+              49
+            ]
+          },
+          "abandon_since_restore": {
+            "n": 0,
+            "min": null,
+            "max": null,
+            "mean": null,
+            "median": null,
+            "below10": 0,
+            "values": []
+          },
+          "feasible_denominators": {},
+          "postparse_actions_when_fork_feasible": {},
+          "suffix_lengths": {
+            "n": 0,
+            "min": null,
+            "max": null,
+            "mean": null,
+            "median": null,
+            "below10": 0,
+            "values": []
+          },
+          "suffix_reasons": {},
+          "local_end_reasons": {
+            "public_cycle": 34,
+            "abandon_branch": 4,
+            "local_step_limit": 2
+          },
+          "successful_parse_continues": 0,
+          "parse_fallbacks": 0
+        },
+        "D_no_fork": {
+          "n": 6,
+          "event_trace_coverage": 0,
+          "Y_commit": 2,
+          "Y_any": 2,
+          "counts": {
+            "controller_calls": 275,
+            "controller_triggers": 275,
+            "controller_parse_failures": 0,
+            "continue_count": 269,
+            "fork_count": 0,
+            "abandon_branch_count": 6,
+            "E": 654,
+            "live_steps": 654,
+            "spec_steps": 0,
+            "replay_steps": 0,
+            "reset_calls": 44,
+            "invalid_steps": 129,
+            "null_steps": 179,
+            "natural_supplement_count": 0,
+            "constrained_supplement_count": 0,
+            "review_discarded": 6
+          },
+          "decisions_proportion": {
+            "continue": 0.9781818181818182,
+            "fork": 0.0,
+            "abandon_branch": 0.02181818181818182
+          },
+          "K_eff": {},
+          "episode_details": [
+            {
+              "task_id": "train/pick_cool_then_place_in_recep-Apple-None-Microwave-12/trial_T20190911_003046_688848",
+              "task_type": "pick_cool_then_place_in_recep",
+              "scene_group": "12",
+              "seed": 20261129,
+              "Y_commit": 1,
+              "Y_any": 1,
+              "E": 11,
+              "live": 11,
+              "spec": 0,
+              "resets": 1,
+              "controller_counts": {
+                "controller_calls": 4,
+                "controller_parse_failures": 0,
+                "continue_count": 4,
+                "fork_count": 0,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "public_success",
+              "local_end_reasons": [],
+              "abandonments": [],
+              "trace": {}
+            },
+            {
+              "task_id": "train/pick_heat_then_place_in_recep-Mug-None-CoffeeMachine-12/trial_T20190907_034122_883943",
+              "task_type": "pick_heat_then_place_in_recep",
+              "scene_group": "12",
+              "seed": 20261129,
+              "Y_commit": 0,
+              "Y_any": 0,
+              "E": 160,
+              "live": 160,
+              "spec": 0,
+              "resets": 10,
+              "controller_counts": {
+                "controller_calls": 64,
+                "controller_parse_failures": 0,
+                "continue_count": 63,
+                "fork_count": 0,
+                "abandon_branch_count": 1
+              },
+              "episode_stop_reason": "exploration_exhausted",
+              "local_end_reasons": [
+                {
+                  "branch_id": "c7552c64de006da0536f",
+                  "reason": "abandon_branch",
+                  "E": 6
+                },
+                {
+                  "branch_id": "041c7bcccac0bc3afbb9",
+                  "reason": "public_cycle",
+                  "E": 15
+                },
+                {
+                  "branch_id": "365f3ff789ce8f38fd67",
+                  "reason": "public_cycle",
+                  "E": 24
+                },
+                {
+                  "branch_id": "fc76d2f70eb169ee5ade",
+                  "reason": "public_cycle",
+                  "E": 46
+                },
+                {
+                  "branch_id": "da56614eb4c2b59a897d",
+                  "reason": "public_cycle",
+                  "E": 69
+                },
+                {
+                  "branch_id": "82eeef411ac9013247b5",
+                  "reason": "public_cycle",
+                  "E": 91
+                },
+                {
+                  "branch_id": "4fcd65c89d4b34165b58",
+                  "reason": "public_cycle",
+                  "E": 112
+                },
+                {
+                  "branch_id": "9af930970933b4d88172",
+                  "reason": "public_cycle",
+                  "E": 134
+                },
+                {
+                  "branch_id": "2f6133be36edcf9a0386",
+                  "reason": "public_cycle",
+                  "E": 156
+                }
+              ],
+              "abandonments": [
+                {
+                  "branch_id": "c7552c64de006da0536f",
+                  "absolute_depth": 6
+                }
+              ],
+              "trace": {}
+            },
+            {
+              "task_id": "train/pick_clean_then_place_in_recep-ButterKnife-None-CounterTop-12/trial_T20190909_105721_508235",
+              "task_type": "pick_clean_then_place_in_recep",
+              "scene_group": "12",
+              "seed": 20261129,
+              "Y_commit": 0,
+              "Y_any": 0,
+              "E": 160,
+              "live": 160,
+              "spec": 0,
+              "resets": 7,
+              "controller_counts": {
+                "controller_calls": 63,
+                "controller_parse_failures": 0,
+                "continue_count": 62,
+                "fork_count": 0,
+                "abandon_branch_count": 1
+              },
+              "episode_stop_reason": "exploration_exhausted",
+              "local_end_reasons": [
+                {
+                  "branch_id": "8a2f16866b3082a8310d",
+                  "reason": "public_cycle",
+                  "E": 29
+                },
+                {
+                  "branch_id": "cf9c5cdd4aaa1afc8463",
+                  "reason": "abandon_branch",
+                  "E": 47
+                },
+                {
+                  "branch_id": "203b843d861131cb55bd",
+                  "reason": "public_cycle",
+                  "E": 75
+                },
+                {
+                  "branch_id": "c506a4f8bbfee49696de",
+                  "reason": "public_cycle",
+                  "E": 103
+                },
+                {
+                  "branch_id": "f81832e84ac348df26a6",
+                  "reason": "public_cycle",
+                  "E": 132
+                },
+                {
+                  "branch_id": "b983ba643d189a23bb74",
+                  "reason": "public_cycle",
+                  "E": 157
+                }
+              ],
+              "abandonments": [
+                {
+                  "branch_id": "cf9c5cdd4aaa1afc8463",
+                  "absolute_depth": 18
+                }
+              ],
+              "trace": {}
+            },
+            {
+              "task_id": "train/look_at_obj_in_light-CellPhone-None-DeskLamp-316/trial_T20190907_075452_465579",
+              "task_type": "look_at_obj_in_light",
+              "scene_group": "316",
+              "seed": 20261129,
+              "Y_commit": 1,
+              "Y_any": 1,
+              "E": 3,
+              "live": 3,
+              "spec": 0,
+              "resets": 1,
+              "controller_counts": {
+                "controller_calls": 1,
+                "controller_parse_failures": 0,
+                "continue_count": 1,
+                "fork_count": 0,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "public_success",
+              "local_end_reasons": [],
+              "abandonments": [],
+              "trace": {}
+            },
+            {
+              "task_id": "train/pick_two_obj_and_place-Cloth-None-Toilet-417/trial_T20190908_152417_880895",
+              "task_type": "pick_two_obj_and_place",
+              "scene_group": "417",
+              "seed": 20261129,
+              "Y_commit": 0,
+              "Y_any": 0,
+              "E": 160,
+              "live": 160,
+              "spec": 0,
+              "resets": 14,
+              "controller_counts": {
+                "controller_calls": 72,
+                "controller_parse_failures": 0,
+                "continue_count": 72,
+                "fork_count": 0,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "exploration_exhausted",
+              "local_end_reasons": [
+                {
+                  "branch_id": "e8875a5c0b10f9ad40aa",
+                  "reason": "public_cycle",
+                  "E": 10
+                },
+                {
+                  "branch_id": "00834f00d847cf447615",
+                  "reason": "public_cycle",
+                  "E": 21
+                },
+                {
+                  "branch_id": "ac01ed8939ef4f1ee6b1",
+                  "reason": "public_cycle",
+                  "E": 35
+                },
+                {
+                  "branch_id": "bd04a1a635181a5550cc",
+                  "reason": "public_cycle",
+                  "E": 44
+                },
+                {
+                  "branch_id": "b8d3947d8e2a491b7fed",
+                  "reason": "public_cycle",
+                  "E": 54
+                },
+                {
+                  "branch_id": "95df58ae7205ac05c42a",
+                  "reason": "public_cycle",
+                  "E": 68
+                },
+                {
+                  "branch_id": "6010cc87797ac3628050",
+                  "reason": "public_cycle",
+                  "E": 77
+                },
+                {
+                  "branch_id": "075acb4ba990714eecde",
+                  "reason": "public_cycle",
+                  "E": 86
+                },
+                {
+                  "branch_id": "52ff8b1018782c37e191",
+                  "reason": "public_cycle",
+                  "E": 100
+                },
+                {
+                  "branch_id": "f2221d7aa0a6b9263986",
+                  "reason": "public_cycle",
+                  "E": 114
+                },
+                {
+                  "branch_id": "1453c0b06591c5cbd1e7",
+                  "reason": "public_cycle",
+                  "E": 127
+                },
+                {
+                  "branch_id": "21e7f22880e17f579250",
+                  "reason": "public_cycle",
+                  "E": 139
+                },
+                {
+                  "branch_id": "054418e2a3bc472266ad",
+                  "reason": "public_cycle",
+                  "E": 148
+                }
+              ],
+              "abandonments": [],
+              "trace": {}
+            },
+            {
+              "task_id": "train/pick_and_place_simple-SprayBottle-None-CounterTop-417/trial_T20190909_091308_390069",
+              "task_type": "pick_and_place_simple",
+              "scene_group": "417",
+              "seed": 20261129,
+              "Y_commit": 0,
+              "Y_any": 0,
+              "E": 160,
+              "live": 160,
+              "spec": 0,
+              "resets": 11,
+              "controller_counts": {
+                "controller_calls": 71,
+                "controller_parse_failures": 0,
+                "continue_count": 67,
+                "fork_count": 0,
+                "abandon_branch_count": 4
+              },
+              "episode_stop_reason": "exploration_exhausted",
+              "local_end_reasons": [
+                {
+                  "branch_id": "0a51da7626147636331f",
+                  "reason": "abandon_branch",
+                  "E": 25
+                },
+                {
+                  "branch_id": "824636f2e9276d5e4236",
+                  "reason": "public_cycle",
+                  "E": 35
+                },
+                {
+                  "branch_id": "9ca3e8c6ef26dcf580f2",
+                  "reason": "abandon_branch",
+                  "E": 57
+                },
+                {
+                  "branch_id": "397ee76e9733a719de3e",
+                  "reason": "public_cycle",
+                  "E": 76
+                },
+                {
+                  "branch_id": "794ba329018a1f9c6788",
+                  "reason": "public_cycle",
+                  "E": 96
+                },
+                {
+                  "branch_id": "042e963d86f51856bef1",
+                  "reason": "public_cycle",
+                  "E": 106
+                },
+                {
+                  "branch_id": "2de205aa551641e3a736",
+                  "reason": "abandon_branch",
+                  "E": 115
+                },
+                {
+                  "branch_id": "978b147b308b96ed350b",
+                  "reason": "public_cycle",
+                  "E": 131
+                },
+                {
+                  "branch_id": "68b3a8fd63d5c014b503",
+                  "reason": "public_cycle",
+                  "E": 142
+                },
+                {
+                  "branch_id": "bb6dd17653e5f1a2a20a",
+                  "reason": "abandon_branch",
+                  "E": 156
+                }
+              ],
+              "abandonments": [
+                {
+                  "branch_id": "0a51da7626147636331f",
+                  "absolute_depth": 25
+                },
+                {
+                  "branch_id": "9ca3e8c6ef26dcf580f2",
+                  "absolute_depth": 22
+                },
+                {
+                  "branch_id": "2de205aa551641e3a736",
+                  "absolute_depth": 9
+                },
+                {
+                  "branch_id": "bb6dd17653e5f1a2a20a",
+                  "absolute_depth": 14
+                }
+              ],
+              "trace": {}
+            }
+          ],
+          "failure_E": {
+            "n": 4,
+            "min": 160,
+            "max": 160,
+            "mean": 160,
+            "median": 160.0,
+            "below10": 0,
+            "values": [
+              160,
+              160,
+              160,
+              160
+            ]
+          },
+          "absolute_abandon_depths": {
+            "n": 6,
+            "min": 6,
+            "max": 25,
+            "mean": 15.666666666666666,
+            "median": 16.0,
+            "below10": 2,
+            "values": [
+              6,
+              18,
+              25,
+              22,
+              9,
+              14
+            ]
+          },
+          "abandon_since_restore": {
+            "n": 0,
+            "min": null,
+            "max": null,
+            "mean": null,
+            "median": null,
+            "below10": 0,
+            "values": []
+          },
+          "feasible_denominators": {},
+          "postparse_actions_when_fork_feasible": {},
+          "suffix_lengths": {
+            "n": 0,
+            "min": null,
+            "max": null,
+            "mean": null,
+            "median": null,
+            "below10": 0,
+            "values": []
+          },
+          "suffix_reasons": {},
+          "local_end_reasons": {
+            "abandon_branch": 6,
+            "public_cycle": 32
+          },
+          "successful_parse_continues": 0,
+          "parse_fallbacks": 0
+        },
+        "H4": {
+          "n": 6,
+          "event_trace_coverage": 0,
+          "Y_commit": 2,
+          "Y_any": 2,
+          "counts": {
+            "controller_calls": 0,
+            "controller_triggers": 175,
+            "controller_parse_failures": 0,
+            "continue_count": 159,
+            "fork_count": 16,
+            "abandon_branch_count": 0,
+            "E": 654,
+            "live_steps": 397,
+            "spec_steps": 257,
+            "replay_steps": 294,
+            "reset_calls": 56,
+            "invalid_steps": 158,
+            "null_steps": 225,
+            "natural_supplement_count": 0,
+            "constrained_supplement_count": 0,
+            "review_discarded": 0
+          },
+          "decisions_proportion": {
+            "continue": 0.9085714285714286,
+            "fork": 0.09142857142857143,
+            "abandon_branch": 0.0
+          },
+          "K_eff": {
+            "2": 16
+          },
+          "episode_details": [
+            {
+              "task_id": "train/pick_clean_then_place_in_recep-ButterKnife-None-CounterTop-12/trial_T20190909_105721_508235",
+              "task_type": "pick_clean_then_place_in_recep",
+              "scene_group": "12",
+              "seed": 20261129,
+              "Y_commit": 0,
+              "Y_any": 0,
+              "E": 160,
+              "live": 111,
+              "spec": 49,
+              "resets": 10,
+              "controller_counts": {
+                "controller_calls": 0,
+                "controller_parse_failures": 0,
+                "continue_count": 42,
+                "fork_count": 3,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "exploration_exhausted",
+              "local_end_reasons": [
+                {
+                  "branch_id": "8a2f16866b3082a8310d",
+                  "reason": "public_cycle",
+                  "E": 29
+                },
+                {
+                  "branch_id": "87d933719fe4bdef0ae1",
+                  "reason": "public_cycle",
+                  "E": 48
+                },
+                {
+                  "branch_id": "d6014dc3fef9d60c0ebe",
+                  "reason": "public_cycle",
+                  "E": 58
+                },
+                {
+                  "branch_id": "504e4882fcde69cff926",
+                  "reason": "public_cycle",
+                  "E": 95
+                },
+                {
+                  "branch_id": "cc3b08b1c163df13d880",
+                  "reason": "public_cycle",
+                  "E": 100
+                },
+                {
+                  "branch_id": "36ee33feab179498ed24",
+                  "reason": "public_cycle",
+                  "E": 108
+                },
+                {
+                  "branch_id": "3cb15076af27d8ebeaa4",
+                  "reason": "public_cycle",
+                  "E": 136
+                }
+              ],
+              "abandonments": [],
+              "trace": {}
+            },
+            {
+              "task_id": "train/look_at_obj_in_light-CellPhone-None-DeskLamp-316/trial_T20190907_075452_465579",
+              "task_type": "look_at_obj_in_light",
+              "scene_group": "316",
+              "seed": 20261129,
+              "Y_commit": 1,
+              "Y_any": 1,
+              "E": 3,
+              "live": 3,
+              "spec": 0,
+              "resets": 1,
+              "controller_counts": {
+                "controller_calls": 0,
+                "controller_parse_failures": 0,
+                "continue_count": 1,
+                "fork_count": 0,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "public_success",
+              "local_end_reasons": [],
+              "abandonments": [],
+              "trace": {}
+            },
+            {
+              "task_id": "train/pick_two_obj_and_place-Cloth-None-Toilet-417/trial_T20190908_152417_880895",
+              "task_type": "pick_two_obj_and_place",
+              "scene_group": "417",
+              "seed": 20261129,
+              "Y_commit": 0,
+              "Y_any": 0,
+              "E": 160,
+              "live": 99,
+              "spec": 61,
+              "resets": 16,
+              "controller_counts": {
+                "controller_calls": 0,
+                "controller_parse_failures": 0,
+                "continue_count": 42,
+                "fork_count": 4,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "exploration_exhausted",
+              "local_end_reasons": [
+                {
+                  "branch_id": "e8875a5c0b10f9ad40aa",
+                  "reason": "public_cycle",
+                  "E": 10
+                },
+                {
+                  "branch_id": "ac01ed8939ef4f1ee6b1",
+                  "reason": "public_cycle",
+                  "E": 21
+                },
+                {
+                  "branch_id": "bd04a1a635181a5550cc",
+                  "reason": "public_cycle",
+                  "E": 30
+                },
+                {
+                  "branch_id": "b8d3947d8e2a491b7fed",
+                  "reason": "public_cycle",
+                  "E": 42
+                },
+                {
+                  "branch_id": "95df58ae7205ac05c42a",
+                  "reason": "public_cycle",
+                  "E": 51
+                },
+                {
+                  "branch_id": "0d521e7ded7a41faafe5",
+                  "reason": "public_cycle",
+                  "E": 61
+                },
+                {
+                  "branch_id": "f032647849de43d62b77",
+                  "reason": "public_cycle",
+                  "E": 67
+                },
+                {
+                  "branch_id": "f2221d7aa0a6b9263986",
+                  "reason": "public_cycle",
+                  "E": 81
+                },
+                {
+                  "branch_id": "1453c0b06591c5cbd1e7",
+                  "reason": "public_cycle",
+                  "E": 96
+                },
+                {
+                  "branch_id": "21e7f22880e17f579250",
+                  "reason": "public_cycle",
+                  "E": 109
+                },
+                {
+                  "branch_id": "054418e2a3bc472266ad",
+                  "reason": "public_cycle",
+                  "E": 123
+                },
+                {
+                  "branch_id": "668d0e4a32ba3d9f5f10",
+                  "reason": "public_cycle",
+                  "E": 144
+                },
+                {
+                  "branch_id": "edd3f660ac271826481b",
+                  "reason": "public_cycle",
+                  "E": 146
+                }
+              ],
+              "abandonments": [],
+              "trace": {}
+            },
+            {
+              "task_id": "train/pick_and_place_simple-SprayBottle-None-CounterTop-417/trial_T20190909_091308_390069",
+              "task_type": "pick_and_place_simple",
+              "scene_group": "417",
+              "seed": 20261129,
+              "Y_commit": 0,
+              "Y_any": 0,
+              "E": 160,
+              "live": 78,
+              "spec": 82,
+              "resets": 14,
+              "controller_counts": {
+                "controller_calls": 0,
+                "controller_parse_failures": 0,
+                "continue_count": 33,
+                "fork_count": 5,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "exploration_exhausted",
+              "local_end_reasons": [
+                {
+                  "branch_id": "f9cd4b46df8128830a64",
+                  "reason": "public_cycle",
+                  "E": 26
+                },
+                {
+                  "branch_id": "5edee2e31f75573a676b",
+                  "reason": "public_cycle",
+                  "E": 52
+                },
+                {
+                  "branch_id": "aec1831681581ba9194a",
+                  "reason": "public_cycle",
+                  "E": 60
+                },
+                {
+                  "branch_id": "042e963d86f51856bef1",
+                  "reason": "public_cycle",
+                  "E": 70
+                },
+                {
+                  "branch_id": "7dc003d732d27d8627e1",
+                  "reason": "public_cycle",
+                  "E": 85
+                },
+                {
+                  "branch_id": "46a33f5616824057e6c0",
+                  "reason": "public_cycle",
+                  "E": 93
+                },
+                {
+                  "branch_id": "b67d50164c3f856b421b",
+                  "reason": "public_cycle",
+                  "E": 113
+                },
+                {
+                  "branch_id": "acbd59715c546a6d397e",
+                  "reason": "public_cycle",
+                  "E": 125
+                },
+                {
+                  "branch_id": "531e84a882fd989dca0e",
+                  "reason": "public_cycle",
+                  "E": 135
+                },
+                {
+                  "branch_id": "27018e61ce05def95d62",
+                  "reason": "public_cycle",
+                  "E": 145
+                }
+              ],
+              "abandonments": [],
+              "trace": {}
+            },
+            {
+              "task_id": "train/pick_cool_then_place_in_recep-Apple-None-Microwave-12/trial_T20190911_003046_688848",
+              "task_type": "pick_cool_then_place_in_recep",
+              "scene_group": "12",
+              "seed": 20261129,
+              "Y_commit": 1,
+              "Y_any": 1,
+              "E": 11,
+              "live": 11,
+              "spec": 0,
+              "resets": 1,
+              "controller_counts": {
+                "controller_calls": 0,
+                "controller_parse_failures": 0,
+                "continue_count": 4,
+                "fork_count": 0,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "public_success",
+              "local_end_reasons": [],
+              "abandonments": [],
+              "trace": {}
+            },
+            {
+              "task_id": "train/pick_heat_then_place_in_recep-Mug-None-CoffeeMachine-12/trial_T20190907_034122_883943",
+              "task_type": "pick_heat_then_place_in_recep",
+              "scene_group": "12",
+              "seed": 20261129,
+              "Y_commit": 0,
+              "Y_any": 0,
+              "E": 160,
+              "live": 95,
+              "spec": 65,
+              "resets": 14,
+              "controller_counts": {
+                "controller_calls": 0,
+                "controller_parse_failures": 0,
+                "continue_count": 37,
+                "fork_count": 4,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "exploration_exhausted",
+              "local_end_reasons": [
+                {
+                  "branch_id": "cf9fa6e1e47946f013f4",
+                  "reason": "public_cycle",
+                  "E": 10
+                },
+                {
+                  "branch_id": "a40b4452cb75ae4e589b",
+                  "reason": "public_cycle",
+                  "E": 15
+                },
+                {
+                  "branch_id": "fc76d2f70eb169ee5ade",
+                  "reason": "public_cycle",
+                  "E": 24
+                },
+                {
+                  "branch_id": "da56614eb4c2b59a897d",
+                  "reason": "public_cycle",
+                  "E": 33
+                },
+                {
+                  "branch_id": "c03e1be4f1e71c9500fb",
+                  "reason": "public_cycle",
+                  "E": 67
+                },
+                {
+                  "branch_id": "1a86d4dc2f07110a9b85",
+                  "reason": "public_cycle",
+                  "E": 74
+                },
+                {
+                  "branch_id": "9af930970933b4d88172",
+                  "reason": "public_cycle",
+                  "E": 84
+                },
+                {
+                  "branch_id": "378e1c346c3412e0a08d",
+                  "reason": "public_cycle",
+                  "E": 108
+                },
+                {
+                  "branch_id": "61742fce9eb81e7613eb",
+                  "reason": "public_cycle",
+                  "E": 117
+                },
+                {
+                  "branch_id": "b089a6c1d5fecb06ac95",
+                  "reason": "public_cycle",
+                  "E": 138
+                },
+                {
+                  "branch_id": "e04a3ae30341ddb4b088",
+                  "reason": "public_cycle",
+                  "E": 157
+                }
+              ],
+              "abandonments": [],
+              "trace": {}
+            }
+          ],
+          "failure_E": {
+            "n": 4,
+            "min": 160,
+            "max": 160,
+            "mean": 160,
+            "median": 160.0,
+            "below10": 0,
+            "values": [
+              160,
+              160,
+              160,
+              160
+            ]
+          },
+          "absolute_abandon_depths": {
+            "n": 0,
+            "min": null,
+            "max": null,
+            "mean": null,
+            "median": null,
+            "below10": 0,
+            "values": []
+          },
+          "abandon_since_restore": {
+            "n": 0,
+            "min": null,
+            "max": null,
+            "mean": null,
+            "median": null,
+            "below10": 0,
+            "values": []
+          },
+          "feasible_denominators": {},
+          "postparse_actions_when_fork_feasible": {},
+          "suffix_lengths": {
+            "n": 0,
+            "min": null,
+            "max": null,
+            "mean": null,
+            "median": null,
+            "below10": 0,
+            "values": []
+          },
+          "suffix_reasons": {},
+          "local_end_reasons": {
+            "public_cycle": 41
+          },
+          "successful_parse_continues": 0,
+          "parse_fallbacks": 0
+        },
+        "N_X": {
+          "n": 6,
+          "event_trace_coverage": 0,
+          "Y_commit": 2,
+          "Y_any": 2,
+          "counts": {
+            "controller_calls": 0,
+            "controller_triggers": 276,
+            "controller_parse_failures": 0,
+            "continue_count": 276,
+            "fork_count": 0,
+            "abandon_branch_count": 0,
+            "E": 654,
+            "live_steps": 654,
+            "spec_steps": 0,
+            "replay_steps": 0,
+            "reset_calls": 42,
+            "invalid_steps": 137,
+            "null_steps": 187,
+            "natural_supplement_count": 0,
+            "constrained_supplement_count": 0,
+            "review_discarded": 0
+          },
+          "decisions_proportion": {
+            "continue": 1.0,
+            "fork": 0.0,
+            "abandon_branch": 0.0
+          },
+          "K_eff": {},
+          "episode_details": [
+            {
+              "task_id": "train/pick_and_place_simple-SprayBottle-None-CounterTop-417/trial_T20190909_091308_390069",
+              "task_type": "pick_and_place_simple",
+              "scene_group": "417",
+              "seed": 20261129,
+              "Y_commit": 0,
+              "Y_any": 0,
+              "E": 160,
+              "live": 160,
+              "spec": 0,
+              "resets": 10,
+              "controller_counts": {
+                "controller_calls": 0,
+                "controller_parse_failures": 0,
+                "continue_count": 71,
+                "fork_count": 0,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "exploration_exhausted",
+              "local_end_reasons": [
+                {
+                  "branch_id": "0a51da7626147636331f",
+                  "reason": "public_cycle",
+                  "E": 26
+                },
+                {
+                  "branch_id": "824636f2e9276d5e4236",
+                  "reason": "public_cycle",
+                  "E": 36
+                },
+                {
+                  "branch_id": "9ca3e8c6ef26dcf580f2",
+                  "reason": "public_cycle",
+                  "E": 59
+                },
+                {
+                  "branch_id": "397ee76e9733a719de3e",
+                  "reason": "public_cycle",
+                  "E": 78
+                },
+                {
+                  "branch_id": "794ba329018a1f9c6788",
+                  "reason": "public_cycle",
+                  "E": 98
+                },
+                {
+                  "branch_id": "042e963d86f51856bef1",
+                  "reason": "public_cycle",
+                  "E": 108
+                },
+                {
+                  "branch_id": "2de205aa551641e3a736",
+                  "reason": "public_cycle",
+                  "E": 118
+                },
+                {
+                  "branch_id": "978b147b308b96ed350b",
+                  "reason": "public_cycle",
+                  "E": 134
+                },
+                {
+                  "branch_id": "68b3a8fd63d5c014b503",
+                  "reason": "public_cycle",
+                  "E": 145
+                },
+                {
+                  "branch_id": "bb6dd17653e5f1a2a20a",
+                  "reason": "public_cycle",
+                  "E": 160
+                }
+              ],
+              "abandonments": [],
+              "trace": {}
+            },
+            {
+              "task_id": "train/pick_two_obj_and_place-Cloth-None-Toilet-417/trial_T20190908_152417_880895",
+              "task_type": "pick_two_obj_and_place",
+              "scene_group": "417",
+              "seed": 20261129,
+              "Y_commit": 0,
+              "Y_any": 0,
+              "E": 160,
+              "live": 160,
+              "spec": 0,
+              "resets": 14,
+              "controller_counts": {
+                "controller_calls": 0,
+                "controller_parse_failures": 0,
+                "continue_count": 72,
+                "fork_count": 0,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "exploration_exhausted",
+              "local_end_reasons": [
+                {
+                  "branch_id": "e8875a5c0b10f9ad40aa",
+                  "reason": "public_cycle",
+                  "E": 10
+                },
+                {
+                  "branch_id": "00834f00d847cf447615",
+                  "reason": "public_cycle",
+                  "E": 21
+                },
+                {
+                  "branch_id": "ac01ed8939ef4f1ee6b1",
+                  "reason": "public_cycle",
+                  "E": 35
+                },
+                {
+                  "branch_id": "bd04a1a635181a5550cc",
+                  "reason": "public_cycle",
+                  "E": 44
+                },
+                {
+                  "branch_id": "b8d3947d8e2a491b7fed",
+                  "reason": "public_cycle",
+                  "E": 54
+                },
+                {
+                  "branch_id": "95df58ae7205ac05c42a",
+                  "reason": "public_cycle",
+                  "E": 68
+                },
+                {
+                  "branch_id": "6010cc87797ac3628050",
+                  "reason": "public_cycle",
+                  "E": 77
+                },
+                {
+                  "branch_id": "075acb4ba990714eecde",
+                  "reason": "public_cycle",
+                  "E": 86
+                },
+                {
+                  "branch_id": "52ff8b1018782c37e191",
+                  "reason": "public_cycle",
+                  "E": 100
+                },
+                {
+                  "branch_id": "f2221d7aa0a6b9263986",
+                  "reason": "public_cycle",
+                  "E": 114
+                },
+                {
+                  "branch_id": "1453c0b06591c5cbd1e7",
+                  "reason": "public_cycle",
+                  "E": 127
+                },
+                {
+                  "branch_id": "21e7f22880e17f579250",
+                  "reason": "public_cycle",
+                  "E": 139
+                },
+                {
+                  "branch_id": "054418e2a3bc472266ad",
+                  "reason": "public_cycle",
+                  "E": 148
+                }
+              ],
+              "abandonments": [],
+              "trace": {}
+            },
+            {
+              "task_id": "train/pick_cool_then_place_in_recep-Apple-None-Microwave-12/trial_T20190911_003046_688848",
+              "task_type": "pick_cool_then_place_in_recep",
+              "scene_group": "12",
+              "seed": 20261129,
+              "Y_commit": 1,
+              "Y_any": 1,
+              "E": 11,
+              "live": 11,
+              "spec": 0,
+              "resets": 1,
+              "controller_counts": {
+                "controller_calls": 0,
+                "controller_parse_failures": 0,
+                "continue_count": 4,
+                "fork_count": 0,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "public_success",
+              "local_end_reasons": [],
+              "abandonments": [],
+              "trace": {}
+            },
+            {
+              "task_id": "train/pick_heat_then_place_in_recep-Mug-None-CoffeeMachine-12/trial_T20190907_034122_883943",
+              "task_type": "pick_heat_then_place_in_recep",
+              "scene_group": "12",
+              "seed": 20261129,
+              "Y_commit": 0,
+              "Y_any": 0,
+              "E": 160,
+              "live": 160,
+              "spec": 0,
+              "resets": 9,
+              "controller_counts": {
+                "controller_calls": 0,
+                "controller_parse_failures": 0,
+                "continue_count": 65,
+                "fork_count": 0,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "exploration_exhausted",
+              "local_end_reasons": [
+                {
+                  "branch_id": "c7552c64de006da0536f",
+                  "reason": "public_cycle",
+                  "E": 10
+                },
+                {
+                  "branch_id": "041c7bcccac0bc3afbb9",
+                  "reason": "public_cycle",
+                  "E": 19
+                },
+                {
+                  "branch_id": "365f3ff789ce8f38fd67",
+                  "reason": "public_cycle",
+                  "E": 28
+                },
+                {
+                  "branch_id": "fc76d2f70eb169ee5ade",
+                  "reason": "public_cycle",
+                  "E": 50
+                },
+                {
+                  "branch_id": "da56614eb4c2b59a897d",
+                  "reason": "public_cycle",
+                  "E": 73
+                },
+                {
+                  "branch_id": "82eeef411ac9013247b5",
+                  "reason": "public_cycle",
+                  "E": 95
+                },
+                {
+                  "branch_id": "4fcd65c89d4b34165b58",
+                  "reason": "public_cycle",
+                  "E": 116
+                },
+                {
+                  "branch_id": "9af930970933b4d88172",
+                  "reason": "public_cycle",
+                  "E": 138
+                },
+                {
+                  "branch_id": "2f6133be36edcf9a0386",
+                  "reason": "public_cycle",
+                  "E": 160
+                }
+              ],
+              "abandonments": [],
+              "trace": {}
+            },
+            {
+              "task_id": "train/pick_clean_then_place_in_recep-ButterKnife-None-CounterTop-12/trial_T20190909_105721_508235",
+              "task_type": "pick_clean_then_place_in_recep",
+              "scene_group": "12",
+              "seed": 20261129,
+              "Y_commit": 0,
+              "Y_any": 0,
+              "E": 160,
+              "live": 160,
+              "spec": 0,
+              "resets": 7,
+              "controller_counts": {
+                "controller_calls": 0,
+                "controller_parse_failures": 0,
+                "continue_count": 63,
+                "fork_count": 0,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "exploration_exhausted",
+              "local_end_reasons": [
+                {
+                  "branch_id": "8a2f16866b3082a8310d",
+                  "reason": "public_cycle",
+                  "E": 29
+                },
+                {
+                  "branch_id": "cf9c5cdd4aaa1afc8463",
+                  "reason": "public_cycle",
+                  "E": 48
+                },
+                {
+                  "branch_id": "203b843d861131cb55bd",
+                  "reason": "public_cycle",
+                  "E": 76
+                },
+                {
+                  "branch_id": "c506a4f8bbfee49696de",
+                  "reason": "public_cycle",
+                  "E": 104
+                },
+                {
+                  "branch_id": "f81832e84ac348df26a6",
+                  "reason": "public_cycle",
+                  "E": 133
+                },
+                {
+                  "branch_id": "b983ba643d189a23bb74",
+                  "reason": "public_cycle",
+                  "E": 158
+                }
+              ],
+              "abandonments": [],
+              "trace": {}
+            },
+            {
+              "task_id": "train/look_at_obj_in_light-CellPhone-None-DeskLamp-316/trial_T20190907_075452_465579",
+              "task_type": "look_at_obj_in_light",
+              "scene_group": "316",
+              "seed": 20261129,
+              "Y_commit": 1,
+              "Y_any": 1,
+              "E": 3,
+              "live": 3,
+              "spec": 0,
+              "resets": 1,
+              "controller_counts": {
+                "controller_calls": 0,
+                "controller_parse_failures": 0,
+                "continue_count": 1,
+                "fork_count": 0,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "public_success",
+              "local_end_reasons": [],
+              "abandonments": [],
+              "trace": {}
+            }
+          ],
+          "failure_E": {
+            "n": 4,
+            "min": 160,
+            "max": 160,
+            "mean": 160,
+            "median": 160.0,
+            "below10": 0,
+            "values": [
+              160,
+              160,
+              160,
+              160
+            ]
+          },
+          "absolute_abandon_depths": {
+            "n": 0,
+            "min": null,
+            "max": null,
+            "mean": null,
+            "median": null,
+            "below10": 0,
+            "values": []
+          },
+          "abandon_since_restore": {
+            "n": 0,
+            "min": null,
+            "max": null,
+            "mean": null,
+            "median": null,
+            "below10": 0,
+            "values": []
+          },
+          "feasible_denominators": {},
+          "postparse_actions_when_fork_feasible": {},
+          "suffix_lengths": {
+            "n": 0,
+            "min": null,
+            "max": null,
+            "mean": null,
+            "median": null,
+            "below10": 0,
+            "values": []
+          },
+          "suffix_reasons": {},
+          "local_end_reasons": {
+            "public_cycle": 38
+          },
+          "successful_parse_continues": 0,
+          "parse_fallbacks": 0
+        },
+        "T_rule": {
+          "n": 6,
+          "event_trace_coverage": 0,
+          "Y_commit": 2,
+          "Y_any": 2,
+          "counts": {
+            "controller_calls": 0,
+            "controller_triggers": 231,
+            "controller_parse_failures": 0,
+            "continue_count": 225,
+            "fork_count": 6,
+            "abandon_branch_count": 0,
+            "E": 654,
+            "live_steps": 548,
+            "spec_steps": 106,
+            "replay_steps": 213,
+            "reset_calls": 45,
+            "invalid_steps": 150,
+            "null_steps": 215,
+            "natural_supplement_count": 10,
+            "constrained_supplement_count": 3,
+            "review_discarded": 0
+          },
+          "decisions_proportion": {
+            "continue": 0.974025974025974,
+            "fork": 0.025974025974025976,
+            "abandon_branch": 0.0
+          },
+          "K_eff": {
+            "2": 6
+          },
+          "episode_details": [
+            {
+              "task_id": "train/look_at_obj_in_light-CellPhone-None-DeskLamp-316/trial_T20190907_075452_465579",
+              "task_type": "look_at_obj_in_light",
+              "scene_group": "316",
+              "seed": 20261129,
+              "Y_commit": 1,
+              "Y_any": 1,
+              "E": 3,
+              "live": 3,
+              "spec": 0,
+              "resets": 1,
+              "controller_counts": {
+                "controller_calls": 0,
+                "controller_parse_failures": 0,
+                "continue_count": 1,
+                "fork_count": 0,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "public_success",
+              "local_end_reasons": [],
+              "abandonments": [],
+              "trace": {}
+            },
+            {
+              "task_id": "train/pick_two_obj_and_place-Cloth-None-Toilet-417/trial_T20190908_152417_880895",
+              "task_type": "pick_two_obj_and_place",
+              "scene_group": "417",
+              "seed": 20261129,
+              "Y_commit": 0,
+              "Y_any": 0,
+              "E": 160,
+              "live": 160,
+              "spec": 0,
+              "resets": 14,
+              "controller_counts": {
+                "controller_calls": 0,
+                "controller_parse_failures": 0,
+                "continue_count": 72,
+                "fork_count": 0,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "exploration_exhausted",
+              "local_end_reasons": [
+                {
+                  "branch_id": "e8875a5c0b10f9ad40aa",
+                  "reason": "public_cycle",
+                  "E": 10
+                },
+                {
+                  "branch_id": "00834f00d847cf447615",
+                  "reason": "public_cycle",
+                  "E": 21
+                },
+                {
+                  "branch_id": "ac01ed8939ef4f1ee6b1",
+                  "reason": "public_cycle",
+                  "E": 35
+                },
+                {
+                  "branch_id": "bd04a1a635181a5550cc",
+                  "reason": "public_cycle",
+                  "E": 44
+                },
+                {
+                  "branch_id": "b8d3947d8e2a491b7fed",
+                  "reason": "public_cycle",
+                  "E": 54
+                },
+                {
+                  "branch_id": "95df58ae7205ac05c42a",
+                  "reason": "public_cycle",
+                  "E": 68
+                },
+                {
+                  "branch_id": "6010cc87797ac3628050",
+                  "reason": "public_cycle",
+                  "E": 77
+                },
+                {
+                  "branch_id": "075acb4ba990714eecde",
+                  "reason": "public_cycle",
+                  "E": 86
+                },
+                {
+                  "branch_id": "52ff8b1018782c37e191",
+                  "reason": "public_cycle",
+                  "E": 100
+                },
+                {
+                  "branch_id": "f2221d7aa0a6b9263986",
+                  "reason": "public_cycle",
+                  "E": 114
+                },
+                {
+                  "branch_id": "1453c0b06591c5cbd1e7",
+                  "reason": "public_cycle",
+                  "E": 127
+                },
+                {
+                  "branch_id": "21e7f22880e17f579250",
+                  "reason": "public_cycle",
+                  "E": 139
+                },
+                {
+                  "branch_id": "054418e2a3bc472266ad",
+                  "reason": "public_cycle",
+                  "E": 148
+                }
+              ],
+              "abandonments": [],
+              "trace": {}
+            },
+            {
+              "task_id": "train/pick_and_place_simple-SprayBottle-None-CounterTop-417/trial_T20190909_091308_390069",
+              "task_type": "pick_and_place_simple",
+              "scene_group": "417",
+              "seed": 20261129,
+              "Y_commit": 0,
+              "Y_any": 0,
+              "E": 160,
+              "live": 61,
+              "spec": 99,
+              "resets": 13,
+              "controller_counts": {
+                "controller_calls": 0,
+                "controller_parse_failures": 0,
+                "continue_count": 25,
+                "fork_count": 5,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "exploration_exhausted",
+              "local_end_reasons": [
+                {
+                  "branch_id": "f9cd4b46df8128830a64",
+                  "reason": "public_cycle",
+                  "E": 26
+                },
+                {
+                  "branch_id": "5edee2e31f75573a676b",
+                  "reason": "public_cycle",
+                  "E": 57
+                },
+                {
+                  "branch_id": "87e5b2efcce2984ffb29",
+                  "reason": "local_step_limit",
+                  "E": 69
+                },
+                {
+                  "branch_id": "4d2cce781138fadd74e7",
+                  "reason": "local_step_limit",
+                  "E": 80
+                },
+                {
+                  "branch_id": "978b147b308b96ed350b",
+                  "reason": "public_cycle",
+                  "E": 90
+                },
+                {
+                  "branch_id": "b748d96ad329edd3b4ae",
+                  "reason": "public_cycle",
+                  "E": 113
+                },
+                {
+                  "branch_id": "6cfd624d1dca8e091564",
+                  "reason": "public_cycle",
+                  "E": 120
+                },
+                {
+                  "branch_id": "9a49d05ca68c67a71623",
+                  "reason": "public_cycle",
+                  "E": 139
+                },
+                {
+                  "branch_id": "1f0e62da0db80f5448e0",
+                  "reason": "public_cycle",
+                  "E": 156
+                }
+              ],
+              "abandonments": [],
+              "trace": {}
+            },
+            {
+              "task_id": "train/pick_cool_then_place_in_recep-Apple-None-Microwave-12/trial_T20190911_003046_688848",
+              "task_type": "pick_cool_then_place_in_recep",
+              "scene_group": "12",
+              "seed": 20261129,
+              "Y_commit": 1,
+              "Y_any": 1,
+              "E": 11,
+              "live": 11,
+              "spec": 0,
+              "resets": 1,
+              "controller_counts": {
+                "controller_calls": 0,
+                "controller_parse_failures": 0,
+                "continue_count": 4,
+                "fork_count": 0,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "public_success",
+              "local_end_reasons": [],
+              "abandonments": [],
+              "trace": {}
+            },
+            {
+              "task_id": "train/pick_heat_then_place_in_recep-Mug-None-CoffeeMachine-12/trial_T20190907_034122_883943",
+              "task_type": "pick_heat_then_place_in_recep",
+              "scene_group": "12",
+              "seed": 20261129,
+              "Y_commit": 0,
+              "Y_any": 0,
+              "E": 160,
+              "live": 160,
+              "spec": 0,
+              "resets": 9,
+              "controller_counts": {
+                "controller_calls": 0,
+                "controller_parse_failures": 0,
+                "continue_count": 65,
+                "fork_count": 0,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "exploration_exhausted",
+              "local_end_reasons": [
+                {
+                  "branch_id": "c7552c64de006da0536f",
+                  "reason": "public_cycle",
+                  "E": 10
+                },
+                {
+                  "branch_id": "041c7bcccac0bc3afbb9",
+                  "reason": "public_cycle",
+                  "E": 19
+                },
+                {
+                  "branch_id": "365f3ff789ce8f38fd67",
+                  "reason": "public_cycle",
+                  "E": 28
+                },
+                {
+                  "branch_id": "fc76d2f70eb169ee5ade",
+                  "reason": "public_cycle",
+                  "E": 50
+                },
+                {
+                  "branch_id": "da56614eb4c2b59a897d",
+                  "reason": "public_cycle",
+                  "E": 73
+                },
+                {
+                  "branch_id": "82eeef411ac9013247b5",
+                  "reason": "public_cycle",
+                  "E": 95
+                },
+                {
+                  "branch_id": "4fcd65c89d4b34165b58",
+                  "reason": "public_cycle",
+                  "E": 116
+                },
+                {
+                  "branch_id": "9af930970933b4d88172",
+                  "reason": "public_cycle",
+                  "E": 138
+                },
+                {
+                  "branch_id": "2f6133be36edcf9a0386",
+                  "reason": "public_cycle",
+                  "E": 160
+                }
+              ],
+              "abandonments": [],
+              "trace": {}
+            },
+            {
+              "task_id": "train/pick_clean_then_place_in_recep-ButterKnife-None-CounterTop-12/trial_T20190909_105721_508235",
+              "task_type": "pick_clean_then_place_in_recep",
+              "scene_group": "12",
+              "seed": 20261129,
+              "Y_commit": 0,
+              "Y_any": 0,
+              "E": 160,
+              "live": 153,
+              "spec": 7,
+              "resets": 7,
+              "controller_counts": {
+                "controller_calls": 0,
+                "controller_parse_failures": 0,
+                "continue_count": 58,
+                "fork_count": 1,
+                "abandon_branch_count": 0
+              },
+              "episode_stop_reason": "exploration_exhausted",
+              "local_end_reasons": [
+                {
+                  "branch_id": "8a2f16866b3082a8310d",
+                  "reason": "public_cycle",
+                  "E": 29
+                },
+                {
+                  "branch_id": "cf9c5cdd4aaa1afc8463",
+                  "reason": "public_cycle",
+                  "E": 48
+                },
+                {
+                  "branch_id": "203b843d861131cb55bd",
+                  "reason": "public_cycle",
+                  "E": 76
+                },
+                {
+                  "branch_id": "c506a4f8bbfee49696de",
+                  "reason": "public_cycle",
+                  "E": 104
+                },
+                {
+                  "branch_id": "f81832e84ac348df26a6",
+                  "reason": "public_cycle",
+                  "E": 133
+                },
+                {
+                  "branch_id": "20fef8acf237fb5076f3",
+                  "reason": "public_cycle",
+                  "E": 158
+                }
+              ],
+              "abandonments": [],
+              "trace": {}
+            }
+          ],
+          "failure_E": {
+            "n": 4,
+            "min": 160,
+            "max": 160,
+            "mean": 160,
+            "median": 160.0,
+            "below10": 0,
+            "values": [
+              160,
+              160,
+              160,
+              160
+            ]
+          },
+          "absolute_abandon_depths": {
+            "n": 0,
+            "min": null,
+            "max": null,
+            "mean": null,
+            "median": null,
+            "below10": 0,
+            "values": []
+          },
+          "abandon_since_restore": {
+            "n": 0,
+            "min": null,
+            "max": null,
+            "mean": null,
+            "median": null,
+            "below10": 0,
+            "values": []
+          },
+          "feasible_denominators": {},
+          "postparse_actions_when_fork_feasible": {},
+          "suffix_lengths": {
+            "n": 0,
+            "min": null,
+            "max": null,
+            "mean": null,
+            "median": null,
+            "below10": 0,
+            "values": []
+          },
+          "suffix_reasons": {},
+          "local_end_reasons": {
+            "public_cycle": 35,
+            "local_step_limit": 2
+          },
+          "successful_parse_continues": 0,
+          "parse_fallbacks": 0
+        }
+      },
+      "paired": {
+        "D_no_fork": {
+          "n": 6,
+          "both_success": 2,
+          "both_failure": 4,
+          "D3_wins": 0,
+          "D3_losses": 0,
+          "difference_pp": 0.0,
+          "exact_mcnemar_p": 1.0,
+          "matched_tasks": [
+            {
+              "task_id": "train/look_at_obj_in_light-CellPhone-None-DeskLamp-316/trial_T20190907_075452_465579",
+              "seed": 20261129,
+              "D3": 1,
+              "baseline": 1
+            },
+            {
+              "task_id": "train/pick_and_place_simple-SprayBottle-None-CounterTop-417/trial_T20190909_091308_390069",
+              "seed": 20261129,
+              "D3": 0,
+              "baseline": 0
+            },
+            {
+              "task_id": "train/pick_clean_then_place_in_recep-ButterKnife-None-CounterTop-12/trial_T20190909_105721_508235",
+              "seed": 20261129,
+              "D3": 0,
+              "baseline": 0
+            },
+            {
+              "task_id": "train/pick_cool_then_place_in_recep-Apple-None-Microwave-12/trial_T20190911_003046_688848",
+              "seed": 20261129,
+              "D3": 1,
+              "baseline": 1
+            },
+            {
+              "task_id": "train/pick_heat_then_place_in_recep-Mug-None-CoffeeMachine-12/trial_T20190907_034122_883943",
+              "seed": 20261129,
+              "D3": 0,
+              "baseline": 0
+            },
+            {
+              "task_id": "train/pick_two_obj_and_place-Cloth-None-Toilet-417/trial_T20190908_152417_880895",
+              "seed": 20261129,
+              "D3": 0,
+              "baseline": 0
+            }
+          ],
+          "caveat": "Exploratory ongoing completion-selected tiny single-seed subset; no confirmatory inferential validity or cluster/population guarantee."
+        },
+        "N_X": {
+          "n": 6,
+          "both_success": 2,
+          "both_failure": 4,
+          "D3_wins": 0,
+          "D3_losses": 0,
+          "difference_pp": 0.0,
+          "exact_mcnemar_p": 1.0,
+          "matched_tasks": [
+            {
+              "task_id": "train/look_at_obj_in_light-CellPhone-None-DeskLamp-316/trial_T20190907_075452_465579",
+              "seed": 20261129,
+              "D3": 1,
+              "baseline": 1
+            },
+            {
+              "task_id": "train/pick_and_place_simple-SprayBottle-None-CounterTop-417/trial_T20190909_091308_390069",
+              "seed": 20261129,
+              "D3": 0,
+              "baseline": 0
+            },
+            {
+              "task_id": "train/pick_clean_then_place_in_recep-ButterKnife-None-CounterTop-12/trial_T20190909_105721_508235",
+              "seed": 20261129,
+              "D3": 0,
+              "baseline": 0
+            },
+            {
+              "task_id": "train/pick_cool_then_place_in_recep-Apple-None-Microwave-12/trial_T20190911_003046_688848",
+              "seed": 20261129,
+              "D3": 1,
+              "baseline": 1
+            },
+            {
+              "task_id": "train/pick_heat_then_place_in_recep-Mug-None-CoffeeMachine-12/trial_T20190907_034122_883943",
+              "seed": 20261129,
+              "D3": 0,
+              "baseline": 0
+            },
+            {
+              "task_id": "train/pick_two_obj_and_place-Cloth-None-Toilet-417/trial_T20190908_152417_880895",
+              "seed": 20261129,
+              "D3": 0,
+              "baseline": 0
+            }
+          ],
+          "caveat": "Exploratory ongoing completion-selected tiny single-seed subset; no confirmatory inferential validity or cluster/population guarantee."
+        },
+        "T_rule": {
+          "n": 6,
+          "both_success": 2,
+          "both_failure": 4,
+          "D3_wins": 0,
+          "D3_losses": 0,
+          "difference_pp": 0.0,
+          "exact_mcnemar_p": 1.0,
+          "matched_tasks": [
+            {
+              "task_id": "train/look_at_obj_in_light-CellPhone-None-DeskLamp-316/trial_T20190907_075452_465579",
+              "seed": 20261129,
+              "D3": 1,
+              "baseline": 1
+            },
+            {
+              "task_id": "train/pick_and_place_simple-SprayBottle-None-CounterTop-417/trial_T20190909_091308_390069",
+              "seed": 20261129,
+              "D3": 0,
+              "baseline": 0
+            },
+            {
+              "task_id": "train/pick_clean_then_place_in_recep-ButterKnife-None-CounterTop-12/trial_T20190909_105721_508235",
+              "seed": 20261129,
+              "D3": 0,
+              "baseline": 0
+            },
+            {
+              "task_id": "train/pick_cool_then_place_in_recep-Apple-None-Microwave-12/trial_T20190911_003046_688848",
+              "seed": 20261129,
+              "D3": 1,
+              "baseline": 1
+            },
+            {
+              "task_id": "train/pick_heat_then_place_in_recep-Mug-None-CoffeeMachine-12/trial_T20190907_034122_883943",
+              "seed": 20261129,
+              "D3": 0,
+              "baseline": 0
+            },
+            {
+              "task_id": "train/pick_two_obj_and_place-Cloth-None-Toilet-417/trial_T20190908_152417_880895",
+              "seed": 20261129,
+              "D3": 0,
+              "baseline": 0
+            }
+          ],
+          "caveat": "Exploratory ongoing completion-selected tiny single-seed subset; no confirmatory inferential validity or cluster/population guarantee."
+        },
+        "H4": {
+          "n": 6,
+          "both_success": 2,
+          "both_failure": 4,
+          "D3_wins": 0,
+          "D3_losses": 0,
+          "difference_pp": 0.0,
+          "exact_mcnemar_p": 1.0,
+          "matched_tasks": [
+            {
+              "task_id": "train/look_at_obj_in_light-CellPhone-None-DeskLamp-316/trial_T20190907_075452_465579",
+              "seed": 20261129,
+              "D3": 1,
+              "baseline": 1
+            },
+            {
+              "task_id": "train/pick_and_place_simple-SprayBottle-None-CounterTop-417/trial_T20190909_091308_390069",
+              "seed": 20261129,
+              "D3": 0,
+              "baseline": 0
+            },
+            {
+              "task_id": "train/pick_clean_then_place_in_recep-ButterKnife-None-CounterTop-12/trial_T20190909_105721_508235",
+              "seed": 20261129,
+              "D3": 0,
+              "baseline": 0
+            },
+            {
+              "task_id": "train/pick_cool_then_place_in_recep-Apple-None-Microwave-12/trial_T20190911_003046_688848",
+              "seed": 20261129,
+              "D3": 1,
+              "baseline": 1
+            },
+            {
+              "task_id": "train/pick_heat_then_place_in_recep-Mug-None-CoffeeMachine-12/trial_T20190907_034122_883943",
+              "seed": 20261129,
+              "D3": 0,
+              "baseline": 0
+            },
+            {
+              "task_id": "train/pick_two_obj_and_place-Cloth-None-Toilet-417/trial_T20190908_152417_880895",
+              "seed": 20261129,
+              "D3": 0,
+              "baseline": 0
+            }
+          ],
+          "caveat": "Exploratory ongoing completion-selected tiny single-seed subset; no confirmatory inferential validity or cluster/population guarantee."
+        }
+      },
+      "statuses": [],
+      "manifests": [],
+      "duplicate_episode_keys": 0,
+      "manifest_units": 0,
+      "manifest_unique_units": 0,
+      "bad_json_lines": [],
+      "active_episode_events": [],
+      "completed_event_rows": 0
+    }
+  },
+  "source_sha_comparison": {}
+}

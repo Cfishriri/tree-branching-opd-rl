@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "filter_states": 16,
+  "exact_counts_all_states": true,
+  "examples": 4,
+  "Chinese_header_verified": true,
+  "method": "Real offline Microsoft Edge headless; actual select change events; no screenshot",
+  "html_sha256": "f7b8f88929d5085cf1640d4640a76d9a0d71d55cf8b864e0ba34ba69ee13cfbe"
+}

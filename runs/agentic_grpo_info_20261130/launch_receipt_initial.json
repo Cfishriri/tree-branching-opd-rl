@@ -1,0 +1,170 @@
+{
+  "stage": "pilot_grpo_info",
+  "launched": true,
+  "supervisor_pid": 38644,
+  "supervisor_alive": true,
+  "supervisor_returncode": null,
+  "queue_lock_held": true,
+  "plan_file": "/root/data2/w2s_mvp/runs/agentic_grpo_info_pilot_20261130_v1/launch_plan.json",
+  "plan_sha256": "0c62adf35b5545d67e606f1c3083504e6f0bca7354517a99532630d9b06c6026",
+  "asset_count": 224,
+  "status_file": "/root/data2/w2s_mvp/runs/agentic_grpo_info_pilot_20261130_v1/queue/status.json",
+  "status": {
+    "status": "waiting",
+    "stage": "pilot_grpo_info",
+    "jobs": [],
+    "plan_sha256": "c3b0addb1e9542e2d96def0e88b8eafada455d263987170216165c8c65ec72f9"
+  },
+  "job_pid_alive": {},
+  "uuid_locks": {},
+  "gpu_before": [
+    {
+      "index": 0,
+      "uuid": "GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7",
+      "name": "NVIDIA A800-SXM4-80GB",
+      "used_mib": 72646.0,
+      "free_mib": 8507.0,
+      "total_mib": 81920.0,
+      "util_percent": 52.0,
+      "processes_known": true,
+      "processes": [
+        {
+          "pid": 58844,
+          "name": "ray::WorkerDict.actor_rollout_generate_sequences",
+          "used_mib": 72620.0
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "uuid": "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c",
+      "name": "NVIDIA A800-SXM4-80GB",
+      "used_mib": 72774.0,
+      "free_mib": 8379.0,
+      "total_mib": 81920.0,
+      "util_percent": 65.0,
+      "processes_known": true,
+      "processes": [
+        {
+          "pid": 58845,
+          "name": "ray::WorkerDict.actor_rollout_generate_sequences",
+          "used_mib": 72748.0
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "uuid": "GPU-34c88f6b-c903-1130-23d0-91735daf479c",
+      "name": "NVIDIA A800-SXM4-80GB",
+      "used_mib": 72756.0,
+      "free_mib": 8397.0,
+      "total_mib": 81920.0,
+      "util_percent": 70.0,
+      "processes_known": true,
+      "processes": [
+        {
+          "pid": 58846,
+          "name": "ray::WorkerDict.actor_rollout_generate_sequences",
+          "used_mib": 72730.0
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "uuid": "GPU-ae212387-94cc-b493-b854-9d73b3d55476",
+      "name": "NVIDIA A800-SXM4-80GB",
+      "used_mib": 72640.0,
+      "free_mib": 8513.0,
+      "total_mib": 81920.0,
+      "util_percent": 70.0,
+      "processes_known": true,
+      "processes": [
+        {
+          "pid": 58847,
+          "name": "ray::WorkerDict.actor_rollout_generate_sequences",
+          "used_mib": 72614.0
+        }
+      ]
+    }
+  ],
+  "gpu_after": [
+    {
+      "index": 0,
+      "uuid": "GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7",
+      "name": "NVIDIA A800-SXM4-80GB",
+      "used_mib": 9786.0,
+      "free_mib": 71367.0,
+      "total_mib": 81920.0,
+      "util_percent": 100.0,
+      "processes_known": true,
+      "processes": [
+        {
+          "pid": 58844,
+          "name": "ray::WorkerDict.actor_rollout_generate_sequences",
+          "used_mib": 9760.0
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "uuid": "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c",
+      "name": "NVIDIA A800-SXM4-80GB",
+      "used_mib": 9914.0,
+      "free_mib": 71239.0,
+      "total_mib": 81920.0,
+      "util_percent": 100.0,
+      "processes_known": true,
+      "processes": [
+        {
+          "pid": 58845,
+          "name": "ray::WorkerDict.actor_rollout_generate_sequences",
+          "used_mib": 9888.0
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "uuid": "GPU-34c88f6b-c903-1130-23d0-91735daf479c",
+      "name": "NVIDIA A800-SXM4-80GB",
+      "used_mib": 72760.0,
+      "free_mib": 8393.0,
+      "total_mib": 81920.0,
+      "util_percent": 73.0,
+      "processes_known": true,
+      "processes": [
+        {
+          "pid": 58846,
+          "name": "ray::WorkerDict.actor_rollout_generate_sequences",
+          "used_mib": 72734.0
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "uuid": "GPU-ae212387-94cc-b493-b854-9d73b3d55476",
+      "name": "NVIDIA A800-SXM4-80GB",
+      "used_mib": 72642.0,
+      "free_mib": 8511.0,
+      "total_mib": 81920.0,
+      "util_percent": 72.0,
+      "processes_known": true,
+      "processes": [
+        {
+          "pid": 58847,
+          "name": "ray::WorkerDict.actor_rollout_generate_sequences",
+          "used_mib": 72616.0
+        }
+      ]
+    }
+  ],
+  "auto_main": false,
+  "iteration_no_idle_wait": true,
+  "max_parallel_gpus": 4,
+  "min_free_mib": 65536,
+  "confirm_delay_seconds": 3,
+  "historical_stop_files_unchanged": true,
+  "no_external_process_signals_sent": true,
+  "unused_train_sealed_accessed": false,
+  "inspected_at_beijing": "2026-11-30T16:05:03.740742+08:00",
+  "gate_passed": true
+}

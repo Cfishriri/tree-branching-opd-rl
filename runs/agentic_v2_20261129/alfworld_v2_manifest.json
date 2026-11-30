@@ -1,0 +1,191 @@
+{
+  "schema_version": 2,
+  "protocol": "v2",
+  "kind": "alfworld_tw_v1",
+  "selection_seed": 20261129,
+  "source_manifest_sha256": "ffe95af51189b91e15313189d6c82aea1ace5cf6ad6eab9d316fc7055f9c19e6",
+  "source_assets": [
+    {
+      "path": "/root/data2/w2s_mvp/data/alfworld/manifests_20261128_v1/alfworld_manifest.json",
+      "sha256": "ffe95af51189b91e15313189d6c82aea1ace5cf6ad6eab9d316fc7055f9c19e6"
+    },
+    {
+      "path": "/root/data2/w2s_mvp/data/alfworld/manifests_20261128_v1/train_smoke.jsonl",
+      "sha256": "1cac7da740f52d15b4a777c6136df1342bcbbe6e47f2fa8b04f207220461212b"
+    },
+    {
+      "path": "/root/data2/w2s_mvp/data/alfworld/manifests_20261128_v1/train_dev.jsonl",
+      "sha256": "09695b0b0a6ce8a9338486d5d750187c57f61c939dcef7488e3092f2d6fd3c6b"
+    },
+    {
+      "path": "/root/data2/w2s_mvp/data/alfworld/manifests_20261128_v1/train_sealed.jsonl",
+      "sha256": "393741993c876b6ce5f0d6b3af1e2bbead0d497c666ef6b9cbc354eac2d2ea47"
+    }
+  ],
+  "group_isolation_mode": "scene_group",
+  "confirmation_size": 90,
+  "confirmation_seeds": [
+    20261129,
+    20261130
+  ],
+  "task_types": [
+    "pick_and_place_simple",
+    "look_at_obj_in_light",
+    "pick_clean_then_place_in_recep",
+    "pick_heat_then_place_in_recep",
+    "pick_cool_then_place_in_recep",
+    "pick_two_obj_and_place"
+  ],
+  "partitions": {
+    "preflight_v2_6": {
+      "file": "preflight_v2_6.jsonl",
+      "sha256": "de6c794f86a70802e018a3b663dc4ab51a601905fae0cc757daab91c5554f5f7",
+      "count": 6,
+      "unique_scene_groups": 3,
+      "cluster_size_distribution": {
+        "1": 1,
+        "2": 1,
+        "3": 1
+      },
+      "by_task_type": {
+        "pick_and_place_simple": {
+          "count": 1,
+          "unique_scene_groups": 1
+        },
+        "look_at_obj_in_light": {
+          "count": 1,
+          "unique_scene_groups": 1
+        },
+        "pick_clean_then_place_in_recep": {
+          "count": 1,
+          "unique_scene_groups": 1
+        },
+        "pick_heat_then_place_in_recep": {
+          "count": 1,
+          "unique_scene_groups": 1
+        },
+        "pick_cool_then_place_in_recep": {
+          "count": 1,
+          "unique_scene_groups": 1
+        },
+        "pick_two_obj_and_place": {
+          "count": 1,
+          "unique_scene_groups": 1
+        }
+      }
+    },
+    "dev_v2_24": {
+      "file": "dev_v2_24.jsonl",
+      "sha256": "52db93c7af9efabf98dfd733c07107ad32cbe45c94dc48ef14881fe5fc2b572b",
+      "count": 24,
+      "unique_scene_groups": 14,
+      "cluster_size_distribution": {
+        "1": 7,
+        "2": 4,
+        "3": 3
+      },
+      "by_task_type": {
+        "pick_and_place_simple": {
+          "count": 4,
+          "unique_scene_groups": 4
+        },
+        "look_at_obj_in_light": {
+          "count": 4,
+          "unique_scene_groups": 4
+        },
+        "pick_clean_then_place_in_recep": {
+          "count": 4,
+          "unique_scene_groups": 4
+        },
+        "pick_heat_then_place_in_recep": {
+          "count": 4,
+          "unique_scene_groups": 4
+        },
+        "pick_cool_then_place_in_recep": {
+          "count": 4,
+          "unique_scene_groups": 4
+        },
+        "pick_two_obj_and_place": {
+          "count": 4,
+          "unique_scene_groups": 4
+        }
+      }
+    },
+    "confirm_v2_90": {
+      "file": "confirm_v2_90.jsonl",
+      "sha256": "04ca602ee074c84227ff2d46dcffe7f466bcb8e17c58743a6a3eb32d70b26cbb",
+      "count": 90,
+      "unique_scene_groups": 51,
+      "cluster_size_distribution": {
+        "1": 25,
+        "2": 16,
+        "3": 7,
+        "4": 3
+      },
+      "by_task_type": {
+        "pick_and_place_simple": {
+          "count": 15,
+          "unique_scene_groups": 15
+        },
+        "look_at_obj_in_light": {
+          "count": 15,
+          "unique_scene_groups": 15
+        },
+        "pick_clean_then_place_in_recep": {
+          "count": 15,
+          "unique_scene_groups": 15
+        },
+        "pick_heat_then_place_in_recep": {
+          "count": 15,
+          "unique_scene_groups": 15
+        },
+        "pick_cool_then_place_in_recep": {
+          "count": 15,
+          "unique_scene_groups": 15
+        },
+        "pick_two_obj_and_place": {
+          "count": 15,
+          "unique_scene_groups": 15
+        }
+      }
+    },
+    "dev_v2_diag12": {
+      "file": "dev_v2_diag12.jsonl",
+      "sha256": "b32f0d0c253653855755496477b47beb67022cf209aef5ba7655f66f5332a371",
+      "count": 12,
+      "unique_scene_groups": 8,
+      "cluster_size_distribution": {
+        "1": 5,
+        "2": 2,
+        "3": 1
+      },
+      "by_task_type": {
+        "pick_and_place_simple": {
+          "count": 2,
+          "unique_scene_groups": 2
+        },
+        "look_at_obj_in_light": {
+          "count": 2,
+          "unique_scene_groups": 2
+        },
+        "pick_clean_then_place_in_recep": {
+          "count": 2,
+          "unique_scene_groups": 2
+        },
+        "pick_heat_then_place_in_recep": {
+          "count": 2,
+          "unique_scene_groups": 2
+        },
+        "pick_cool_then_place_in_recep": {
+          "count": 2,
+          "unique_scene_groups": 2
+        },
+        "pick_two_obj_and_place": {
+          "count": 2,
+          "unique_scene_groups": 2
+        }
+      }
+    }
+  },
+  "selection": "per-type distinct scene first; metadata only"
+}

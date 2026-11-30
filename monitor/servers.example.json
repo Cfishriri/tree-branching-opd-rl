@@ -1,0 +1,9 @@
+[
+  {
+    "name": "GPU server",
+    "host": "your-server.example.com",
+    "port": 22,
+    "username": "your-user",
+    "key_file": "~/.ssh/id_ed25519"
+  }
+]

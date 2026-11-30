@@ -1,0 +1,2 @@
+# Additional CPU metadata matching dependency; main repository pins still apply.
+scipy==1.15.3

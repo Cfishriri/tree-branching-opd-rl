@@ -1,0 +1,33 @@
+{
+  "protocol": "v2",
+  "task": "Task 1",
+  "generated_at": "2026-11-29T13:48:54.456394+08:00",
+  "code_sha256": {
+    "w2s/agentic/env_adapter.py": "e0534e8b60611908c1bcbf7446852d2559c15a77495a748e67ce63d4dde7c6ab",
+    "w2s/agentic/world_memory.py": "295d1f190dc7612d6961df891fd3c4be8382d364611cb2e084728de4ae9d7eea",
+    "w2s/agentic/ledger.py": "be8f8527949077cbc6d12ceb996bbeae9ec82e2e2a051bf42a82ff7fe8945509",
+    "w2s/agentic/models.py": "91688cb6dc7de34047f7c44cb0e85d2e55ef1473bbfe2626fd685c10db8bf1f8",
+    "w2s/agentic/controllers.py": "1827df71f6043f55a2ea9100269ae3e3fa36a6137ad133f26731f03318361557",
+    "w2s/agentic/tree_runner.py": "18aabbb68e5582f1990f2884a5ea7bbbe6f925e91a0e60cc16e57e04d1405569",
+    "w2s/agentic/v2_validation.py": "178adba6181a54b6d75f059e440220537d1177fec5b135ed73c03835518875bc",
+    "w2s/agentic/data_manifest.py": "4a19dd5425111749f3d28e467cdb7fa8573d5bcfd5ba8647e4a574e2a7385091",
+    "w2s/agentic/v2_runner.py": "70d67e99cf08d1cca5d11ff154faea8ff1402c61f440e7eeb6085233639e61fb",
+    "w2s/agentic/mve_runner.py": "93ecc8a4ea787d4ebb1311597481cd95d256bfa7ed114e6e020d763b2a8ddf6a",
+    "scripts/agentic_v2_queue.py": "327ab043b01bce6dba61fa74c1f92e54ba6a8d3868618292b93527fbfe0857f7",
+    "scripts/agentic_v2_raw_done_probe.py": "cf5e913fc0f1260675441ce24ec7b341a961702da8001ad6503fd2f5fd3bfb48",
+    "scripts/agentic_v2_success_probe.py": "d9deac02897a3b52673134862bf4bea4cbedd3d13e0d931b18a5c57d5fd1435f",
+    "scripts/agentic_v2_policy_probe.py": "8ce2c47644106f5922fcd5e18284c7de1240c73fb9d43717cf4a97d1ad3828a7",
+    "scripts/agentic_v2_policy_probe_v2.py": "b5a51fc4c80e296ef016f1612233df005f8a45799493ff3d87c22752b24c6384",
+    "tests/test_agentic_v2.py": "f00b31e1d1a4d433171b48de1e78bf10e55d269b39528a94086832b9db2266d0",
+    "tests/test_agentic_v2_pipeline.py": "2d7fc9023ec71b1de8dfd140dc17a6ad718b904702c179ab1cead01d08ecb63e"
+  },
+  "evidence_sha256": {
+    "remote_raw_done_policy_probe.json": "4612d1f00cf79679e47e33364dbbb3cf31a38841885bebdcc8b959307b0433a8",
+    "remote_raw_done_policy_probe_v2.json": "049707da1d323d5c88eaec40d2b69cf0da3f9e88ff0a4d2ba5ca778729223b30",
+    "remote_raw_done_probe.json": "5be582c08a6ced4ccc2bc1abfa97d8789441084886b005e44a23451025025897",
+    "remote_raw_done_success_probe.json": "b1fae7fd6e759328015891ffbdf46f089fce0e3ebdb37d3d597be0dba6917992"
+  },
+  "syntax_checked_files": 17,
+  "remote_release_deployed": false,
+  "gpu_or_production_queue_started": false
+}

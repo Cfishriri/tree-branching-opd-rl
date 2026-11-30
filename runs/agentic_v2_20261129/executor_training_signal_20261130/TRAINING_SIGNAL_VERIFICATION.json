@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "source_unchanged": true,
+  "source_sha256": "574d28185ea94c977771a7722ce11c2977510b050407202e6a73a4774d4bb9ac",
+  "frozen_archive_sources_match_manifest": true,
+  "groups": 27455,
+  "within_arm_episodes": 900,
+  "cross_arm_task_seed_pairs": 180,
+  "same_exact_path_label_conflicts": 0,
+  "same_h12_window_label_conflicts": 0,
+  "shared_prefix_public_view_conflicts": 0,
+  "scope": "Recorded-path grouping only; no environment/model rerun",
+  "successful_episodes": 431,
+  "successful_leaves": 431,
+  "max_success_leaves_per_episode": 1,
+  "script_sha256": "e35cfe1258b5399b8b99b8bc36a524d7d36de941d91ebb7e2da492810ef5f59d",
+  "plan_sha256": "604c5f7439a2f093e783e4ac2dc0fdbe03596ce7957366af40102afc3a074d52"
+}

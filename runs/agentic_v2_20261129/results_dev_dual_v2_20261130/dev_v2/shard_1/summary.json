@@ -1,0 +1,495 @@
+{
+  "arms": {
+    "T_rule": {
+      "n": 6,
+      "Y_commit": 0.3333333333333333,
+      "Y_any": 0.3333333333333333,
+      "public_success_rate": 0.3333333333333333,
+      "selector_regret": 0.0,
+      "mean_E": 117.83333333333333,
+      "K_eff": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "first_success_E": [
+        7,
+        60
+      ],
+      "costs": {
+        "live_steps": 551,
+        "spec_steps": 156,
+        "replay_steps": 258,
+        "reset_calls": 54,
+        "executor_seconds": 783.3663986073807,
+        "controller_seconds": 0.0,
+        "wall_seconds": 886.1592842200771
+      },
+      "task_types": {
+        "pick_and_place_simple": {
+          "n": 2,
+          "Y_commit": 0.5
+        },
+        "look_at_obj_in_light": {
+          "n": 1,
+          "Y_commit": 0.0
+        },
+        "pick_cool_then_place_in_recep": {
+          "n": 1,
+          "Y_commit": 1.0
+        },
+        "pick_two_obj_and_place": {
+          "n": 2,
+          "Y_commit": 0.0
+        }
+      }
+    },
+    "D3_1B": {
+      "n": 10,
+      "Y_commit": 0.6,
+      "Y_any": 0.6,
+      "public_success_rate": 0.6,
+      "selector_regret": 0.0,
+      "mean_E": 93.4,
+      "K_eff": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        1
+      ],
+      "first_success_E": [
+        111,
+        94,
+        7,
+        7,
+        53,
+        22
+      ],
+      "costs": {
+        "live_steps": 387,
+        "spec_steps": 547,
+        "replay_steps": 954,
+        "reset_calls": 102,
+        "executor_seconds": 1093.8963860147633,
+        "controller_seconds": 108.95732553629205,
+        "wall_seconds": 1437.3331747269258
+      },
+      "task_types": {
+        "pick_and_place_simple": {
+          "n": 4,
+          "Y_commit": 1.0
+        },
+        "look_at_obj_in_light": {
+          "n": 3,
+          "Y_commit": 0.3333333333333333
+        },
+        "pick_clean_then_place_in_recep": {
+          "n": 2,
+          "Y_commit": 0.5
+        },
+        "pick_heat_then_place_in_recep": {
+          "n": 1,
+          "Y_commit": 0.0
+        }
+      }
+    },
+    "N_X": {
+      "n": 17,
+      "Y_commit": 0.5294117647058824,
+      "Y_any": 0.5294117647058824,
+      "public_success_rate": 0.5294117647058824,
+      "selector_regret": 0.0,
+      "mean_E": 90.0,
+      "K_eff": [],
+      "first_success_E": [
+        58,
+        22,
+        56,
+        8,
+        7,
+        7,
+        43,
+        27,
+        22
+      ],
+      "costs": {
+        "live_steps": 1530,
+        "spec_steps": 0,
+        "replay_steps": 0,
+        "reset_calls": 99,
+        "executor_seconds": 1688.6096922145225,
+        "controller_seconds": 0.0,
+        "wall_seconds": 1913.518490169663
+      },
+      "task_types": {
+        "pick_and_place_simple": {
+          "n": 3,
+          "Y_commit": 1.0
+        },
+        "look_at_obj_in_light": {
+          "n": 4,
+          "Y_commit": 0.5
+        },
+        "pick_clean_then_place_in_recep": {
+          "n": 4,
+          "Y_commit": 0.0
+        },
+        "pick_heat_then_place_in_recep": {
+          "n": 3,
+          "Y_commit": 0.3333333333333333
+        },
+        "pick_cool_then_place_in_recep": {
+          "n": 2,
+          "Y_commit": 1.0
+        },
+        "pick_two_obj_and_place": {
+          "n": 1,
+          "Y_commit": 1.0
+        }
+      }
+    },
+    "H4": {
+      "n": 17,
+      "Y_commit": 0.5882352941176471,
+      "Y_any": 0.5882352941176471,
+      "public_success_rate": 0.5882352941176471,
+      "selector_regret": 0.0,
+      "mean_E": 85.41176470588235,
+      "K_eff": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        1
+      ],
+      "first_success_E": [
+        44,
+        22,
+        82,
+        8,
+        19,
+        42,
+        7,
+        59,
+        27,
+        22
+      ],
+      "costs": {
+        "live_steps": 566,
+        "spec_steps": 886,
+        "replay_steps": 1227,
+        "reset_calls": 141,
+        "executor_seconds": 1578.1935117295943,
+        "controller_seconds": 0.0,
+        "wall_seconds": 2061.878788636066
+      },
+      "task_types": {
+        "pick_and_place_simple": {
+          "n": 1,
+          "Y_commit": 1.0
+        },
+        "look_at_obj_in_light": {
+          "n": 2,
+          "Y_commit": 1.0
+        },
+        "pick_clean_then_place_in_recep": {
+          "n": 3,
+          "Y_commit": 0.3333333333333333
+        },
+        "pick_heat_then_place_in_recep": {
+          "n": 4,
+          "Y_commit": 0.25
+        },
+        "pick_cool_then_place_in_recep": {
+          "n": 4,
+          "Y_commit": 1.0
+        },
+        "pick_two_obj_and_place": {
+          "n": 3,
+          "Y_commit": 0.3333333333333333
+        }
+      }
+    },
+    "D_no_fork": {
+      "n": 10,
+      "Y_commit": 0.5,
+      "Y_any": 0.5,
+      "public_success_rate": 0.5,
+      "selector_regret": 0.0,
+      "mean_E": 109.3,
+      "K_eff": [],
+      "first_success_E": [
+        58,
+        105,
+        56,
+        16,
+        58
+      ],
+      "costs": {
+        "live_steps": 1093,
+        "spec_steps": 0,
+        "replay_steps": 0,
+        "reset_calls": 88,
+        "executor_seconds": 1192.076385755092,
+        "controller_seconds": 293.44798225024715,
+        "wall_seconds": 1698.201989928726
+      },
+      "task_types": {
+        "pick_clean_then_place_in_recep": {
+          "n": 1,
+          "Y_commit": 0.0
+        },
+        "pick_heat_then_place_in_recep": {
+          "n": 2,
+          "Y_commit": 0.0
+        },
+        "pick_cool_then_place_in_recep": {
+          "n": 3,
+          "Y_commit": 1.0
+        },
+        "pick_two_obj_and_place": {
+          "n": 4,
+          "Y_commit": 0.5
+        }
+      }
+    },
+    "D3_1A": {
+      "n": 12,
+      "Y_commit": 0.3333333333333333,
+      "Y_any": 0.3333333333333333,
+      "public_success_rate": 0.3333333333333333,
+      "selector_regret": 0.0,
+      "mean_E": 123.5,
+      "K_eff": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        1
+      ],
+      "first_success_E": [
+        33,
+        85,
+        53,
+        31
+      ],
+      "costs": {
+        "live_steps": 643,
+        "spec_steps": 839,
+        "replay_steps": 1612,
+        "reset_calls": 149,
+        "executor_seconds": 1817.0450691357255,
+        "controller_seconds": 187.7744939820841,
+        "wall_seconds": 2456.1360522806644
+      },
+      "task_types": {
+        "pick_and_place_simple": {
+          "n": 2,
+          "Y_commit": 1.0
+        },
+        "look_at_obj_in_light": {
+          "n": 2,
+          "Y_commit": 0.5
+        },
+        "pick_clean_then_place_in_recep": {
+          "n": 2,
+          "Y_commit": 0.0
+        },
+        "pick_heat_then_place_in_recep": {
+          "n": 2,
+          "Y_commit": 0.0
+        },
+        "pick_cool_then_place_in_recep": {
+          "n": 2,
+          "Y_commit": 0.5
+        },
+        "pick_two_obj_and_place": {
+          "n": 2,
+          "Y_commit": 0.0
+        }
+      }
+    },
+    "N_Y": {
+      "n": 12,
+      "Y_commit": 0.4166666666666667,
+      "Y_any": 0.4166666666666667,
+      "public_success_rate": 0.4166666666666667,
+      "selector_regret": 0.0,
+      "mean_E": 104.16666666666667,
+      "K_eff": [],
+      "first_success_E": [
+        17,
+        27,
+        67,
+        15,
+        4
+      ],
+      "costs": {
+        "live_steps": 1250,
+        "spec_steps": 0,
+        "replay_steps": 0,
+        "reset_calls": 118,
+        "executor_seconds": 1462.0518156043254,
+        "controller_seconds": 0.0,
+        "wall_seconds": 1717.7266130079515
+      },
+      "task_types": {
+        "pick_and_place_simple": {
+          "n": 2,
+          "Y_commit": 1.0
+        },
+        "look_at_obj_in_light": {
+          "n": 2,
+          "Y_commit": 0.5
+        },
+        "pick_clean_then_place_in_recep": {
+          "n": 2,
+          "Y_commit": 0.0
+        },
+        "pick_heat_then_place_in_recep": {
+          "n": 2,
+          "Y_commit": 0.0
+        },
+        "pick_cool_then_place_in_recep": {
+          "n": 2,
+          "Y_commit": 0.5
+        },
+        "pick_two_obj_and_place": {
+          "n": 2,
+          "Y_commit": 0.5
+        }
+      }
+    }
+  },
+  "comparisons": {},
+  "inference": "development descriptive only",
+  "calibration_seconds": 0.0,
+  "synthetic_only": false,
+  "paired_inference_pending_shard_merge": false
+}

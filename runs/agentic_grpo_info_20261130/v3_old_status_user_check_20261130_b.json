@@ -1,0 +1,5 @@
+{
+  "exit_code": 0,
+  "stdout": "{\"time_beijing\": \"2026-11-30T17:41:39.624888+08:00\", \"hostname\": \"cs-d225a-8d1f2-server\", \"root\": \"/root/blockdata/w2s_mvp\", \"relevant_processes\": [], \"runs\": [], \"gpu_csv\": \"0, 48297, 32856, 97\\n1, 48609, 32544, 96\\n\"}\n",
+  "stderr": ""
+}

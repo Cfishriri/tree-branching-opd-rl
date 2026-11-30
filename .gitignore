@@ -13,6 +13,7 @@ Desktop.ini
 # Dependencies and caches
 node_modules/
 .venv/
+.venv-monitor/
 __pycache__/
 *.py[cod]
 .pytest_cache/
@@ -23,3 +24,13 @@ dist/
 build/
 coverage/
 *.log
+runs/
+deliverables/
+
+# Local machine configuration and generated working files
+monitor/servers.json
+*.clixml
+.venv*/
+tmp/
+output/
+artifacts/

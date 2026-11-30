@@ -1,0 +1,59 @@
+........................................................................ [  9%]
+........................................................................ [ 18%]
+........................................................................ [ 27%]
+........................................................................ [ 36%]
+........................................................................ [ 46%]
+........................................................................ [ 55%]
+..........s.......................................................s..sss [ 64%]
+s....................................................................... [ 73%]
+........................................................................ [ 83%]
+..sssss................................................................. [ 92%]
+........s..................................................              [100%]
+============================== warnings summary ===============================
+.venv\Lib\site-packages\matplotlib\_fontconfig_pattern.py:64
+  C:\Users\23008\orca\workspaces\orca-workspace\实验\.venv\Lib\site-packages\matplotlib\_fontconfig_pattern.py:64: PyparsingDeprecationWarning: 'oneOf' deprecated - use 'one_of'
+    prop = Group((name + Suppress("=") + comma_separated(value)) | oneOf(_CONSTANTS))
+
+.venv\Lib\site-packages\matplotlib\_fontconfig_pattern.py:85
+.venv\Lib\site-packages\matplotlib\_fontconfig_pattern.py:85
+.venv\Lib\site-packages\matplotlib\_fontconfig_pattern.py:85
+.venv\Lib\site-packages\matplotlib\_fontconfig_pattern.py:85
+.venv\Lib\site-packages\matplotlib\_fontconfig_pattern.py:85
+.venv\Lib\site-packages\matplotlib\_fontconfig_pattern.py:85
+  C:\Users\23008\orca\workspaces\orca-workspace\实验\.venv\Lib\site-packages\matplotlib\_fontconfig_pattern.py:85: PyparsingDeprecationWarning: 'parseString' deprecated - use 'parse_string'
+    parse = parser.parseString(pattern)
+
+.venv\Lib\site-packages\matplotlib\_fontconfig_pattern.py:89
+.venv\Lib\site-packages\matplotlib\_fontconfig_pattern.py:89
+.venv\Lib\site-packages\matplotlib\_fontconfig_pattern.py:89
+.venv\Lib\site-packages\matplotlib\_fontconfig_pattern.py:89
+.venv\Lib\site-packages\matplotlib\_fontconfig_pattern.py:89
+.venv\Lib\site-packages\matplotlib\_fontconfig_pattern.py:89
+  C:\Users\23008\orca\workspaces\orca-workspace\实验\.venv\Lib\site-packages\matplotlib\_fontconfig_pattern.py:89: PyparsingDeprecationWarning: 'resetCache' deprecated - use 'reset_cache'
+    parser.resetCache()
+
+.venv\Lib\site-packages\matplotlib\_mathtext.py:45
+  C:\Users\23008\orca\workspaces\orca-workspace\实验\.venv\Lib\site-packages\matplotlib\_mathtext.py:45: PyparsingDeprecationWarning: 'enablePackrat' deprecated - use 'enable_packrat'
+    ParserElement.enablePackrat()
+
+tests/test_backend.py::test_saved_adapter_keeps_resolved_base_revision
+tests/test_hard_math_rl.py::test_four_arms_smoke_exact_budget_independent_eval_and_nonzero_updates
+tests/test_hard_math_rl.py::test_native_progress_tracks_real_engine_without_changing_budget
+tests/test_hard_math_rl.py::test_non_smoke_run_serializes_real_symbolic_reward[\\boxed{2\\sqrt{2}}-correct-1.0]
+tests/test_hard_math_rl.py::test_non_smoke_run_serializes_real_symbolic_reward[\\boxed{3}-incorrect-0.0]
+tests/test_hard_math_rl.py::test_non_smoke_run_serializes_real_symbolic_reward[\\boxed{x}-format_invalid-0.0]
+tests/test_teachability.py::test_scorer_updates_lora_and_head_keeps_base_frozen_and_reloads
+  C:\Users\23008\orca\workspaces\orca-workspace\实验\.venv\Lib\site-packages\peft\utils\save_and_load.py:236: UserWarning: Could not find a config file in  - will assume that the vocabulary was not modified.
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+SKIPPED [1] tests\test_gpu_admission.py:69: Real Linux inherited file descriptions
+SKIPPED [1] tests\test_gpu_queue.py:66: Linux advisory locks
+SKIPPED [4] tests\test_gpu_queue.py:103: Real Linux subprocess and flock integration
+SKIPPED [2] tests\test_parallel_batch.py:37: Linux subprocess inherited flock
+SKIPPED [1] tests\test_parallel_batch.py:50: Linux subprocess inherited flock
+SKIPPED [1] tests\test_parallel_batch.py:58: Linux subprocess inherited flock
+SKIPPED [1] tests\test_parallel_batch.py:69: Linux subprocess inherited flock
+SKIPPED [1] tests\test_scorer_handoff.py:54: Linux flock and server path contract
+767 passed, 12 skipped, 21 warnings in 229.94s (0:03:49)

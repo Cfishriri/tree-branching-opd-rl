@@ -1,0 +1,297 @@
+{
+  "port": 34591,
+  "attempts": 1,
+  "exit_code": 0,
+  "hostname": "cs-c58a3-afbe0-server",
+  "project_root": "/root/data2/w2s_mvp",
+  "cuda_visible_devices": "",
+  "manifest_sha256": "ffe95af51189b91e15313189d6c82aea1ace5cf6ad6eab9d316fc7055f9c19e6",
+  "partitions": {
+    "train_smoke": {
+      "count": 12,
+      "unique_scene_groups": 4,
+      "by_task_type": {
+        "look_at_obj_in_light": {
+          "count": 2,
+          "unique_scene_groups": 1
+        },
+        "pick_and_place_simple": {
+          "count": 2,
+          "unique_scene_groups": 2
+        },
+        "pick_clean_then_place_in_recep": {
+          "count": 2,
+          "unique_scene_groups": 1
+        },
+        "pick_cool_then_place_in_recep": {
+          "count": 2,
+          "unique_scene_groups": 1
+        },
+        "pick_heat_then_place_in_recep": {
+          "count": 2,
+          "unique_scene_groups": 1
+        },
+        "pick_two_obj_and_place": {
+          "count": 2,
+          "unique_scene_groups": 2
+        }
+      }
+    },
+    "train_dev": {
+      "count": 60,
+      "unique_scene_groups": 16,
+      "by_task_type": {
+        "look_at_obj_in_light": {
+          "count": 10,
+          "unique_scene_groups": 5
+        },
+        "pick_and_place_simple": {
+          "count": 10,
+          "unique_scene_groups": 8
+        },
+        "pick_clean_then_place_in_recep": {
+          "count": 10,
+          "unique_scene_groups": 6
+        },
+        "pick_cool_then_place_in_recep": {
+          "count": 10,
+          "unique_scene_groups": 4
+        },
+        "pick_heat_then_place_in_recep": {
+          "count": 10,
+          "unique_scene_groups": 5
+        },
+        "pick_two_obj_and_place": {
+          "count": 10,
+          "unique_scene_groups": 9
+        }
+      }
+    },
+    "valid_seen": {
+      "count": 140,
+      "unique_scene_groups": 76,
+      "by_task_type": {
+        "look_at_obj_in_light": {
+          "count": 13,
+          "unique_scene_groups": 11
+        },
+        "pick_and_place_simple": {
+          "count": 35,
+          "unique_scene_groups": 28
+        },
+        "pick_clean_then_place_in_recep": {
+          "count": 27,
+          "unique_scene_groups": 19
+        },
+        "pick_cool_then_place_in_recep": {
+          "count": 25,
+          "unique_scene_groups": 18
+        },
+        "pick_heat_then_place_in_recep": {
+          "count": 16,
+          "unique_scene_groups": 14
+        },
+        "pick_two_obj_and_place": {
+          "count": 24,
+          "unique_scene_groups": 23
+        }
+      }
+    },
+    "valid_unseen": {
+      "count": 134,
+      "unique_scene_groups": 4,
+      "by_task_type": {
+        "look_at_obj_in_light": {
+          "count": 18,
+          "unique_scene_groups": 1
+        },
+        "pick_and_place_simple": {
+          "count": 24,
+          "unique_scene_groups": 4
+        },
+        "pick_clean_then_place_in_recep": {
+          "count": 31,
+          "unique_scene_groups": 2
+        },
+        "pick_cool_then_place_in_recep": {
+          "count": 21,
+          "unique_scene_groups": 1
+        },
+        "pick_heat_then_place_in_recep": {
+          "count": 23,
+          "unique_scene_groups": 1
+        },
+        "pick_two_obj_and_place": {
+          "count": 17,
+          "unique_scene_groups": 4
+        }
+      }
+    },
+    "train_sealed": {
+      "count": 300,
+      "unique_scene_groups": 80,
+      "by_task_type": {
+        "look_at_obj_in_light": {
+          "count": 50,
+          "unique_scene_groups": 17
+        },
+        "pick_and_place_simple": {
+          "count": 50,
+          "unique_scene_groups": 38
+        },
+        "pick_clean_then_place_in_recep": {
+          "count": 50,
+          "unique_scene_groups": 22
+        },
+        "pick_cool_then_place_in_recep": {
+          "count": 50,
+          "unique_scene_groups": 16
+        },
+        "pick_heat_then_place_in_recep": {
+          "count": 50,
+          "unique_scene_groups": 20
+        },
+        "pick_two_obj_and_place": {
+          "count": 50,
+          "unique_scene_groups": 37
+        }
+      }
+    }
+  },
+  "samples": [
+    {
+      "task_type": "look_at_obj_in_light",
+      "invalid": {
+        "raw_done": false,
+        "won": false,
+        "lost": false,
+        "moves": 0,
+        "moves_before": 0
+      },
+      "look_steps": 60,
+      "look_terminal": false,
+      "look_last": {
+        "raw_done": false,
+        "won": false,
+        "lost": false,
+        "moves": 60
+      },
+      "expert_plan_available": false,
+      "expert_steps": 0,
+      "expert_terminal": null,
+      "unexpected_failure_done": false
+    },
+    {
+      "task_type": "pick_and_place_simple",
+      "invalid": {
+        "raw_done": false,
+        "won": false,
+        "lost": false,
+        "moves": 0,
+        "moves_before": 0
+      },
+      "look_steps": 60,
+      "look_terminal": false,
+      "look_last": {
+        "raw_done": false,
+        "won": false,
+        "lost": false,
+        "moves": 60
+      },
+      "expert_plan_available": false,
+      "expert_steps": 0,
+      "expert_terminal": null,
+      "unexpected_failure_done": false
+    },
+    {
+      "task_type": "pick_clean_then_place_in_recep",
+      "invalid": {
+        "raw_done": false,
+        "won": false,
+        "lost": false,
+        "moves": 0,
+        "moves_before": 0
+      },
+      "look_steps": 60,
+      "look_terminal": false,
+      "look_last": {
+        "raw_done": false,
+        "won": false,
+        "lost": false,
+        "moves": 60
+      },
+      "expert_plan_available": false,
+      "expert_steps": 0,
+      "expert_terminal": null,
+      "unexpected_failure_done": false
+    },
+    {
+      "task_type": "pick_cool_then_place_in_recep",
+      "invalid": {
+        "raw_done": false,
+        "won": false,
+        "lost": false,
+        "moves": 0,
+        "moves_before": 0
+      },
+      "look_steps": 60,
+      "look_terminal": false,
+      "look_last": {
+        "raw_done": false,
+        "won": false,
+        "lost": false,
+        "moves": 60
+      },
+      "expert_plan_available": false,
+      "expert_steps": 0,
+      "expert_terminal": null,
+      "unexpected_failure_done": false
+    },
+    {
+      "task_type": "pick_heat_then_place_in_recep",
+      "invalid": {
+        "raw_done": false,
+        "won": false,
+        "lost": false,
+        "moves": 0,
+        "moves_before": 0
+      },
+      "look_steps": 60,
+      "look_terminal": false,
+      "look_last": {
+        "raw_done": false,
+        "won": false,
+        "lost": false,
+        "moves": 60
+      },
+      "expert_plan_available": false,
+      "expert_steps": 0,
+      "expert_terminal": null,
+      "unexpected_failure_done": false
+    },
+    {
+      "task_type": "pick_two_obj_and_place",
+      "invalid": {
+        "raw_done": false,
+        "won": false,
+        "lost": false,
+        "moves": 0,
+        "moves_before": 0
+      },
+      "look_steps": 60,
+      "look_terminal": false,
+      "look_last": {
+        "raw_done": false,
+        "won": false,
+        "lost": false,
+        "moves": 60
+      },
+      "expert_plan_available": false,
+      "expert_steps": 0,
+      "expert_terminal": null,
+      "unexpected_failure_done": false
+    }
+  ],
+  "public_success_contract_verified": false,
+  "scope": "six smoke tasks; empirical validation, not proof over all failure states"
+}

@@ -1,0 +1,30 @@
+{
+  "command": [
+    "C:\\Users\\23008\\orca\\workspaces\\orca-workspace\\实验\\.venv\\Scripts\\python.exe",
+    "-m",
+    "pytest",
+    "-q",
+    "-rs"
+  ],
+  "working_directory": "C:\\Users\\23008\\orca\\workspaces\\orca-workspace\\实验",
+  "PYTHONUTF8": "1",
+  "exit_code": 0,
+  "elapsed_seconds": 231.31239040000946,
+  "source_sha256": {
+    "scripts/agentic_grpo_info_prereq.py": "08bb1efc476593ef9461e62131aabe145140347780c75360d43d2b1202d9c719",
+    "scripts/agentic_grpo_info_queue.py": "c173d5016078b621537114a0b34aba0876521387a86995e51901e1fd279b9f3c",
+    "tests/test_agentic_grpo_info.py": "d81cc442d13113b2275aafe19a3b643ffef457ea80c7626f58df1b7960187bdf",
+    "w2s/agentic_grpo_info/__init__.py": "292fb9614a52fa6c8bfa321f2cdfb59df9a69bcef0723622340e7d48b140818b",
+    "w2s/agentic_grpo_info/analysis.py": "393b688f307487f73459a011327281721582c799ca3e9324a12c4e21253e984f",
+    "w2s/agentic_grpo_info/gradients.py": "4a956d0f29671ebd592ce6d06e3754da3419e8ee2e33c15cdf33e878330a91b2",
+    "w2s/agentic_grpo_info/ledger.py": "c3f5ef58c9bc618ab555cc598b3e4e8828eb090bed5ae0cf3506cd4bc1d3be24",
+    "w2s/agentic_grpo_info/models.py": "43c95e486dc96e6b7fbc5650be68ccb3fcb5a73f4aed26890bc5d579de4eb276",
+    "w2s/agentic_grpo_info/protocol.py": "5dd2878d1a460212c57c1b500379753282ce17847653e98cf46eee2822696448",
+    "w2s/agentic_grpo_info/runner.py": "48119cc607fdb3707fd52de9a3e5cf3e435bac51940f547a660f43e52e17f7e0",
+    "w2s/agentic_grpo_info/sampler.py": "c53845196d374a681fa0f5f4d4004a6a3c54a38a37f4679a69962bcf895dd325"
+  },
+  "source_unchanged": true,
+  "stdout_log": "pytest_task2_final_full_utf8.log",
+  "log_encoding": "UTF-8",
+  "gpu_started": false
+}

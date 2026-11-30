@@ -1,0 +1,411 @@
+{
+  "kind": "completed frozen development probes; not formal RL comparison",
+  "evidence_sha256": {
+    "C:\\Users\\23008\\orca\\workspaces\\orca-workspace\\实验\\runs\\summary_report_20261126\\raw\\g1_questions.jsonl": "3f35f8b3681254f2c60dc9946d7f21b6550abe11b50a623cd75c766f87939286",
+    "C:\\Users\\23008\\orca\\workspaces\\orca-workspace\\实验\\runs\\summary_report_20261126\\raw\\g2_questions.jsonl": "39123aad2e71ef4637c627baf77412a64525a10f9f2b69294ea22d2b5f03e4e5",
+    "runs\\old_takeover_20261126\\data\\math\\B_g2.jsonl": "65940a3c8c78b7a40fa612e9146e4dca53a6b9cc527638243edf209b0c4be110",
+    "runs\\dual_g2_20261126_v1\\final_g1_status.json": "c751eee8d901f9810c26bb11665cf04ab823697ee52642b7c4210a339eecb82a",
+    "runs\\dual_g2_20261126_v1\\final_g2_status.json": "459be3d3241fc1c52a8a8649d2d936971ec2a2f55373fcedc0b52a586b073f0d",
+    "runs\\dual_g2_20261126_v1\\final_g2_manifest.json": "cda8640fdc4d2ea5f849e02592520d21758a8b108b80bee749211906c2b532ed"
+  },
+  "integrity_checks": "distinct IDs, finite aligned main/sibling logps, manifest IDs and generated ledger matched",
+  "g1": {
+    "questions": 200,
+    "correct": 156,
+    "accuracy_wilson95": [
+      0.7176120008170632,
+      0.8318346164116674
+    ],
+    "verification_states": {
+      "correct": 156,
+      "incorrect": 41,
+      "format_invalid": 3
+    },
+    "truncated": 0,
+    "generated_tokens": 126512,
+    "main_token_length": {
+      "min": 177.0,
+      "p10": 299.7,
+      "p25": 408.25,
+      "p50": 589.5,
+      "p75": 783.0,
+      "p90": 1079.4,
+      "max": 1418.0,
+      "mean": 632.56
+    },
+    "candidate_count": {
+      "min": 1.0,
+      "p10": 4.0,
+      "p25": 6.75,
+      "p50": 10.0,
+      "p75": 15.0,
+      "p90": 16.0,
+      "max": 16.0,
+      "mean": 10.415
+    },
+    "candidate_histogram": {
+      "1": 1,
+      "2": 3,
+      "3": 9,
+      "4": 10,
+      "5": 13,
+      "6": 14,
+      "7": 15,
+      "8": 8,
+      "9": 10,
+      "10": 18,
+      "11": 7,
+      "12": 18,
+      "13": 7,
+      "14": 12,
+      "15": 11,
+      "16": 44
+    },
+    "multinode_questions": 199
+  },
+  "g2": {
+    "questions": 128,
+    "correct": 98,
+    "accuracy_wilson95": [
+      0.6851645688917714,
+      0.8306064230879273
+    ],
+    "verification_states": {
+      "correct": 98,
+      "incorrect": 29,
+      "format_invalid": 1
+    },
+    "truncated": 1,
+    "generated_tokens": 86373,
+    "main_token_length": {
+      "min": 208.0,
+      "p10": 308.4,
+      "p25": 415.5,
+      "p50": 573.5,
+      "p75": 846.25,
+      "p90": 1170.1999999999998,
+      "max": 2048.0,
+      "mean": 674.7890625
+    },
+    "candidate_count": {
+      "min": 2.0,
+      "p10": 5.0,
+      "p25": 7.0,
+      "p50": 10.0,
+      "p75": 16.0,
+      "p90": 16.0,
+      "max": 16.0,
+      "mean": 10.5546875
+    },
+    "candidate_histogram": {
+      "2": 2,
+      "3": 4,
+      "4": 6,
+      "5": 10,
+      "6": 8,
+      "7": 10,
+      "8": 7,
+      "9": 11,
+      "10": 8,
+      "11": 8,
+      "12": 4,
+      "13": 6,
+      "14": 2,
+      "15": 6,
+      "16": 36
+    },
+    "multinode_questions": 128
+  },
+  "g2_nodes": {
+    "nodes": 256,
+    "siblings": 1024,
+    "successes_histogram": {
+      "0": 44,
+      "1": 8,
+      "2": 9,
+      "3": 21,
+      "4": 174
+    },
+    "mixed": 38,
+    "question_macro_mixed_rate": 0.1484375,
+    "cluster95": [
+      0.1015625,
+      0.19921875
+    ],
+    "question_mixed_count_histogram": {
+      "0": 97,
+      "1": 24,
+      "2": 7
+    },
+    "main_tokens": 86373,
+    "suffix_tokens": 359879,
+    "total_generated_tokens": 446252,
+    "sibling_length": {
+      "min": 26.0,
+      "p10": 96.0,
+      "p25": 156.0,
+      "p50": 257.0,
+      "p75": 468.25,
+      "p90": 721.7,
+      "max": 1899.0,
+      "mean": 351.4443359375
+    },
+    "invalid_siblings": 6,
+    "truncated_siblings": 4
+  },
+  "observed_selection": {
+    "random": {
+      "expected_mixed_questions": 19.0,
+      "mixed_rate": 0.1484375,
+      "question_cluster95": [
+        0.1015625,
+        0.19921875
+      ],
+      "mean_four_sibling_tokens": 1405.77734375,
+      "expected_mixed_per_1000_suffix_tokens": 0.10559104587930944,
+      "expected_mixed_per_1000_with_main": 0.07134475475240554
+    },
+    "earliest_of_two": {
+      "expected_mixed_questions": 23.0,
+      "mixed_rate": 0.1796875,
+      "question_cluster95": [
+        0.1171875,
+        0.25
+      ],
+      "mean_four_sibling_tokens": 1807.8046875,
+      "expected_mixed_per_1000_suffix_tokens": 0.09939541657483394,
+      "expected_mixed_per_1000_with_main": 0.07237893835831981
+    },
+    "latest_of_two": {
+      "expected_mixed_questions": 15.0,
+      "mixed_rate": 0.1171875,
+      "question_cluster95": [
+        0.0625,
+        0.1796875
+      ],
+      "mean_four_sibling_tokens": 1003.75,
+      "expected_mixed_per_1000_suffix_tokens": 0.1167496886674969,
+      "expected_mixed_per_1000_with_main": 0.06981517595751514
+    },
+    "observed_label_oracle_of_two": {
+      "expected_mixed_questions": 31.0,
+      "mixed_rate": 0.2421875,
+      "question_cluster95": [
+        0.171875,
+        0.3203125
+      ],
+      "mean_four_sibling_tokens": 1477.609375,
+      "expected_mixed_per_1000_suffix_tokens": 0.16390495627438748,
+      "expected_mixed_per_1000_with_main": 0.11251982708243348
+    }
+  },
+  "grouped_exploration": {
+    "main_correct": {
+      "False": {
+        "questions": 30,
+        "nodes": 60,
+        "mixed": 12,
+        "node_weighted_rate": 0.2,
+        "main_correct_questions": 0,
+        "main_accuracy": 0.0,
+        "questions_with_mixed": 10,
+        "mean_four_sibling_tokens": 1789.7666666666667,
+        "mixed_per_1000_suffix_tokens": 0.11174641014657404
+      },
+      "True": {
+        "questions": 98,
+        "nodes": 196,
+        "mixed": 26,
+        "node_weighted_rate": 0.1326530612244898,
+        "main_correct_questions": 98,
+        "main_accuracy": 1.0,
+        "questions_with_mixed": 21,
+        "mean_four_sibling_tokens": 1288.2295918367347,
+        "mixed_per_1000_suffix_tokens": 0.10297315173093907
+      }
+    },
+    "relative_depth": {
+      "early_0_to_1third": {
+        "questions": 63,
+        "nodes": 72,
+        "mixed": 16,
+        "node_weighted_rate": 0.2222222222222222,
+        "main_correct_questions": 51,
+        "main_accuracy": 0.8095238095238095,
+        "questions_with_mixed": 15,
+        "mean_four_sibling_tokens": 2300.2916666666665,
+        "mixed_per_1000_suffix_tokens": 0.09660610671352063
+      },
+      "late_2thirds_to_1": {
+        "questions": 73,
+        "nodes": 79,
+        "mixed": 8,
+        "node_weighted_rate": 0.10126582278481013,
+        "main_correct_questions": 57,
+        "main_accuracy": 0.7808219178082192,
+        "questions_with_mixed": 8,
+        "mean_four_sibling_tokens": 645.5696202531645,
+        "mixed_per_1000_suffix_tokens": 0.1568627450980392
+      },
+      "middle_1third_to_2thirds": {
+        "questions": 87,
+        "nodes": 105,
+        "mixed": 14,
+        "node_weighted_rate": 0.13333333333333333,
+        "main_correct_questions": 64,
+        "main_accuracy": 0.735632183908046,
+        "questions_with_mixed": 13,
+        "mean_four_sibling_tokens": 1364.3619047619047,
+        "mixed_per_1000_suffix_tokens": 0.09772578145723101
+      }
+    },
+    "topic": {
+      "algebra": {
+        "questions": 18,
+        "nodes": 36,
+        "mixed": 3,
+        "node_weighted_rate": 0.08333333333333333,
+        "main_correct_questions": 17,
+        "main_accuracy": 0.9444444444444444,
+        "questions_with_mixed": 2,
+        "mean_four_sibling_tokens": 1216.5,
+        "mixed_per_1000_suffix_tokens": 0.06850253459377997
+      },
+      "counting_and_probability": {
+        "questions": 18,
+        "nodes": 36,
+        "mixed": 6,
+        "node_weighted_rate": 0.16666666666666666,
+        "main_correct_questions": 14,
+        "main_accuracy": 0.7777777777777778,
+        "questions_with_mixed": 3,
+        "mean_four_sibling_tokens": 1201.0277777777778,
+        "mixed_per_1000_suffix_tokens": 0.13877003492379214
+      },
+      "geometry": {
+        "questions": 18,
+        "nodes": 36,
+        "mixed": 3,
+        "node_weighted_rate": 0.08333333333333333,
+        "main_correct_questions": 15,
+        "main_accuracy": 0.8333333333333334,
+        "questions_with_mixed": 3,
+        "mean_four_sibling_tokens": 1221.0555555555557,
+        "mixed_per_1000_suffix_tokens": 0.06824696301014604
+      },
+      "intermediate_algebra": {
+        "questions": 20,
+        "nodes": 40,
+        "mixed": 9,
+        "node_weighted_rate": 0.225,
+        "main_correct_questions": 12,
+        "main_accuracy": 0.6,
+        "questions_with_mixed": 8,
+        "mean_four_sibling_tokens": 1696.625,
+        "mixed_per_1000_suffix_tokens": 0.13261622338466073
+      },
+      "number_theory": {
+        "questions": 18,
+        "nodes": 36,
+        "mixed": 4,
+        "node_weighted_rate": 0.1111111111111111,
+        "main_correct_questions": 15,
+        "main_accuracy": 0.8333333333333334,
+        "questions_with_mixed": 4,
+        "mean_four_sibling_tokens": 1668.5277777777778,
+        "mixed_per_1000_suffix_tokens": 0.06659230525912731
+      },
+      "prealgebra": {
+        "questions": 18,
+        "nodes": 36,
+        "mixed": 5,
+        "node_weighted_rate": 0.1388888888888889,
+        "main_correct_questions": 16,
+        "main_accuracy": 0.8888888888888888,
+        "questions_with_mixed": 4,
+        "mean_four_sibling_tokens": 930.4444444444445,
+        "mixed_per_1000_suffix_tokens": 0.14927155481251492
+      },
+      "precalculus": {
+        "questions": 18,
+        "nodes": 36,
+        "mixed": 8,
+        "node_weighted_rate": 0.2222222222222222,
+        "main_correct_questions": 9,
+        "main_accuracy": 0.5,
+        "questions_with_mixed": 7,
+        "mean_four_sibling_tokens": 1873.9444444444443,
+        "mixed_per_1000_suffix_tokens": 0.11858527763778128
+      }
+    },
+    "level": {
+      "3": {
+        "questions": 42,
+        "nodes": 84,
+        "mixed": 4,
+        "node_weighted_rate": 0.047619047619047616,
+        "main_correct_questions": 38,
+        "main_accuracy": 0.9047619047619048,
+        "questions_with_mixed": 3,
+        "mean_four_sibling_tokens": 1171.9404761904761,
+        "mixed_per_1000_suffix_tokens": 0.04063265036620176
+      },
+      "4": {
+        "questions": 43,
+        "nodes": 86,
+        "mixed": 16,
+        "node_weighted_rate": 0.18604651162790697,
+        "main_correct_questions": 38,
+        "main_accuracy": 0.8837209302325582,
+        "questions_with_mixed": 13,
+        "mean_four_sibling_tokens": 1259.6279069767443,
+        "mixed_per_1000_suffix_tokens": 0.14769957905619968
+      },
+      "5": {
+        "questions": 43,
+        "nodes": 86,
+        "mixed": 18,
+        "node_weighted_rate": 0.20930232558139536,
+        "main_correct_questions": 22,
+        "main_accuracy": 0.5116279069767442,
+        "questions_with_mixed": 15,
+        "mean_four_sibling_tokens": 1780.3255813953488,
+        "mixed_per_1000_suffix_tokens": 0.11756407241946862
+      }
+    }
+  },
+  "sensitivity": {
+    "invalid": {
+      "affected_nodes": 5,
+      "affected_mixed": 2,
+      "clean_mixed": 36,
+      "original_denominator": 256,
+      "conservative_rate_original_denominator": 0.140625,
+      "clean_only_rate": 0.14342629482071714
+    },
+    "truncated": {
+      "affected_nodes": 3,
+      "affected_mixed": 0,
+      "clean_mixed": 38,
+      "original_denominator": 256,
+      "conservative_rate_original_denominator": 0.1484375,
+      "clean_only_rate": 0.15019762845849802
+    },
+    "invalid_or_truncated": {
+      "affected_nodes": 5,
+      "affected_mixed": 2,
+      "clean_mixed": 36,
+      "original_denominator": 256,
+      "conservative_rate_original_denominator": 0.140625,
+      "clean_only_rate": 0.14342629482071714
+    }
+  },
+  "limitations": [
+    "Selection comparisons use only two sampled nodes, not all candidates.",
+    "Oracle uses the same noisy four-sibling outcomes for selection and measurement; optimistic observed-label bound.",
+    "Depth/topic/level summaries are exploratory associations, not causal selector effects.",
+    "Cluster resampling uses independent question IDs; sibling nodes are not treated as independent.",
+    "Different question pools and candidate rules prevent causal attribution of GSM8K-vs-MATH changes.",
+    "No specialized scorer was evaluated on this hard-MATH probe."
+  ]
+}

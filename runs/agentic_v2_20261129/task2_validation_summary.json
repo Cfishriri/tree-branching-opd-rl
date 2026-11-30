@@ -1,0 +1,115 @@
+{
+  "status": "passed",
+  "local_full": {
+    "passed": 681,
+    "skipped": 12,
+    "failed": 0
+  },
+  "local_v2": {
+    "passed": 65,
+    "failed": 0
+  },
+  "linux": {
+    "exit_code": 0,
+    "tests": 271,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "command": [
+      "/root/data2/w2s_mvp/.venv-agentic/bin/python",
+      "-m",
+      "pytest",
+      "tests/test_agentic_cluster.py",
+      "tests/test_agentic_mve.py",
+      "tests/test_agentic_planner_cleanup.py",
+      "tests/test_agentic_queue.py",
+      "tests/test_agentic_v2.py",
+      "tests/test_agentic_v2_pipeline.py",
+      "tests/test_gpu_queue.py",
+      "tests/test_gate_queue.py",
+      "tests/test_gpu_admission.py",
+      "-q",
+      "-p",
+      "no:cacheprovider",
+      "--basetemp",
+      "/root/data2/w2s_mvp/runs/agentic_v2_20261129_v1/linux_cpu_acceptance/pytest_tmp",
+      "--junitxml=/root/data2/w2s_mvp/runs/agentic_v2_20261129_v1/linux_cpu_acceptance/pytest.xml"
+    ]
+  },
+  "historical_stops_preserved": 10,
+  "current_code_matches_frozen_release": true,
+  "model_weight_shards": 13,
+  "launch_receipt_sha256": "d3448e65130c13bcee972ed854559a2809958a57eb1df77ba8774f941f8d503a",
+  "evidence_sha256": {
+    "linux_cpu_validation.json": "32ea451bd0d7e9c9e855d50e02e8e1c4a0a9233494629f3d2b068497786500ce",
+    "pytest_task2_full.xml": "40df40fbbe88f085560211c8049d19d1c5a8bf01859787f4ca7da74c1876795d",
+    "pytest_task2_linux.xml": "c5f00f267d537ea029fc232776ffeaa89193446026e672746b4c50d4b42e418f",
+    "kv_cache_numeric_validation.json": "ed9f4bd39469e5d094fd4f7037df67163a1bf336e57c38c85c6261169672d254",
+    "plan.json": "16b27c10bf34188075b484c16a55035f8ccc099ca30e5a7b84e31e7b2a8afd7f",
+    "alfworld_v2_manifest.json": "a311833a51a796c015023c892077cadcde873c53f30842ddc571573c9a22b42b"
+  },
+  "final_report_sha256": "31944143a2c2407ced594f165be5e8fb60fcc9b6d0e94dcd06be3f8fdcd907f0",
+  "final_verification": {
+    "status": "final_verified",
+    "pid": 1838,
+    "report_sha256": {
+      "gpt_task2_receipt.md": "14197b6cec889782b2d8891466427247effd20b88065589559d3ceb448d17d9d",
+      "kv_cache_numeric_validation.json": "ed9f4bd39469e5d094fd4f7037df67163a1bf336e57c38c85c6261169672d254",
+      "task2_validation_summary.json": "21a1e34e483616b8254f447cf9cf9278f82a5623e0be9afd71c36d4970775e63"
+    },
+    "queue_status": "waiting",
+    "active_stage": "preflight_v2",
+    "jobs": [],
+    "gpu_status": [
+      {
+        "index": 0,
+        "uuid": "GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7",
+        "processes": [
+          {
+            "pid": 11733,
+            "name": "VLLM::EngineCore",
+            "used_mib": 70386.0
+          }
+        ],
+        "idle_seconds": null
+      },
+      {
+        "index": 1,
+        "uuid": "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c",
+        "processes": [
+          {
+            "pid": 12298,
+            "name": "VLLM::EngineCore",
+            "used_mib": 73772.0
+          }
+        ],
+        "idle_seconds": null
+      },
+      {
+        "index": 2,
+        "uuid": "GPU-34c88f6b-c903-1130-23d0-91735daf479c",
+        "processes": [
+          {
+            "pid": 10820,
+            "name": "VLLM::EngineCore",
+            "used_mib": 70386.0
+          }
+        ],
+        "idle_seconds": null
+      },
+      {
+        "index": 3,
+        "uuid": "GPU-ae212387-94cc-b493-b854-9d73b3d55476",
+        "processes": [
+          {
+            "pid": 7914,
+            "name": "VLLM::EngineCore",
+            "used_mib": 70384.0
+          }
+        ],
+        "idle_seconds": null
+      }
+    ],
+    "checked_at_beijing": "2026-11-29T14:17:48.563032+08:00"
+  }
+}

@@ -1,0 +1,9 @@
+# Server preset: verified local CUDA 12.8 wheel copied into an isolated environment.
+torch==2.8.0
+transformers==4.51.3
+peft==0.15.2
+datasets==3.5.1
+accelerate==1.6.0
+numpy==2.2.5
+matplotlib==3.10.1
+pytest==8.3.5

@@ -1,0 +1,30 @@
+{
+  "passed": true,
+  "rows": 900,
+  "prefix_conflicts": 0,
+  "digest_mismatches": 0,
+  "steps_digest_checked": 139613,
+  "source_unchanged": true,
+  "cross_arm_shared_prefix_checks": 44246,
+  "cross_arm_public_view_conflicts": 0,
+  "unique_history_edges": 72845,
+  "total_E": 90893,
+  "fixture_checks": [
+    {
+      "task_id": "train/pick_heat_then_place_in_recep-Mug-None-CoffeeMachine-7/trial_T20190908_134328_888805",
+      "branch_id": "1001ac6bf08bf1ad7467",
+      "level": 3
+    },
+    {
+      "task_id": "train/pick_cool_then_place_in_recep-Mug-None-Shelf-7/trial_T20190908_193015_839594",
+      "branch_id": "521683cf066d17f1793e",
+      "level": 0
+    },
+    {
+      "task_id": "train/pick_and_place_simple-CreditCard-None-Desk-307/trial_T20190907_143724_810881",
+      "branch_id": "8ed2671df29404e14d72",
+      "level": 5
+    }
+  ],
+  "scope": "Recorded-data CPU analysis only; no environment/model rerun"
+}

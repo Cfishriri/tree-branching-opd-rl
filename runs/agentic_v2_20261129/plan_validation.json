@@ -1,0 +1,68 @@
+{
+  "status": "plan_validated",
+  "plan_sha256": "16b27c10bf34188075b484c16a55035f8ccc099ca30e5a7b84e31e7b2a8afd7f",
+  "assets_count": 165,
+  "model_asset_bytes": 45950052068,
+  "cpu_receipt_sha256": "32ea451bd0d7e9c9e855d50e02e8e1c4a0a9233494629f3d2b068497786500ce",
+  "initial_estimates": {
+    "preflight_v2": {
+      "stage": "preflight_v2",
+      "episodes": 30,
+      "gpu_workers": 4,
+      "timezone": "Asia/Shanghai",
+      "started_at_beijing": "2026-11-29T14:09:00.818866+08:00",
+      "estimated_runtime_seconds": [
+        2145.0,
+        4290.0
+      ],
+      "expected_finish_beijing": [
+        "2026-11-29T14:44:45.818866+08:00",
+        "2026-11-29T15:20:30.818866+08:00"
+      ],
+      "basis": "unmeasured provisional capacity assumption 4\u20138 min/episode plus loading; will be revised",
+      "queue_wait_included": false,
+      "queue_wait": "unknown",
+      "uncertainty": "task mix and full E=160 failures can exceed the range"
+    },
+    "dev_v2": {
+      "stage": "dev_v2",
+      "episodes": 168,
+      "gpu_workers": 4,
+      "timezone": "Asia/Shanghai",
+      "started_at_beijing": "2026-11-29T14:09:00.818909+08:00",
+      "estimated_runtime_seconds": [
+        10305.0,
+        20610.0
+      ],
+      "expected_finish_beijing": [
+        "2026-11-29T17:00:45.818909+08:00",
+        "2026-11-29T19:52:30.818909+08:00"
+      ],
+      "basis": "unmeasured provisional capacity assumption 4\u20138 min/episode plus loading; will be revised",
+      "queue_wait_included": false,
+      "queue_wait": "unknown",
+      "uncertainty": "task mix and full E=160 failures can exceed the range"
+    },
+    "confirm_v2": {
+      "stage": "confirm_v2",
+      "episodes": 900,
+      "gpu_workers": 4,
+      "timezone": "Asia/Shanghai",
+      "started_at_beijing": "2026-11-29T14:09:00.818923+08:00",
+      "estimated_runtime_seconds": [
+        54225.0,
+        108450.0
+      ],
+      "expected_finish_beijing": [
+        "2026-11-30T05:12:45.818923+08:00",
+        "2026-11-30T20:16:30.818923+08:00"
+      ],
+      "basis": "unmeasured provisional capacity assumption 4\u20138 min/episode plus loading; will be revised",
+      "queue_wait_included": false,
+      "queue_wait": "unknown",
+      "uncertainty": "task mix and full E=160 failures can exceed the range"
+    }
+  },
+  "created_at_beijing": "2026-11-29T14:09:00.818935+08:00",
+  "sealed_game_content_accessed": false
+}

@@ -1,0 +1,203 @@
+{
+  "date": "2026-11-30",
+  "timezone": "Asia/Shanghai",
+  "origin_skill": "academic-research-suite/experiment-agent",
+  "mode": "validate",
+  "verification": "ANALYZED",
+  "scope": "Read-only extraction of recorded confirmation episodes; no model/environment rerun",
+  "source": "runs/agentic_v2_20261129/results_dev_dual_v2_20261130/confirm_v2/episodes.jsonl",
+  "source_sha256": "574d28185ea94c977771a7722ce11c2977510b050407202e6a73a4774d4bb9ac",
+  "source_rows": 900,
+  "selected_cases": 5,
+  "selected_episodes": 25,
+  "selected_sha256": "17ec82a0e2bbef033c75302ce4ee6050046eae26545b4621ea8b651238949cf8",
+  "html_sha256": "15d608ed2348e666fab052e38df6873dce2911e4e31b081a05cfa7a079ee18b9",
+  "html_bytes": 354321,
+  "scratch_page": "C:\\Users\\23008\\AppData\\Roaming\\orca\\chat-scratch\\6d5a9ddd517464675566c0526a2c3fa5\\v2-traces-20261130-9adb2e77.html",
+  "checks": {
+    "source_unchanged": true,
+    "selected_row_structural_equality": true,
+    "raw_line_hash_match": true,
+    "actions_steps_alignment": true,
+    "local_t_contiguous": true,
+    "utf8": true,
+    "html_under_512KiB": true
+  },
+  "units": [
+    {
+      "case": "铅笔：可行前缀被弃",
+      "arm": "N_X",
+      "unit_id": "2d736fc5f7d36fccaf38f128dc95dde80d427b0833f2665c41bb511d9697df31",
+      "source_line": 389,
+      "source_line_sha256": "72d8d6bf77d2ef133be975e7344d7edc04a095d591cd4d177e5ca5a57fc806e6"
+    },
+    {
+      "case": "铅笔：可行前缀被弃",
+      "arm": "T_rule",
+      "unit_id": "93def815b9652338c422ded7fb9d5f017b969c25ca15c12cbf2bf64a5ab4576a",
+      "source_line": 615,
+      "source_line_sha256": "4e50a8bee0b8a65665f948ab82b62198c65ba51cb692531ce92a1b0999232035"
+    },
+    {
+      "case": "铅笔：可行前缀被弃",
+      "arm": "H4",
+      "unit_id": "4e2831d6f844b6df4c54e3cc2e228d3211d729fe65e9904caca78cd02e5ec189",
+      "source_line": 159,
+      "source_line_sha256": "c1f21d969687e48280e2de2503ee1cc42028a4a17758edd36141db85899f9d88"
+    },
+    {
+      "case": "铅笔：可行前缀被弃",
+      "arm": "D3_1B",
+      "unit_id": "3efd1c7d979461f33240728edffa650cde6ab6c51d00b524740be213aacbb741",
+      "source_line": 385,
+      "source_line_sha256": "72116c776d77a4fe853910fdeb9aedc5dbee4a4dcb450372f5364004c4f41339"
+    },
+    {
+      "case": "铅笔：可行前缀被弃",
+      "arm": "D_no_fork",
+      "unit_id": "8b9f60c0c7531c788ebd7c384b1eb71b3e90d4307dcb7a00829edbb2fac2c2a1",
+      "source_line": 611,
+      "source_line_sha256": "c209da7421c81ed6e188f9137c9db8d2ccdb3bcaaf085c65580f064157447165"
+    },
+    {
+      "case": "手巾：完成一半即弃",
+      "arm": "N_X",
+      "unit_id": "2ae9e14a4bbe2ec24cf8bfb65ec6b58a814d5fd333b17990bc41a78f2a85f6fa",
+      "source_line": 55,
+      "source_line_sha256": "0cc7df703623f68116d78c7af4d10142af5ff523e6f2b0c7f277f84f5a30effd"
+    },
+    {
+      "case": "手巾：完成一半即弃",
+      "arm": "T_rule",
+      "unit_id": "2923f9f7ff90d7b59b6f55d8f634ff4f82005e24eae1ddd9a348a3a27282f074",
+      "source_line": 732,
+      "source_line_sha256": "8f0c42dc7c9f3c47dd9dfee71581f7b9239327883d744465fe78ed2738ec662b"
+    },
+    {
+      "case": "手巾：完成一半即弃",
+      "arm": "H4",
+      "unit_id": "037dc7a37bddacad643b88d6fd374bfa45487969951f89b468ed8422daff91ad",
+      "source_line": 59,
+      "source_line_sha256": "ccf4b00c167a0546499927b9a5c5488f9a49aebb6b183e3c96c86eb7963a8062"
+    },
+    {
+      "case": "手巾：完成一半即弃",
+      "arm": "D3_1B",
+      "unit_id": "c7cc8122ebee9a9c7d01beba28e53ed80119b655f80e8d244d03b23d66403f9d",
+      "source_line": 285,
+      "source_line_sha256": "cbd67ff1170fed967b2869e14bd09a8dabda2f363a4c2b5fac380f0f4446a01b"
+    },
+    {
+      "case": "手巾：完成一半即弃",
+      "arm": "D_no_fork",
+      "unit_id": "42f49c2a18e0d73ab06490375bd459c174516103bb626124aca6df9403c411eb",
+      "source_line": 728,
+      "source_line_sha256": "54f8d76e72f6d06059361f07a58e0afd2f6f445c01cd9c0b5e4b1fbb11a312fd"
+    },
+    {
+      "case": "加热杯：重复处理",
+      "arm": "N_X",
+      "unit_id": "83ef81e4330b07c41fa58d225672982a078b362710eed09ec06538b50ef898bb",
+      "source_line": 835,
+      "source_line_sha256": "07db02dd296314c026f5a967cba86fef4048f8cca2af26367239505420dfa917"
+    },
+    {
+      "case": "加热杯：重复处理",
+      "arm": "T_rule",
+      "unit_id": "3674e0f19ffdd1a26a3fdf2f281862877f5f4c4d9173e57b42b3c73aaaa78479",
+      "source_line": 162,
+      "source_line_sha256": "b09c6c328d9bfe3bd4a484540ef42eab2e09397fd62d2172fee8203456d3ca78"
+    },
+    {
+      "case": "加热杯：重复处理",
+      "arm": "H4",
+      "unit_id": "6fac63026972dd9573e7c13df23c23e7e51b4a41e05fe9e9e1a552ec3ea60c9e",
+      "source_line": 388,
+      "source_line_sha256": "24f8007ddbbfe7fe7f8f9394dc1770b83554250539343c44e5e92b4cc9c224f9"
+    },
+    {
+      "case": "加热杯：重复处理",
+      "arm": "D3_1B",
+      "unit_id": "7f3f041fdbf72a066b257876b9e8e5c33bf9ba17d1cd2f9785cd2a9d11e043bc",
+      "source_line": 614,
+      "source_line_sha256": "f52884b6d995cf043ef48a050852a931c2b2858e31b91f80b88bdcb3bb111af5"
+    },
+    {
+      "case": "加热杯：重复处理",
+      "arm": "D_no_fork",
+      "unit_id": "d4224edd652d3bc354ae8337b76775fcb13a2f12a653aba872e6913a9110bcd6",
+      "source_line": 609,
+      "source_line_sha256": "997fcc699339e20365fceb5b55db4e93355bbaab08e379fec8e749d810e84bfa"
+    },
+    {
+      "case": "冷却杯：共同瓶颈",
+      "arm": "N_X",
+      "unit_id": "350a029a9870730e68602457beff937bc876207b036f7be1add0473ba7fd01f0",
+      "source_line": 807,
+      "source_line_sha256": "cbc889a5659acb64c93e86dcd949fab900b49e314369762cc115e3d2bc01b118"
+    },
+    {
+      "case": "冷却杯：共同瓶颈",
+      "arm": "T_rule",
+      "unit_id": "f9bf2496fd640d945a791d1c9eb33e5cbaab398e792205eba1fb4919992ba930",
+      "source_line": 134,
+      "source_line_sha256": "f979c7be089968c8d941b58a17b99a5c7a861ceba4633424d757661b4a618555"
+    },
+    {
+      "case": "冷却杯：共同瓶颈",
+      "arm": "H4",
+      "unit_id": "8748edd3d54a3c059b77662222eec5d31080ef0b9c2c2c1249359dd7a3c851b9",
+      "source_line": 360,
+      "source_line_sha256": "d75860ff306870b8061d70b4ba11e2dda3ac9ea2ab130f57382d38055c8039e9"
+    },
+    {
+      "case": "冷却杯：共同瓶颈",
+      "arm": "D3_1B",
+      "unit_id": "af840e578cedb7cc8d434989f6fdc35b53e5e0eeca9b6664532255422f218512",
+      "source_line": 803,
+      "source_line_sha256": "188c00956427eddd744b8a789996833d735ca119926076c96e41005e848ea4cc"
+    },
+    {
+      "case": "冷却杯：共同瓶颈",
+      "arm": "D_no_fork",
+      "unit_id": "8c646963fbb89a259d190d9c625c59fd2fc023fd8fc17f2c6cffb976b284279a",
+      "source_line": 130,
+      "source_line_sha256": "68925824fc7aac9b4e6e3cb08fb0b6b4d61af9ecd10f3acd65ce9138f2d076de"
+    },
+    {
+      "case": "信用卡：主臂救回",
+      "arm": "N_X",
+      "unit_id": "39d18c1bf90d662e162d94841e0fe810f223b6426a3ac04294daccee58d7fda3",
+      "source_line": 743,
+      "source_line_sha256": "84a15c9efe2531feeb2e91070ec2249c70389145d8e5adf1ab2041947b056c1c"
+    },
+    {
+      "case": "信用卡：主臂救回",
+      "arm": "T_rule",
+      "unit_id": "2f66faa3f903c7127e645b04025ab02b5410f59f1f8c5e21f2398e9eccad5eb8",
+      "source_line": 70,
+      "source_line_sha256": "e4cf3784c17eec1fef60e77415964ddb1e95d92f1c960c8ecf0ea3bc694c8a41"
+    },
+    {
+      "case": "信用卡：主臂救回",
+      "arm": "H4",
+      "unit_id": "a3aeaba1d817fdfc89321f76d78f8f443c2ce3b4242fe5becc9f7ed0258d0b96",
+      "source_line": 747,
+      "source_line_sha256": "1b042c2f48027ffdbd983e586ae0ccbb521e9391538304385058cf3f14511504"
+    },
+    {
+      "case": "信用卡：主臂救回",
+      "arm": "D3_1B",
+      "unit_id": "231542f8326ec8884a12a39bd41ece0d53261008e06f7086d37bc74c0e769bbd",
+      "source_line": 74,
+      "source_line_sha256": "933b538fbfb01363cc9d6a772b861ed9a9f49b9a171547efeb993dc5415cdfc6"
+    },
+    {
+      "case": "信用卡：主臂救回",
+      "arm": "D_no_fork",
+      "unit_id": "2fdc32ced9a6021ecc7855ef0511a20803266d3b7b2229084278e43066d783db",
+      "source_line": 300,
+      "source_line_sha256": "84ea94359a903f41934f0bf25229c0ce41c551d854af014a08a45c644e47dffa"
+    }
+  ]
+}

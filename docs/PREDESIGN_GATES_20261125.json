@@ -1,0 +1,73 @@
+{
+  "status": "proposal_only_no_experiment_started",
+  "date_beijing": "2026-11-25",
+  "supersedes": [
+    "HARD_MATH_COEVOLUTION_B_SPEC_20261125 premature dataset locking",
+    "default 3B rank8 scorer",
+    "100 positive labels interpreted as statistical sufficiency"
+  ],
+  "source_evidence": "runs/analysis_20261125/predesign_evidence.json",
+  "G0": {
+    "census": "PASS",
+    "dataset_revision": "21a5633873b6a120296cce3e2df9d5550074f4a3",
+    "verifier_implementation_and_regressions": "PENDING",
+    "semantic_gold_eligibility_audit": "PENDING",
+    "dataset_contract": null,
+    "formal_split_ids": null,
+    "candidate_contract_hash": null
+  },
+  "G1": {
+    "status": "NOT_RUN",
+    "debug_questions": 32,
+    "independent_single_chain_questions": 200,
+    "sampling": "frozen actor; one temperature-1 stochastic completion per question",
+    "split": "train-side only",
+    "stratify_by": ["level", "topic"],
+    "min_multinode_point": 0.7,
+    "min_multinode_wilson_lower_95": 0.6,
+    "max_no_node_point": 0.1,
+    "max_main_truncation_point": 0.02,
+    "max_main_truncation_upper_95": 0.05,
+    "max_format_invalid_point": 0.02,
+    "accuracy_warning_interval_only": [0.35, 0.75]
+  },
+  "G2": {
+    "status": "NOT_RUN",
+    "independent_questions": 128,
+    "max_predeclared_boundary_extension": 256,
+    "max_uniform_nodes_per_question": 2,
+    "fresh_siblings_per_node": 4,
+    "min_question_macro_mixed_point": 0.15,
+    "min_question_cluster_lower_95": 0.1,
+    "min_distinct_questions_with_mixed": 20,
+    "max_branch_truncation_point": 0.02,
+    "unresolved_verifier_error_or_timeout": 0
+  },
+  "G3": {
+    "status": "NOT_RUN",
+    "default_scorer_proposal": "frozen 3B backbone plus L2 linear mixed head",
+    "required_baselines": ["train-prior constant", "depth and actor features", "latest", "random"],
+    "capacity_ablation": "rank4 LoRA only as a predeclared comparison",
+    "split_unit": "question",
+    "mixed_supervision": "BCE on observed mixed-group Bernoulli; not g4(phat)",
+    "independent_audit_actor_and_candidates": "fixed and identical for S0/S1",
+    "logprob_audit": "PENDING; known diagnostic has not met provisional thresholds",
+    "co_resident_memory": "PENDING"
+  },
+  "formal_run": {
+    "launch_ready": false,
+    "B0": null,
+    "B1": null,
+    "budget_ratio_initial_proposal": [1, 1],
+    "training_seed_count_minimum_for_confirmatory_plan": 3,
+    "single_seed_interpretation": "exploratory only",
+    "primary_endpoint": "held-out final accuracy at fixed training generated tokens",
+    "mixed_rate_interpretation": "mechanism metric only",
+    "evaluation_generation": "separate ledger",
+    "scorer_fit_and_forward_cost": "separate ledger and included in end-to-end wall clock",
+    "runtime_estimate_beijing": null,
+    "comparison_and_power_plan": null
+  },
+  "decision_states": ["PASS", "FAIL", "INCONCLUSIVE", "PENDING", "NOT_RUN"],
+  "gate_enforcement_code": "not implemented; this is a reviewable specification"
+}

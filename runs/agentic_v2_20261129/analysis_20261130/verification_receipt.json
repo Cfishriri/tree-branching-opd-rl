@@ -1,0 +1,27 @@
+{
+  "date": "2026-11-30",
+  "status": "passed",
+  "semantic_unit_tests": 13,
+  "test_output": ".............\n----------------------------------------------------------------------\nRan 13 tests in 0.009s\n\nOK",
+  "episode_rows": 1098,
+  "cost_rows": 1098,
+  "diagnostic_rows": 1098,
+  "raw_inputs_unchanged": true,
+  "original_statistics_reproduced": true,
+  "output_integrity": "all stage gates/row checks, paired grid, matrices, curves, funnels and hashes checked",
+  "observed_figure_review": "PNG inspected; axes, legends and step endpoints readable",
+  "artifact_sha256": {
+    "analysis_plan.md": "e24321e86ed014359f8723c2328e116c3b41f7c2d157286a64ce708b4eab5cf3",
+    "analyze_v2.py": "e743564ee09e46edf4b4ec9936742ea5bb354e835e17f82272f5320ce700cdce",
+    "anytime_curves.png": "5e64f07ee979f6909b9d58da26d51be800c7be7febd0ba942fa1c9d930d6eb86",
+    "anytime_curves.svg": "6fc60981b8ea56acc5f05f51f485da2f8a64d0fc66404270ae4cdea87adef5eb",
+    "build_report.py": "633c4376131869565341e066edf35d4033778590254e19c3bbb8ff489c35a44d",
+    "discordant_cases.json": "d25a74cb4652ef3e2655cf4d24289477463ead53cdcc0280a1d6a199e58abe09",
+    "episode_diagnostics.jsonl": "9b9df66b8c8e80fa257b5073a4eb9ae6f1bf4b748e94deb6a7e831ea981dded0",
+    "gpt_v2_data_analysis.md": "76826446adbbc4e3e2879d761a19e04fa1a4b9ba23e039d148b20498e8476764",
+    "metrics_digest.json": "eb5e12435854a95cb16b5c3603f73fc54e64d1ff8ad3b4378da75d3039874d44",
+    "per_episode_costs.jsonl": "4e1a9be070454d536eee4397deaf1279645c2dd94823c16a629cd691052736d2",
+    "test_analysis.py": "c939f4ef7248e58d681344c0c513705b3b876a1d9a225b832d134802023eec4e",
+    "verify_outputs.py": "ac7971cbf22492ec74bd3da43e2139ef65ba311c7d466afeca792ba19b2bbea9"
+  }
+}
