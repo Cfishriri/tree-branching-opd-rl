@@ -1,5 +1,4 @@
 """Complete leaves, single-level forests, exact-history restore, no rejection."""
-from collections import Counter
 import math
 import random
 import time
@@ -7,16 +6,27 @@ import time
 from w2s.agentic.env_adapter import AlfworldAdapter, ActionNormalizer
 from .ledger import Event, Leaf, Forest
 from .models import actor_messages, parse_action
-from .protocol import Config, CORE_ARMS, MECHANISM_ARMS, CANDIDATES, digest
+from .context import entropy_features, public_states, rule_candidates, milestone_changes
+from .protocol import Config, CORE_ARMS, MECHANISM_ARMS, digest
 
 def rng(key): return random.Random(int(digest(key)[:15],16))
 
-def positive_probabilities(scores):
-    if not scores or any(not math.isfinite(v) for v in scores): raise ValueError("Finite nonempty scores required")
-    m=max(scores); values=[math.exp(v-m) for v in scores]; total=sum(values)
-    q=[.2/len(values)+.8*v/total for v in values]
-    if any(v<=0 for v in q) or not math.isclose(sum(q),1): raise ValueError("HT positivity failed")
+def positive_probabilities(selected,n):
+    if type(n) is not int or not 1<=n<=50: raise ValueError('Candidate count')
+    if selected is not None and (type(selected) is not int or not 0<=selected<n): raise ValueError('Top-1 range')
+    q=[1/n]*n if selected is None else [.2/n+.8*(d==selected) for d in range(n)]
+    if any(v<=0 for v in q) or not math.isclose(sum(q),1): raise ValueError('HT positivity failed')
     return q
+
+def entropy_choice(events,key):
+    features=entropy_features(events)
+    scores={d:f['mean'] if f['mean']!='missing' else -1. for d,f in enumerate(features)}
+    best=max(scores.values()); ties=[d for d in scores if scores[d]==best]
+    return rng(key).choice(ties),ties,scores
+
+def state_choice(states,key):
+    candidates,reason=rule_candidates(states)
+    return rng(key).choice(candidates),reason
 
 def categorical(q,key):
     z=rng(key).random(); cumulative=0
@@ -75,6 +85,8 @@ class Sampler:
             ever=bool(prefix and any(prefix.masks["successes"][:depth]))
             successes=list(prefix.masks["successes"][:depth]) if prefix else []
             record=records[-1]
+            if not actions and record.raw_env_done:
+                raise ValueError('Initially terminal game has no candidate node')
             while len(actions)<self.config.L and not record.raw_env_done:
                 d=len(actions); public=self.public(env,record,history)
                 snapshots.append(public)
@@ -122,50 +134,51 @@ class Sampler:
         if not independent:
             if not publics: raise ValueError("Initially terminal game has no candidate node")
             ht=arm.startswith("HT")
-            candidates=list(range(len(publics))) if ht else [d for d in CANDIDATES if d<len(publics)]
-            random_key=self.key(task,repeat,index,arm,0,"select")
-            if arm=="F": depth=16 if 16 in candidates else 0
-            elif arm=="R": depth=rng(random_key).choice(candidates); q=1/len(candidates)
-            elif arm=="T_online":
+            candidates=list(range(len(publics)))
+            def selection_key(purpose): return self.key(task,repeat,index,arm,0,purpose)
+            diagnostics['candidate_depths']=candidates
+            if arm=='F': depth=16 if 16 in candidates else 0
+            elif arm=='R': depth=rng(selection_key('uniform_select')).choice(candidates); q=1/len(candidates)
+            elif arm=='T_online':
                 depth,q=online if online else (0,None)
-                diagnostics["online_triggered"]=online is not None
-                diagnostics["no_trigger_rule"]="independent_root_siblings"
+                diagnostics['online_triggered']=online is not None
+                diagnostics['no_trigger_rule']='independent_root_siblings'
+            elif arm=='T':
+                depth,ties,scores=entropy_choice(events,selection_key('entropy_tie'))
+                q=1/len(ties); diagnostics.update(tie_set=ties,selection_scores=scores)
+            elif arm=='S_rule':
+                states=public_states(publics,trunk.actions)
+                depth,reason=state_choice(states,selection_key('state_rule'))
+                diagnostics.update(rule_reason=reason,selected_milestones=milestone_changes(states,depth))
             else:
-                if arm=="T":
-                    scores={}
-                    for d in candidates:
-                        e=events[d]; values=[h for h,m in zip(e.entropies,e.action_mask) if m]
-                        # Unparseable Action has no Action tokens: pre-registered -1 below valid entropy.
-                        scores[d]=sum(values)/len(values) if values else -1.
-                elif arm=="A":
-                    scores={}
-                    for d in candidates:
-                        proposals=[]
-                        for probe in range(4):
-                            e=self.draw(task,repeat,index,arm,d,probe,"probe",publics[d],trunk.ancestry[d-1] if d else None,trunk.digests[d])
-                            events.append(e); proposals.append(ActionNormalizer.canonical(e.action))
-                        counts=Counter(proposals); scores[d]=-sum((v/4)*math.log(v/4) for v in counts.values())
-                else:
-                    if self.controller is None: raise ValueError("Controller required")
-                    # Read the trajectory once, not T duplicated growing histories.
-                    public_trunk=dict(goal=publics[0]["goal"],initial_observation=publics[0]["obs"],
-                        steps=[dict(depth=d,generated_text=text,
-                            next_observation=publics[d+1]["obs"] if d+1<len(publics) else trunk.masks["final_observation"])
-                            for d,text in enumerate(trunk.masks["texts"])])
-                    payload=dict(candidate_depths=candidates,public_trunk=public_trunk,
-                        candidate_nodes=[dict(depth=d,admissible_count=len(publics[d]["admissible"])) if len(candidates)>4
-                            else dict(depth=d,observation=publics[d]["obs"],admissible=publics[d]["admissible"]) for d in candidates])
-                    if arm in ("P+Y","HT+Y"): payload["y_trunk"]=trunk.final_reward
-                    scores=self.controller.score(payload,random_key)
-                    if set(scores)!=set(candidates) or any(not math.isfinite(v) for v in scores.values()): raise ValueError("Controller score mismatch")
+                if self.controller is None: raise ValueError('Controller required')
+                started=time.perf_counter()
+                payload,audit=self.controller.compressor.build(publics,trunk.actions,events,
+                    rich=arm!='P_base',y_trunk=trunk.final_reward if arm.endswith('+Y') else None)
+                self.ledger.costs['controller_compression_seconds']+=time.perf_counter()-started
+                selected=self.controller.select(payload,selection_key('controller_top1'),audit)
+                if selected is not None and (type(selected) is not int or selected not in candidates):
+                    raise ValueError('Controller selection mismatch')
+                diagnostics['controller']=audit
                 if ht:
-                    probs=positive_probabilities([scores[d] for d in candidates])
-                    pick=categorical(probs,random_key); depth=candidates[pick]; q=probs[pick]
-                    diagnostics["selection_probabilities"]=dict(zip(candidates,probs))
+                    probs=positive_probabilities(selected,len(candidates))
+                    depth=categorical(probs,selection_key('ht_draw')); q=probs[depth]
+                    diagnostics.update(selection_probabilities=dict(zip(candidates,probs)),q_selected=q,controller_top1=selected)
                 else:
-                    best=max(scores.values()); ties=[d for d in candidates if scores[d]==best]
-                    depth=rng(random_key).choice(ties); q=1/len(ties)
-                diagnostics["selection_scores"]=scores
+                    depth=selected if selected is not None else rng(selection_key('controller_fallback')).choice(candidates)
+                    q=1. if selected is not None else 1/len(candidates)
+                if arm=='P_rich':
+                    states=public_states(publics,trunk.actions)
+                    shadow_t,ties,scores=entropy_choice(events,selection_key('shadow_entropy_tie'))
+                    shadow_s,reason=state_choice(states,selection_key('shadow_state_rule'))
+                    diagnostics['shadow']=dict(n=len(candidates),selected_depth=depth,T=shadow_t,S_rule=shadow_s,
+                        tie_set=ties,in_T_tie_set=depth in ties,exact_T=depth==shadow_t,exact_S_rule=depth==shadow_s,
+                        uniform_chance=1/len(candidates),normalized_T_depth_difference=abs(depth-shadow_t)/max(1,len(candidates)-1),
+                        normalized_S_rule_depth_difference=abs(depth-shadow_s)/max(1,len(candidates)-1),
+                        entropy_regret=max(scores.values())-scores[depth] if scores[depth]>=0 else None,
+                        selected_milestones=milestone_changes(states,depth),
+                        selected_stagnation={k:states[depth][k] for k in ('invalid','consecutive_invalid','cycle','low_yield')},
+                        S_rule_reason=reason,extra_actor_decode=0)
             if ht: leaves=[]
         if online_leaves:
             leaves.extend(online_leaves); events.extend(online_events)

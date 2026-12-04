@@ -1,0 +1,86 @@
+{
+  "model": "transformers.Qwen3ForCausalLM; random local CPU fixture, not pretrained 8B",
+  "torch_version": "2.6.0+cpu",
+  "forests": 3,
+  "streaming_max_abs_gradient_error": 5.4569682106375694e-12,
+  "teacher_forwards": 3,
+  "teacher_decode_tokens": 0,
+  "parameter_max_abs_change": 9.99532039713813e-06,
+  "adamw": {
+    "forests": 3,
+    "grad_norm": 8.201997843571007e-05,
+    "backward_calls": {
+      "rl": 12,
+      "opd": 3
+    }
+  },
+  "costs": {
+    "actor_prefill_tokens": 0,
+    "actor_decode_tokens": 0,
+    "actor_cached_input_tokens": 0,
+    "teacher_prefill_tokens": 18,
+    "teacher_decode_tokens": 0,
+    "student_score_prefill_tokens": 75,
+    "selection_teacher_prefill": 0,
+    "train_teacher_prefill": 0,
+    "shared_teacher_prefill": 18,
+    "probe_teacher_prefill": 0,
+    "env_steps": 0,
+    "replay_steps": 0,
+    "train_gen_tokens": 0,
+    "unique_events": 0,
+    "events_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "actor_seconds": 0.0,
+    "teacher_seconds": 0.004705300030764192,
+    "student_score_seconds": 0.022928500024136156
+  },
+  "initial_lora_zero_drift_max_abs": 0.0,
+  "identity_kl": 0.0,
+  "identity_logit_grad_max_abs": 0.0,
+  "shared_prefix_gradient_max_abs": 0.0,
+  "protocol": "agentic_v4_lg_treeopd_20261201",
+  "date": "2026-12-01",
+  "timezone": "Asia/Shanghai",
+  "platform": "Windows",
+  "completed_at_beijing": "2026-12-01T00:57:58.941185+08:00",
+  "remote_connections": 0,
+  "gpu_jobs_started": 0,
+  "local_module_tests": {
+    "passed": 58,
+    "skipped": 0,
+    "warnings": 5,
+    "elapsed_seconds": 5.57
+  },
+  "full_repository_regression": {
+    "status": "passed",
+    "passed": 880,
+    "skipped": 12,
+    "warnings": 26,
+    "elapsed_seconds": 200.32
+  },
+  "validation_scope": "Local CPU scientific/engineering acceptance only; no 8B/14B/BF16/CUDA/PDDL resource claim",
+  "pending_task2": [
+    "Linux CPU suite",
+    "official 3553/140/134 data hashes and PDDL semantics",
+    "real Qwen3 tokenizers and frozen assets",
+    "8B/14B BF16 probability audit",
+    "A800 8K peak reserved VRAM",
+    "real Stage0 nonzero signals and throughput",
+    "immutable release and authorized GPU0 hold handoff"
+  ],
+  "source_sha256": {
+    "w2s/agentic_v4_opd/__init__.py": "0c770d9dcfb0914f1b7fcfe7334ddd6d6cd91ee32843999bf36a256283da2e86",
+    "w2s/agentic_v4_opd/causal_memory.py": "16d7859f66767fae4035ede6e048708cf1774d73a6cd24b31c465d82f13304a1",
+    "w2s/agentic_v4_opd/eval_runner.py": "3aa9c154795e58476cd1fde2f2a1604b6962e99a10e9a3aee60711f52b5a69b7",
+    "w2s/agentic_v4_opd/models.py": "4faa7b477c8e5cfa9b3e743865d76b7f0000ad388668cadfc093fbedd0f0d113",
+    "w2s/agentic_v4_opd/opd_loss.py": "93b3cb90907f54d2af56504d83fb29ecdadff67e3f9bed0457c9a65b814fc90e",
+    "w2s/agentic_v4_opd/protocol.py": "6fde6b803fb37c9091b0ddadc59b5157657e036d142d04e04cf94259e392eb3f",
+    "w2s/agentic_v4_opd/rollout.py": "8089f5bf463c60212905c04fb4f3ec19d0677df59820009c08b0893f96030749",
+    "w2s/agentic_v4_opd/trainer.py": "b804f3ef6c74d4c353e4965f719e65eb435a8d8fb991c84c19f6f1002881aa9a",
+    "scripts/agentic_v4_opd_queue.py": "334eb828d03c2259269f0f3015c7dfc0e552a1a264a59ead47e1b141308980c2",
+    "tests/test_agentic_v4_opd.py": "42f12da265f6580fd7ee19c8e00136209491ea8db6a83db5fadcfc61d6eccc8a"
+  },
+  "source_bundle_sha256": "3ef5e60bb6e32fe11556e7057a7be7304f8a896ff8141ecaef3b872e2d1e4b1b",
+  "status": "passed",
+  "gate_passed": true
+}

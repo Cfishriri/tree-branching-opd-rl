@@ -1,0 +1,270 @@
+{
+  "status": "running_verified",
+  "pid": 9793,
+  "gpu_uuid": "GPU-ae212387-94cc-b493-b854-9d73b3d55476",
+  "run_dir": "/root/data2/w2s_mvp/runs/v41_m1_official_eval_new_20261202_151317",
+  "launch_beijing": "2026-12-02T15:13:17.397301+08:00",
+  "completion_window_beijing": [
+    "2026-12-02T19:38:25.625825+08:00",
+    "2026-12-02T20:37:20.787720+08:00"
+  ],
+  "baseline_init_eval_seconds": 17675.809471461922,
+  "lock_path": "/root/data2/w2s_mvp/deployment/locks/GPU-ae212387-94cc-b493-b854-9d73b3d55476.lock",
+  "lock_fd": 3,
+  "manifest_sha256": "d0a60eeedb7043054be13a5168e86914144082373ebdb356a39976b1ce89f9a0",
+  "runner_sha256": "9340e9d23b6c9561ada935f72b38ea11f9049eeb64f283bd5edd8c933c54c9d3",
+  "runner_source": "/root/data2/w2s_mvp/runs/v41_m1_official_eval_new_20261202_151113/m1_official_eval.py",
+  "release_dir": "/root/data2/w2s_mvp/releases/v41_fullresp_lam012_new_20261202_095036",
+  "plan": "/root/data2/w2s_mvp/runs/v41_fullresp_lam012_new_20261202_095036/frozen_plan.json",
+  "peers_before": {
+    "43343": {
+      "role": "scripts.agentic_v4_opd_parallel_queue",
+      "argv": [
+        "/root/data2/w2s_mvp/.venv-agentic/bin/python-agentic-v4-opd",
+        "-Bu",
+        "-m",
+        "scripts.agentic_v4_opd_parallel_queue",
+        "--plan",
+        "/root/data2/w2s_mvp/runs/v41_fullresp_lam012_new_20261202_095036/launch_plan.json"
+      ],
+      "compute": null
+    },
+    "43373": {
+      "role": "B2",
+      "argv": [
+        "/root/data2/w2s_mvp/.venv-agentic/bin/python-agentic-v4-opd",
+        "-m",
+        "w2s.agentic_v4_opd.trainer",
+        "--plan",
+        "/root/data2/w2s_mvp/runs/v41_fullresp_lam012_new_20261202_095036/frozen_plan.json",
+        "--stage",
+        "stage1_arm",
+        "--output",
+        "/root/data2/w2s_mvp/runs/v41_fullresp_lam012_new_20261202_095036/stage1_B2",
+        "--arm",
+        "B2"
+      ],
+      "compute": {
+        "pid": 43373,
+        "gpu_uuid": "GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7",
+        "used_mib": 74228
+      }
+    },
+    "43374": {
+      "role": "B1",
+      "argv": [
+        "/root/data2/w2s_mvp/.venv-agentic/bin/python-agentic-v4-opd",
+        "-m",
+        "w2s.agentic_v4_opd.trainer",
+        "--plan",
+        "/root/data2/w2s_mvp/runs/v41_fullresp_lam012_new_20261202_095036/frozen_plan.json",
+        "--stage",
+        "stage1_arm",
+        "--output",
+        "/root/data2/w2s_mvp/runs/v41_fullresp_lam012_new_20261202_095036/stage1_B1",
+        "--arm",
+        "B1"
+      ],
+      "compute": {
+        "pid": 43374,
+        "gpu_uuid": "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c",
+        "used_mib": 71744
+      }
+    },
+    "43375": {
+      "role": "B0m",
+      "argv": [
+        "/root/data2/w2s_mvp/.venv-agentic/bin/python-agentic-v4-opd",
+        "-m",
+        "w2s.agentic_v4_opd.trainer",
+        "--plan",
+        "/root/data2/w2s_mvp/runs/v41_fullresp_lam012_new_20261202_095036/frozen_plan.json",
+        "--stage",
+        "stage1_arm",
+        "--output",
+        "/root/data2/w2s_mvp/runs/v41_fullresp_lam012_new_20261202_095036/stage1_B0m",
+        "--arm",
+        "B0m"
+      ],
+      "compute": {
+        "pid": 43375,
+        "gpu_uuid": "GPU-34c88f6b-c903-1130-23d0-91735daf479c",
+        "used_mib": 64836
+      }
+    }
+  },
+  "arm": "M1",
+  "source_adapter_dir": "/root/data2/w2s_mvp/migrated_from_old_32186_20261202/runs/v41_fullresp_lam012_old_20261202_010414/stage1_M1/final_adapter",
+  "source_adapter_sha256": "ae9565a410d15d63af7a7036537978327f2f598d2894a783c5551464ed4094f9",
+  "source_adapter_config_sha256": "e37c7032d9197c553c37db4944dbc9d449d671c963ac457a6b3d669d49fe8110",
+  "source_metrics_sha256": "baef3cb5e021739126379a68a2512364ba2cb8417e4efa0c56e70ea81abfc7cd",
+  "retry": false,
+  "auto_stage2": false,
+  "observed_at_beijing": "2026-12-02T15:14:25.777690+08:00",
+  "worker_argv": [
+    "/root/data2/w2s_mvp/.venv-agentic/bin/python-agentic-v4-opd",
+    "-Bu",
+    "/root/data2/w2s_mvp/runs/v41_m1_official_eval_new_20261202_151317/m1_official_eval.py",
+    "evaluate",
+    "3"
+  ],
+  "lock_inherited": true,
+  "lock_fdinfo": "pos:\t0\nflags:\t0100002\nmnt_id:\t5564\nino:\t144116920625423303\nlock:\t1: FLOCK  ADVISORY  WRITE 0 379:4a986:144116920625423303 0 EOF\n",
+  "idle_checks": {
+    "event": "gpu_admitted",
+    "pid": 9793,
+    "observations": [
+      {
+        "index": 3,
+        "gpu_uuid": "GPU-ae212387-94cc-b493-b854-9d73b3d55476",
+        "used_mib": 0,
+        "free_mib": 81153,
+        "util_percent": 0
+      },
+      {
+        "index": 3,
+        "gpu_uuid": "GPU-ae212387-94cc-b493-b854-9d73b3d55476",
+        "used_mib": 0,
+        "free_mib": 81153,
+        "util_percent": 0
+      }
+    ]
+  },
+  "adapter_verified": {
+    "event": "adapter_verified",
+    "pid": 9793,
+    "max_abs_diff": 0.0,
+    "lora_b_l2_norm": 0.04738521450774804,
+    "tensors": 144,
+    "lora_b_tensors": 72
+  },
+  "eval_progress": {
+    "event": "eval_split_started",
+    "split": "valid_unseen",
+    "count": 134
+  },
+  "gpu3": {
+    "index": 3,
+    "gpu_uuid": "GPU-ae212387-94cc-b493-b854-9d73b3d55476",
+    "used_mib": 18623,
+    "free_mib": 62530,
+    "util_percent": 54
+  },
+  "gpu3_worker_compute": {
+    "pid": 9793,
+    "gpu_uuid": "GPU-ae212387-94cc-b493-b854-9d73b3d55476",
+    "used_mib": 18614
+  },
+  "peers_after": {
+    "43343": {
+      "role": "scripts.agentic_v4_opd_parallel_queue",
+      "argv": [
+        "/root/data2/w2s_mvp/.venv-agentic/bin/python-agentic-v4-opd",
+        "-Bu",
+        "-m",
+        "scripts.agentic_v4_opd_parallel_queue",
+        "--plan",
+        "/root/data2/w2s_mvp/runs/v41_fullresp_lam012_new_20261202_095036/launch_plan.json"
+      ],
+      "compute": null
+    },
+    "43373": {
+      "role": "B2",
+      "argv": [
+        "/root/data2/w2s_mvp/.venv-agentic/bin/python-agentic-v4-opd",
+        "-m",
+        "w2s.agentic_v4_opd.trainer",
+        "--plan",
+        "/root/data2/w2s_mvp/runs/v41_fullresp_lam012_new_20261202_095036/frozen_plan.json",
+        "--stage",
+        "stage1_arm",
+        "--output",
+        "/root/data2/w2s_mvp/runs/v41_fullresp_lam012_new_20261202_095036/stage1_B2",
+        "--arm",
+        "B2"
+      ],
+      "compute": {
+        "pid": 43373,
+        "gpu_uuid": "GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7",
+        "used_mib": 74228
+      }
+    },
+    "43374": {
+      "role": "B1",
+      "argv": [
+        "/root/data2/w2s_mvp/.venv-agentic/bin/python-agentic-v4-opd",
+        "-m",
+        "w2s.agentic_v4_opd.trainer",
+        "--plan",
+        "/root/data2/w2s_mvp/runs/v41_fullresp_lam012_new_20261202_095036/frozen_plan.json",
+        "--stage",
+        "stage1_arm",
+        "--output",
+        "/root/data2/w2s_mvp/runs/v41_fullresp_lam012_new_20261202_095036/stage1_B1",
+        "--arm",
+        "B1"
+      ],
+      "compute": {
+        "pid": 43374,
+        "gpu_uuid": "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c",
+        "used_mib": 71744
+      }
+    },
+    "43375": {
+      "role": "B0m",
+      "argv": [
+        "/root/data2/w2s_mvp/.venv-agentic/bin/python-agentic-v4-opd",
+        "-m",
+        "w2s.agentic_v4_opd.trainer",
+        "--plan",
+        "/root/data2/w2s_mvp/runs/v41_fullresp_lam012_new_20261202_095036/frozen_plan.json",
+        "--stage",
+        "stage1_arm",
+        "--output",
+        "/root/data2/w2s_mvp/runs/v41_fullresp_lam012_new_20261202_095036/stage1_B0m",
+        "--arm",
+        "B0m"
+      ],
+      "compute": {
+        "pid": 43375,
+        "gpu_uuid": "GPU-34c88f6b-c903-1130-23d0-91735daf479c",
+        "used_mib": 64836
+      }
+    }
+  },
+  "peers_undisturbed": true,
+  "traceback_count": 0,
+  "eval_status": {
+    "status": "running",
+    "pid": 9793,
+    "adapter_verified": {
+      "max_abs_diff": 0.0,
+      "lora_b_l2_norm": 0.04738521450774804,
+      "tensors": 144,
+      "lora_b_tensors": 72
+    },
+    "arm": "M1",
+    "source_adapter_dir": "/root/data2/w2s_mvp/migrated_from_old_32186_20261202/runs/v41_fullresp_lam012_old_20261202_010414/stage1_M1/final_adapter",
+    "source_adapter_sha256": "ae9565a410d15d63af7a7036537978327f2f598d2894a783c5551464ed4094f9",
+    "source_adapter_config_sha256": "e37c7032d9197c553c37db4944dbc9d449d671c963ac457a6b3d669d49fe8110",
+    "source_metrics_sha256": "baef3cb5e021739126379a68a2512364ba2cb8417e4efa0c56e70ea81abfc7cd",
+    "retry": false,
+    "auto_stage2": false
+  },
+  "log_tail": [
+    "  import pynvml  # type: ignore[import]",
+    "/root/data2/zhangminyu/miniconda3/envs/zmy-oprd/lib/python3.12/site-packages/transformers/utils/hub.py:110: FutureWarning: Using `TRANSFORMERS_CACHE` is deprecated and will be removed in v5 of Transformers. Use `HF_HOME` instead.",
+    "  warnings.warn(",
+    "`torch_dtype` is deprecated! Use `dtype` instead!",
+    "",
+    "Loading checkpoint shards:   0%|          | 0/5 [00:00<?, ?it/s]",
+    "Loading checkpoint shards:  20%|██        | 1/5 [00:08<00:32,  8.23s/it]",
+    "Loading checkpoint shards:  40%|████      | 2/5 [00:10<00:13,  4.57s/it]",
+    "Loading checkpoint shards:  60%|██████    | 3/5 [00:12<00:06,  3.39s/it]",
+    "Loading checkpoint shards:  80%|████████  | 4/5 [00:18<00:04,  4.49s/it]",
+    "Loading checkpoint shards: 100%|██████████| 5/5 [00:19<00:00,  3.18s/it]",
+    "Loading checkpoint shards: 100%|██████████| 5/5 [00:19<00:00,  3.85s/it]",
+    "{\"event\": \"adapter_verified\", \"pid\": 9793, \"max_abs_diff\": 0.0, \"lora_b_l2_norm\": 0.04738521450774804, \"tensors\": 144, \"lora_b_tensors\": 72}",
+    "{\"event\": \"eval_split_started\", \"split\": \"valid_unseen\", \"count\": 134}"
+  ]
+}

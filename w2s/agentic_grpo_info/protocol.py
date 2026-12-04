@@ -4,10 +4,10 @@ import hashlib
 import json
 from pathlib import Path
 
-CORE_ARMS = ("I4", "F", "R", "T", "A", "P")
-MECHANISM_ARMS = ("P+Y", "HT+Y", "HT-blind", "T_online")
-CANDIDATES = (0, 8, 16, 32)
-COMPARISONS = tuple((a, b) for a in CORE_ARMS[1:] for b in ("I4", "I8")) + (("P", "R"), ("P", "T"))
+PROTOCOL_VERSION = "agentic_grpo_info_v1_1"
+CORE_ARMS = ("I4", "F", "R", "T", "P_base", "P_rich")
+MECHANISM_ARMS = ("P_rich+Y", "HT_rich", "HT_rich+Y", "T_online", "S_rule")
+COMPARISONS = tuple((a, b) for a in CORE_ARMS[1:] for b in ("I4", "I8")) + tuple(("P_rich", b) for b in ("F", "R", "T", "P_base"))
 
 def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False,
@@ -25,7 +25,7 @@ class Config:
     max_new_tokens: int = 96
     temperature: float = .8
     group_size: int = 4
-    c_max: int = 20736
+    c_max: int = 19200
     ht_c_max: int = 24000
     reference_groups: int = 8
     seed: int = 20261130
@@ -36,9 +36,10 @@ class Config:
     online_hazard_scale: float = 1.0
     bootstrap_seed: int = 1130
     bootstrap_samples: int = 10000
+    protocol_version: str = PROTOCOL_VERSION
 
     def __post_init__(self):
-        if (self.L,self.max_new_tokens,self.temperature,self.group_size,self.c_max,self.ht_c_max)!=(50,96,.8,4,20736,24000):
+        if (self.L,self.max_new_tokens,self.temperature,self.group_size,self.c_max,self.ht_c_max)!=(50,96,.8,4,19200,24000) or self.protocol_version!=PROTOCOL_VERSION:
             raise ValueError("Frozen on-policy protocol mismatch")
         if self.reference_groups!=8 or self.loss_constant<=0 or self.online_hazard_scale!=1:
             raise ValueError("Reference/constant/hazard must be frozen before sampling")

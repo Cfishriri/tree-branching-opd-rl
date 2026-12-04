@@ -1,0 +1,1177 @@
+{
+  "purposes": [
+    "3B",
+    "direction",
+    "late"
+  ],
+  "buckets": {
+    "3B:Action": {
+      "n": 607,
+      "tokens_mean": 5.21,
+      "kl_mean": 0.2289,
+      "kl_median": 0.0028,
+      "kl_p90": 0.7931,
+      "hs_mean": 0.0181,
+      "ht_mean": 0.0437,
+      "dir_mean": -0.2934,
+      "dir_median": -0.0022,
+      "self_max_abs": 0.0
+    },
+    "3B:Full": {
+      "n": 760,
+      "tokens_mean": 22.6,
+      "kl_mean": 0.4869,
+      "kl_median": 0.4625,
+      "kl_p90": 0.9211,
+      "hs_mean": 0.0713,
+      "ht_mean": 0.3406,
+      "dir_mean": -0.5046,
+      "dir_median": -0.4666,
+      "self_max_abs": 0.0
+    },
+    "3B:Thought": {
+      "n": 760,
+      "tokens_mean": 18.44,
+      "kl_mean": 0.5394,
+      "kl_median": 0.501,
+      "kl_p90": 1.0323,
+      "hs_mean": 0.083,
+      "ht_mean": 0.4102,
+      "dir_mean": -0.5456,
+      "dir_median": -0.5014,
+      "self_max_abs": 0.0
+    },
+    "direction_only:Action": {
+      "n": 57,
+      "tokens_mean": 5.63,
+      "kl_mean": 0.1786,
+      "kl_median": 0.0022,
+      "kl_p90": 0.8065,
+      "hs_mean": 0.0117,
+      "ht_mean": 0.0452,
+      "dir_mean": -0.185,
+      "dir_median": -0.0022,
+      "self_max_abs": 0.0
+    },
+    "direction_only:Full": {
+      "n": 84,
+      "tokens_mean": 23.04,
+      "kl_mean": 0.2438,
+      "kl_median": 0.21,
+      "kl_p90": 0.4614,
+      "hs_mean": 0.0444,
+      "ht_mean": 0.2337,
+      "dir_mean": -0.2477,
+      "dir_median": -0.2215,
+      "self_max_abs": 0.0
+    },
+    "direction_only:Thought": {
+      "n": 84,
+      "tokens_mean": 19.21,
+      "kl_mean": 0.2481,
+      "kl_median": 0.2005,
+      "kl_p90": 0.4668,
+      "hs_mean": 0.0495,
+      "ht_mean": 0.2687,
+      "dir_mean": -0.2509,
+      "dir_median": -0.2215,
+      "self_max_abs": 0.0
+    },
+    "late:Action": {
+      "n": 358,
+      "tokens_mean": 6.95,
+      "kl_mean": 0.1604,
+      "kl_median": 0.0021,
+      "kl_p90": 0.5678,
+      "hs_mean": 0.0165,
+      "ht_mean": 0.0526,
+      "dir_mean": -0.163,
+      "dir_median": -0.0009,
+      "self_max_abs": 0.0
+    },
+    "late:Full": {
+      "n": 457,
+      "tokens_mean": 25.58,
+      "kl_mean": 0.2529,
+      "kl_median": 0.1966,
+      "kl_p90": 0.5386,
+      "hs_mean": 0.043,
+      "ht_mean": 0.2468,
+      "dir_mean": -0.2606,
+      "dir_median": -0.1901,
+      "self_max_abs": 0.0
+    },
+    "late:Thought": {
+      "n": 457,
+      "tokens_mean": 20.13,
+      "kl_mean": 0.2785,
+      "kl_median": 0.2171,
+      "kl_p90": 0.5701,
+      "hs_mean": 0.0513,
+      "ht_mean": 0.3032,
+      "dir_mean": -0.2858,
+      "dir_median": -0.2017,
+      "self_max_abs": 0.0
+    }
+  },
+  "mixed_details": [
+    {
+      "split": "fit",
+      "depth": 6,
+      "K": 1,
+      "task_type": "pick_heat_then_place_in_recep",
+      "rewards": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "first_progress": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "k0": [
+        {
+          "leaf": 0,
+          "R": 1,
+          "prog": true,
+          "Action_dir": -0.038,
+          "Thought_dir": -0.242,
+          "Full_dir": -0.2165,
+          "Action_kl": 0.0244,
+          "Full_kl": 0.2127,
+          "score_response": -0.2056
+        },
+        {
+          "leaf": 1,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -0.038,
+          "Thought_dir": -0.242,
+          "Full_dir": -0.2165,
+          "Action_kl": 0.0244,
+          "Full_kl": 0.2127,
+          "score_response": -0.2056
+        },
+        {
+          "leaf": 2,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -0.038,
+          "Thought_dir": -0.242,
+          "Full_dir": -0.2165,
+          "Action_kl": 0.0244,
+          "Full_kl": 0.2127,
+          "score_response": -0.2056
+        },
+        {
+          "leaf": 3,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -0.038,
+          "Thought_dir": -0.242,
+          "Full_dir": -0.2165,
+          "Action_kl": 0.0244,
+          "Full_kl": 0.2127,
+          "score_response": -0.2056
+        }
+      ]
+    },
+    {
+      "split": "fit",
+      "depth": 3,
+      "K": 1,
+      "task_type": "pick_cool_then_place_in_recep",
+      "rewards": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "first_progress": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "k0": [
+        {
+          "leaf": 0,
+          "R": 1,
+          "prog": true,
+          "Action_dir": -1.3209,
+          "Thought_dir": -1.1224,
+          "Full_dir": -1.1606,
+          "Action_kl": 1.2729,
+          "Full_kl": 1.0137,
+          "score_response": -0.7332
+        },
+        {
+          "leaf": 1,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -1.016,
+          "Thought_dir": -0.879,
+          "Full_dir": -0.9035,
+          "Action_kl": 0.9318,
+          "Full_kl": 0.8759,
+          "score_response": -0.7078
+        },
+        {
+          "leaf": 2,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -1.2991,
+          "Thought_dir": -0.6227,
+          "Full_dir": -0.7636,
+          "Action_kl": 1.2829,
+          "Full_kl": 0.7249,
+          "score_response": -0.7131
+        },
+        {
+          "leaf": 3,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -1.119,
+          "Thought_dir": -0.799,
+          "Full_dir": -0.8561,
+          "Action_kl": 1.0562,
+          "Full_kl": 0.8925,
+          "score_response": -0.6709
+        }
+      ]
+    },
+    {
+      "split": "fit",
+      "depth": 0,
+      "K": 1,
+      "task_type": "pick_cool_then_place_in_recep",
+      "rewards": [
+        0,
+        0,
+        1,
+        0
+      ],
+      "first_progress": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "k0": [
+        {
+          "leaf": 0,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -1.104,
+          "Thought_dir": -0.4477,
+          "Full_dir": -0.5727,
+          "Action_kl": 1.0781,
+          "Full_kl": 0.5737,
+          "score_response": -0.5675
+        },
+        {
+          "leaf": 1,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -1.104,
+          "Thought_dir": -0.4477,
+          "Full_dir": -0.5727,
+          "Action_kl": 1.0781,
+          "Full_kl": 0.5737,
+          "score_response": -0.5675
+        },
+        {
+          "leaf": 2,
+          "R": 1,
+          "prog": true,
+          "Action_dir": -1.104,
+          "Thought_dir": -0.4477,
+          "Full_dir": -0.5727,
+          "Action_kl": 1.0781,
+          "Full_kl": 0.5737,
+          "score_response": -0.5675
+        },
+        {
+          "leaf": 3,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -1.2156,
+          "Thought_dir": -0.4477,
+          "Full_dir": -0.5939,
+          "Action_kl": 1.1876,
+          "Full_kl": 0.5945,
+          "score_response": -0.4888
+        }
+      ]
+    },
+    {
+      "split": "fit",
+      "depth": 0,
+      "K": 1,
+      "task_type": "pick_and_place_simple",
+      "rewards": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "first_progress": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "k0": [
+        {
+          "leaf": 0,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -0.0021,
+          "Thought_dir": -0.5267,
+          "Full_dir": -0.3653,
+          "Action_kl": 0.0021,
+          "Full_kl": 0.3488,
+          "score_response": -0.4036
+        },
+        {
+          "leaf": 1,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -0.0062,
+          "Thought_dir": -0.9462,
+          "Full_dir": -0.6454,
+          "Action_kl": 0.006,
+          "Full_kl": 0.5046,
+          "score_response": -0.5436
+        },
+        {
+          "leaf": 2,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -0.0062,
+          "Thought_dir": -0.9462,
+          "Full_dir": -0.6454,
+          "Action_kl": 0.006,
+          "Full_kl": 0.5046,
+          "score_response": -0.5436
+        },
+        {
+          "leaf": 3,
+          "R": 1,
+          "prog": true,
+          "Action_dir": -0.0062,
+          "Thought_dir": -0.9462,
+          "Full_dir": -0.6454,
+          "Action_kl": 0.006,
+          "Full_kl": 0.5046,
+          "score_response": -0.5436
+        }
+      ]
+    },
+    {
+      "split": "heldout",
+      "depth": 2,
+      "K": 2,
+      "task_type": "pick_cool_then_place_in_recep",
+      "rewards": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "first_progress": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "k0": [
+        {
+          "leaf": 0,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -0.0248,
+          "Thought_dir": -0.8457,
+          "Full_dir": -0.7029,
+          "Action_kl": 0.0207,
+          "Full_kl": 0.6667,
+          "score_response": -0.6082
+        },
+        {
+          "leaf": 1,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -0.0983,
+          "Thought_dir": -0.5766,
+          "Full_dir": -0.4855,
+          "Action_kl": 0.0962,
+          "Full_kl": 0.4978,
+          "score_response": -0.4136
+        },
+        {
+          "leaf": 2,
+          "R": 1,
+          "prog": true,
+          "Action_dir": -0.0983,
+          "Thought_dir": -0.5766,
+          "Full_dir": -0.4855,
+          "Action_kl": 0.0962,
+          "Full_kl": 0.4978,
+          "score_response": -0.4136
+        },
+        {
+          "leaf": 3,
+          "R": 1,
+          "prog": true,
+          "Action_dir": -0.0983,
+          "Thought_dir": -0.5766,
+          "Full_dir": -0.4855,
+          "Action_kl": 0.0962,
+          "Full_kl": 0.4978,
+          "score_response": -0.4136
+        }
+      ]
+    },
+    {
+      "split": "heldout",
+      "depth": 3,
+      "K": 3,
+      "task_type": "pick_and_place_simple",
+      "rewards": [
+        1,
+        1,
+        1,
+        0
+      ],
+      "first_progress": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "k0": [
+        {
+          "leaf": 0,
+          "R": 1,
+          "prog": true,
+          "Action_dir": -0.0101,
+          "Thought_dir": -0.7579,
+          "Full_dir": -0.5442,
+          "Action_kl": 0.0083,
+          "Full_kl": 0.3085,
+          "score_response": -0.4405
+        },
+        {
+          "leaf": 1,
+          "R": 1,
+          "prog": true,
+          "Action_dir": -0.0101,
+          "Thought_dir": -0.7579,
+          "Full_dir": -0.5442,
+          "Action_kl": 0.0083,
+          "Full_kl": 0.3085,
+          "score_response": -0.4405
+        },
+        {
+          "leaf": 2,
+          "R": 1,
+          "prog": true,
+          "Action_dir": -0.1249,
+          "Thought_dir": -0.4336,
+          "Full_dir": -0.3428,
+          "Action_kl": 0.1202,
+          "Full_kl": 0.848,
+          "score_response": -0.2784
+        },
+        {
+          "leaf": 3,
+          "R": 0,
+          "prog": false,
+          "Action_dir": null,
+          "Thought_dir": -1.3338,
+          "Full_dir": -1.3338,
+          "Action_kl": null,
+          "Full_kl": 1.3376,
+          "score_response": -1.1489
+        }
+      ]
+    },
+    {
+      "split": "heldout",
+      "depth": 3,
+      "K": 2,
+      "task_type": "pick_cool_then_place_in_recep",
+      "rewards": [
+        0,
+        1,
+        1,
+        0
+      ],
+      "first_progress": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "k0": [
+        {
+          "leaf": 0,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -0.0179,
+          "Thought_dir": -0.3174,
+          "Full_dir": -0.2293,
+          "Action_kl": 0.0179,
+          "Full_kl": 0.2282,
+          "score_response": -0.314
+        },
+        {
+          "leaf": 1,
+          "R": 1,
+          "prog": true,
+          "Action_dir": -0.0179,
+          "Thought_dir": -0.3174,
+          "Full_dir": -0.2293,
+          "Action_kl": 0.0179,
+          "Full_kl": 0.2282,
+          "score_response": -0.314
+        },
+        {
+          "leaf": 2,
+          "R": 1,
+          "prog": true,
+          "Action_dir": -0.0179,
+          "Thought_dir": -0.3174,
+          "Full_dir": -0.2293,
+          "Action_kl": 0.0179,
+          "Full_kl": 0.2282,
+          "score_response": -0.314
+        },
+        {
+          "leaf": 3,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -0.0179,
+          "Thought_dir": -0.3174,
+          "Full_dir": -0.2293,
+          "Action_kl": 0.0179,
+          "Full_kl": 0.2282,
+          "score_response": -0.314
+        }
+      ]
+    },
+    {
+      "split": "heldout",
+      "depth": 3,
+      "K": 1,
+      "task_type": "pick_heat_then_place_in_recep",
+      "rewards": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "first_progress": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "k0": [
+        {
+          "leaf": 0,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -2.0331,
+          "Thought_dir": -0.536,
+          "Full_dir": -0.8354,
+          "Action_kl": 1.8597,
+          "Full_kl": 0.8255,
+          "score_response": -0.6531
+        },
+        {
+          "leaf": 1,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -1.6773,
+          "Thought_dir": -0.6397,
+          "Full_dir": -0.8319,
+          "Action_kl": 1.4083,
+          "Full_kl": 0.7446,
+          "score_response": -0.6606
+        },
+        {
+          "leaf": 2,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -2.0331,
+          "Thought_dir": -0.536,
+          "Full_dir": -0.8354,
+          "Action_kl": 1.8597,
+          "Full_kl": 0.8255,
+          "score_response": -0.6531
+        },
+        {
+          "leaf": 3,
+          "R": 1,
+          "prog": true,
+          "Action_dir": -2.0331,
+          "Thought_dir": -0.536,
+          "Full_dir": -0.8354,
+          "Action_kl": 1.8597,
+          "Full_kl": 0.8255,
+          "score_response": -0.6531
+        }
+      ]
+    },
+    {
+      "split": "heldout",
+      "depth": 15,
+      "K": 1,
+      "task_type": "pick_cool_then_place_in_recep",
+      "rewards": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "first_progress": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "k0": [
+        {
+          "leaf": 0,
+          "R": 1,
+          "prog": true,
+          "Action_dir": -0.0,
+          "Thought_dir": -0.0262,
+          "Full_dir": -0.0216,
+          "Action_kl": 0.0,
+          "Full_kl": 0.0216,
+          "score_response": -0.0148
+        },
+        {
+          "leaf": 1,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -0.0,
+          "Thought_dir": -0.0262,
+          "Full_dir": -0.0216,
+          "Action_kl": 0.0,
+          "Full_kl": 0.0216,
+          "score_response": -0.0148
+        },
+        {
+          "leaf": 2,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -0.0,
+          "Thought_dir": -0.0262,
+          "Full_dir": -0.0216,
+          "Action_kl": 0.0,
+          "Full_kl": 0.0216,
+          "score_response": -0.0148
+        },
+        {
+          "leaf": 3,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -0.0,
+          "Thought_dir": -0.0262,
+          "Full_dir": -0.0216,
+          "Action_kl": 0.0,
+          "Full_kl": 0.0216,
+          "score_response": -0.0148
+        }
+      ]
+    },
+    {
+      "split": "heldout",
+      "depth": 0,
+      "K": 2,
+      "task_type": "look_at_obj_in_light",
+      "rewards": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "first_progress": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "k0": [
+        {
+          "leaf": 0,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -0.0006,
+          "Thought_dir": -0.5919,
+          "Full_dir": -0.4674,
+          "Action_kl": 0.0006,
+          "Full_kl": 0.4852,
+          "score_response": -0.4559
+        },
+        {
+          "leaf": 1,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -0.0006,
+          "Thought_dir": -0.5919,
+          "Full_dir": -0.4674,
+          "Action_kl": 0.0006,
+          "Full_kl": 0.4852,
+          "score_response": -0.4559
+        },
+        {
+          "leaf": 2,
+          "R": 1,
+          "prog": true,
+          "Action_dir": 0.0,
+          "Thought_dir": -1.2312,
+          "Full_dir": -0.985,
+          "Action_kl": 0.0,
+          "Full_kl": 0.6914,
+          "score_response": -0.7058
+        },
+        {
+          "leaf": 3,
+          "R": 1,
+          "prog": true,
+          "Action_dir": -0.0006,
+          "Thought_dir": -0.5919,
+          "Full_dir": -0.4675,
+          "Action_kl": 0.0006,
+          "Full_kl": 0.4852,
+          "score_response": -0.3415
+        }
+      ]
+    },
+    {
+      "split": "heldout",
+      "depth": 4,
+      "K": 1,
+      "task_type": "pick_cool_then_place_in_recep",
+      "rewards": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "first_progress": [
+        true,
+        true,
+        false,
+        true
+      ],
+      "k0": [
+        {
+          "leaf": 0,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -0.181,
+          "Thought_dir": -0.4029,
+          "Full_dir": -0.3475,
+          "Action_kl": 0.159,
+          "Full_kl": 0.3845,
+          "score_response": -0.2105
+        },
+        {
+          "leaf": 1,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -0.3996,
+          "Thought_dir": -0.2273,
+          "Full_dir": -0.2683,
+          "Action_kl": 0.3671,
+          "Full_kl": 0.2333,
+          "score_response": -0.3444
+        },
+        {
+          "leaf": 2,
+          "R": 0,
+          "prog": false,
+          "Action_dir": null,
+          "Thought_dir": -0.2799,
+          "Full_dir": -0.2799,
+          "Action_kl": null,
+          "Full_kl": 0.2623,
+          "score_response": -0.361
+        },
+        {
+          "leaf": 3,
+          "R": 1,
+          "prog": true,
+          "Action_dir": -0.181,
+          "Thought_dir": -0.4029,
+          "Full_dir": -0.3475,
+          "Action_kl": 0.159,
+          "Full_kl": 0.3845,
+          "score_response": -0.2105
+        }
+      ]
+    },
+    {
+      "split": "heldout",
+      "depth": 4,
+      "K": 1,
+      "task_type": "pick_clean_then_place_in_recep",
+      "rewards": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "first_progress": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "k0": [
+        {
+          "leaf": 0,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -0.0504,
+          "Thought_dir": -1.0596,
+          "Full_dir": -0.7905,
+          "Action_kl": 0.0504,
+          "Full_kl": 1.1921,
+          "score_response": -0.5184
+        },
+        {
+          "leaf": 1,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -0.0504,
+          "Thought_dir": -1.1425,
+          "Full_dir": -0.8513,
+          "Action_kl": 0.0504,
+          "Full_kl": 0.5067,
+          "score_response": -0.5577
+        },
+        {
+          "leaf": 2,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -0.0504,
+          "Thought_dir": -1.0596,
+          "Full_dir": -0.7905,
+          "Action_kl": 0.0504,
+          "Full_kl": 1.1921,
+          "score_response": -0.5184
+        },
+        {
+          "leaf": 3,
+          "R": 1,
+          "prog": true,
+          "Action_dir": -0.0504,
+          "Thought_dir": -1.1425,
+          "Full_dir": -0.8513,
+          "Action_kl": 0.0504,
+          "Full_kl": 0.5067,
+          "score_response": -0.5577
+        }
+      ]
+    },
+    {
+      "split": "heldout",
+      "depth": 0,
+      "K": 1,
+      "task_type": "pick_and_place_simple",
+      "rewards": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "first_progress": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "k0": [
+        {
+          "leaf": 0,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -0.0081,
+          "Thought_dir": -1.0421,
+          "Full_dir": -0.7836,
+          "Action_kl": 0.0035,
+          "Full_kl": 0.7796,
+          "score_response": -0.6601
+        },
+        {
+          "leaf": 1,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -0.0081,
+          "Thought_dir": -1.0421,
+          "Full_dir": -0.7836,
+          "Action_kl": 0.0035,
+          "Full_kl": 0.7796,
+          "score_response": -0.6601
+        },
+        {
+          "leaf": 2,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -0.0081,
+          "Thought_dir": -1.0421,
+          "Full_dir": -0.7836,
+          "Action_kl": 0.0035,
+          "Full_kl": 0.7796,
+          "score_response": -0.6601
+        },
+        {
+          "leaf": 3,
+          "R": 1,
+          "prog": true,
+          "Action_dir": -0.0011,
+          "Thought_dir": -1.0421,
+          "Full_dir": -0.7819,
+          "Action_kl": 0.004,
+          "Full_kl": 0.7797,
+          "score_response": -0.771
+        }
+      ]
+    },
+    {
+      "split": "heldout",
+      "depth": 6,
+      "K": 2,
+      "task_type": "pick_cool_then_place_in_recep",
+      "rewards": [
+        1,
+        0,
+        1,
+        0
+      ],
+      "first_progress": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "k0": [
+        {
+          "leaf": 0,
+          "R": 1,
+          "prog": true,
+          "Action_dir": -0.0012,
+          "Thought_dir": -0.7052,
+          "Full_dir": -0.4537,
+          "Action_kl": 0.0012,
+          "Full_kl": 0.4539,
+          "score_response": -0.3509
+        },
+        {
+          "leaf": 1,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -0.0012,
+          "Thought_dir": -0.7052,
+          "Full_dir": -0.4537,
+          "Action_kl": 0.0012,
+          "Full_kl": 0.4539,
+          "score_response": -0.3509
+        },
+        {
+          "leaf": 2,
+          "R": 1,
+          "prog": true,
+          "Action_dir": -0.0012,
+          "Thought_dir": -0.7052,
+          "Full_dir": -0.4537,
+          "Action_kl": 0.0012,
+          "Full_kl": 0.4539,
+          "score_response": -0.3509
+        },
+        {
+          "leaf": 3,
+          "R": 0,
+          "prog": true,
+          "Action_dir": -0.0012,
+          "Thought_dir": -0.7052,
+          "Full_dir": -0.4537,
+          "Action_kl": 0.0012,
+          "Full_kl": 0.4539,
+          "score_response": -0.3509
+        }
+      ]
+    }
+  ],
+  "progress_forests": [
+    {
+      "split": "fit",
+      "depth": 6,
+      "task_type": "pick_clean_then_place_in_recep",
+      "first_progress": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "K": 0,
+      "Action": 1.0,
+      "Thought": 0.0,
+      "Full": 0.0
+    },
+    {
+      "split": "fit",
+      "depth": 8,
+      "task_type": "pick_clean_then_place_in_recep",
+      "first_progress": [
+        false,
+        true,
+        false,
+        true
+      ],
+      "K": 0,
+      "Action": 1.0,
+      "Thought": 0.5,
+      "Full": 0.5
+    },
+    {
+      "split": "fit",
+      "depth": 25,
+      "task_type": "pick_cool_then_place_in_recep",
+      "first_progress": [
+        false,
+        true,
+        false,
+        false
+      ],
+      "K": 0,
+      "Action": 1.0,
+      "Thought": 0.0,
+      "Full": 0.0
+    },
+    {
+      "split": "heldout",
+      "depth": 10,
+      "task_type": "pick_and_place_simple",
+      "first_progress": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "K": 0,
+      "Action": 1.0,
+      "Thought": 0.5,
+      "Full": 1.0
+    },
+    {
+      "split": "heldout",
+      "depth": 9,
+      "task_type": "pick_clean_then_place_in_recep",
+      "first_progress": [
+        false,
+        true,
+        true,
+        false
+      ],
+      "K": 0,
+      "Action": 1.0,
+      "Thought": 0.0,
+      "Full": 0.5
+    },
+    {
+      "split": "heldout",
+      "depth": 3,
+      "task_type": "pick_and_place_simple",
+      "first_progress": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "K": 3,
+      "Thought": 1.0,
+      "Full": 1.0
+    },
+    {
+      "split": "heldout",
+      "depth": 0,
+      "task_type": "pick_clean_then_place_in_recep",
+      "first_progress": [
+        true,
+        true,
+        false,
+        true
+      ],
+      "K": 0,
+      "Thought": 1.0,
+      "Full": 1.0
+    },
+    {
+      "split": "heldout",
+      "depth": 9,
+      "task_type": "pick_cool_then_place_in_recep",
+      "first_progress": [
+        true,
+        false,
+        false,
+        false
+      ],
+      "K": 0,
+      "Thought": 0.0,
+      "Full": 0.0
+    },
+    {
+      "split": "heldout",
+      "depth": 1,
+      "task_type": "pick_heat_then_place_in_recep",
+      "first_progress": [
+        true,
+        false,
+        true,
+        true
+      ],
+      "K": 0,
+      "Thought": 0.6666666666666666,
+      "Full": 0.6666666666666666
+    },
+    {
+      "split": "heldout",
+      "depth": 4,
+      "task_type": "pick_cool_then_place_in_recep",
+      "first_progress": [
+        true,
+        true,
+        false,
+        true
+      ],
+      "K": 1,
+      "Thought": 0.3333333333333333,
+      "Full": 0.3333333333333333
+    },
+    {
+      "split": "heldout",
+      "depth": 6,
+      "task_type": "pick_clean_then_place_in_recep",
+      "first_progress": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "K": 0,
+      "Action": 1.0,
+      "Thought": 0.375,
+      "Full": 0.5
+    }
+  ]
+}

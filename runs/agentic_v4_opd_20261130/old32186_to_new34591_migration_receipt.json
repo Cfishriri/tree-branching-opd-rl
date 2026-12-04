@@ -1,0 +1,125 @@
+{
+  "completed_at_beijing": "2026-12-02T14:54:28+08:00",
+  "source_server": {
+    "ssh_port": 32186,
+    "root": "/root/blockdata/w2s_mvp"
+  },
+  "destination_server": {
+    "ssh_port": 34591,
+    "root": "/root/data2/w2s_mvp/migrated_from_old_32186_20261202"
+  },
+  "phase1_note": "Completed in prior step: 14 recent runs + 9 metadata/releases paths, 102.66 MiB compressed, src_rc=0, dst_rc=0",
+  "phase2": {
+    "label": "phase2_earlier_runs",
+    "paths": [
+      "runs/dual_g2_cpu_20261126_v1",
+      "runs/frozen_math_scorer_20261126_v1",
+      "runs/frozen_math_scorer_cpu_20261126_v1",
+      "runs/g2_boundary_extension_20261126_v1",
+      "runs/g2_dual_20261126_v1",
+      "runs/g2_extension_adjudicator_cpu_20261126_v2",
+      "runs/g2_extension_adjudicator_cpu_20261126_v3",
+      "runs/g2_extension_cpu_20261126_v1",
+      "runs/gpu0_bf16_eager_20261126_v1",
+      "runs/gpu0_fp32_audit_20261126_v1",
+      "runs/gpu1_hard_math_20261126_v1",
+      "runs/hard_math_gates_20261126_old_v2",
+      "runs/hard_math_rl_utility_20261126_v1",
+      "runs/hard_math_rl_utility_20261126_v2",
+      "runs/hard_math_rl_utility_cpu_20261126_v1",
+      "runs/hard_math_rl_utility_cpu_20261126_v2",
+      "runs/logprob_bridge_cpu_20261126_v1",
+      "runs/logprob_bridge_pair_20261126_v1",
+      "runs/old_cpu_20261126_v1",
+      "runs/old_cpu_20261126_v2",
+      "runs/reward_ablation_20261126_v1",
+      "runs/utility_heads_20261126_v1"
+    ],
+    "bytes_transferred_compressed": 357682656,
+    "elapsed_sec": 320.23,
+    "src_rc": 0,
+    "dst_rc": 0,
+    "src_stderr": "",
+    "dst_stderr": ""
+  },
+  "m1_refresh": {
+    "label": "refresh_M1_snapshot",
+    "paths": [
+      "runs/v41_fullresp_lam012_old_20261202_010414/stage1_M1"
+    ],
+    "bytes_transferred_compressed": 28411811,
+    "elapsed_sec": 23.69,
+    "src_rc": 0,
+    "dst_rc": 0,
+    "src_stderr": "",
+    "dst_stderr": ""
+  },
+  "live_m1_status_on_old": "47 /root/blockdata/w2s_mvp/runs/v41_fullresp_lam012_old_20261202_010414/stage1_M1/metrics.jsonl\n 593035 Rsl     05:28:35 /root/blockdata/w2s_mvp/.venv-agentic/bin/python-agentic-v41-old -m w2s.agentic_v4_opd.trainer --plan /root/blockdata/w2s_mvp/runs/v41_fullresp_lam012_old_20261202_010414/frozen_plan.json --stage stage1_arm --output /root/blockdata/w2s_mvp/runs/v41_fullresp_lam012_old_20261202_010414/stage1_M1 --arm M1",
+  "verification": {
+    "total_src_files": 3386,
+    "total_dst_files": 3386,
+    "exact_sha256_matched": 3385,
+    "live_in_progress_changed": [
+      {
+        "path": "runs/v41_fullresp_lam012_old_20261202_010414/stage1_M1.log",
+        "src_size": 20318,
+        "dst_size": 19961
+      }
+    ],
+    "immutable_mismatched": [],
+    "missing_in_dst": []
+  },
+  "key_v41_artifacts": {
+    "runs/v41_fullresp_lam012_old_20261202_010414/stage1_M2/eval.json": {
+      "matched": true,
+      "size": 108920,
+      "sha256": "c7b67ff51bdfb80d3c569f62caf20671bbf0b4cec7164f8060763577e7b1fd78"
+    },
+    "runs/v41_fullresp_lam012_old_20261202_010414/stage1_M2/status.json": {
+      "matched": true,
+      "size": 5199,
+      "sha256": "44799cf59616aab4e39a0f764c8aee0c7fee6dadd46b7ab87c19dbb29ec947f2"
+    },
+    "runs/v41_fullresp_lam012_old_20261202_010414/stage1_M2/metrics.jsonl": {
+      "matched": true,
+      "size": 266912,
+      "sha256": "e46b7b9fd590729d3d2592abd62760620a3987f86eb6ce8be5bd9d97a528d5c0"
+    },
+    "runs/v41_fullresp_lam012_old_20261202_010414/stage1_M2/final_adapter/adapter_model.safetensors": {
+      "matched": true,
+      "size": 30690184,
+      "sha256": "dca904a056c63a22cead219458e7d193fe5213283942401b71d5f15631ac8f8e"
+    },
+    "runs/v41_fullresp_old_20261201_203636/stage1_B0/eval.json": {
+      "matched": true,
+      "size": 108902,
+      "sha256": "88c6cfb94500c4c522c213066153b0822ddcca2a239a9a8c640c81709b888b12"
+    },
+    "runs/v41_fullresp_old_20261201_203636/stage1_B0/status.json": {
+      "matched": true,
+      "size": 5549,
+      "sha256": "d973351481af66abbd2d50c16316e36c4d93c2c849c85901ede92c8c47eee119"
+    },
+    "runs/v41_fullresp_old_20261201_203636/stage1_B0/metrics.jsonl": {
+      "matched": true,
+      "size": 35008,
+      "sha256": "723f2dbfa4707ef163d34649ae2f745b032430a017d3c43095a1c5762e25f4c8"
+    },
+    "runs/v41_fullresp_old_20261201_203636/stage1_B0/final_adapter/adapter_model.safetensors": {
+      "matched": true,
+      "size": 30690184,
+      "sha256": "62cfbb62809924ee6a930bc8cab4287e7d8b46b17c12fd001026ae9ce9c532a4"
+    },
+    "runs/v41_dual_old_20261201_161754_parallel/init_eval/init_eval.json": {
+      "matched": true,
+      "size": 108927,
+      "sha256": "a5dfffe8a2a1763346b72452199fae6d8bfff3319aa2d8fca06db03ab6f1e23c"
+    },
+    "runs/v41_dual_old_20261201_161754/stage0/stage0_report.json": {
+      "matched": false,
+      "size": null,
+      "sha256": null
+    }
+  },
+  "dest_disk_summary": "834M\t/root/data2/w2s_mvp/migrated_from_old_32186_20261202\n4.0K\t/root/data2/w2s_mvp/migrated_from_old_32186_20261202/config\n5.9M\t/root/data2/w2s_mvp/migrated_from_old_32186_20261202/data\n1.7M\t/root/data2/w2s_mvp/migrated_from_old_32186_20261202/deployment\n12K\t/root/data2/w2s_mvp/migrated_from_old_32186_20261202/docs\n9.4M\t/root/data2/w2s_mvp/migrated_from_old_32186_20261202/releases\n817M\t/root/data2/w2s_mvp/migrated_from_old_32186_20261202/runs\n4.0K\t/root/data2/w2s_mvp/migrated_from_old_32186_20261202/STATE.md\nFilesystem                                                               Size  Used Avail Use% Mounted on\n10.2.23.112@o2ib1:10.2.23.116@o2ib1:/kafa01/prod_cn_huabei1_shared_nvme  1.0T  850G  175G  83% /root/data2"
+}

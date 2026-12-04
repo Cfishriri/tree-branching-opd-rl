@@ -30,9 +30,12 @@ def validate_inherited(root, uuid):
         raise RuntimeError('Inherited GPU lock path mismatch')
     if int(env['W2S_QUEUE_PARENT_PID']) != os.getppid():
         raise RuntimeError('Inherited lock parent PID mismatch')
+    queue_name = env.get('W2S_QUEUE_LOCK_NAME', 'queue.lock')
+    if queue_name not in ('queue.lock', 'queue_v41_lam012.lock'):
+        raise RuntimeError('Unsupported inherited queue lock name')
     descriptors = []
     for key, path in [('W2S_QUEUE_HELD_GPU_LOCK_FD', expected),
-                      ('W2S_QUEUE_HELD_QUEUE_LOCK_FD', root / 'deployment/locks/queue.lock')]:
+                      ('W2S_QUEUE_HELD_QUEUE_LOCK_FD', root / 'deployment/locks' / queue_name)]:
         fd = int(env[key])
         actual, named = os.fstat(fd), path.stat()
         if not stat.S_ISREG(actual.st_mode) or (actual.st_dev, actual.st_ino) != (named.st_dev, named.st_ino):

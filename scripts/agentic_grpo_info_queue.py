@@ -13,16 +13,20 @@ import threading
 import time
 
 from scripts.agentic_mve_queue import check_assets, execution_env, is_idle, PATH_ENV
-from w2s.agentic_grpo_info.protocol import Config, digest, file_sha, stage_config
+from w2s.agentic_grpo_info.protocol import Config, COMPARISONS, CORE_ARMS, MECHANISM_ARMS, PROTOCOL_VERSION, digest, file_sha, stage_config
 from w2s.agentic_grpo_info.runner import job_units, load_tasks, merge_stage, read
 from w2s.gate_queue import ENV_KEYS, queue_lock, within
 from w2s.gpu_queue import IdleGate, atomic_json, query_gpus
 
 def check_plan(plan,*,local_test=False):
-    if plan.get("protocol")!="agentic_grpo_info_v1" or plan.get("schema_version")!=1 or bool(plan.get("local_test"))!=local_test:
+    if plan.get("protocol")!=PROTOCOL_VERSION or plan.get("schema_version")!=1 or bool(plan.get("local_test"))!=local_test:
         raise ValueError("Protocol/schema/mode mismatch")
     stage=plan["stage"]; stage_config(stage); Config(**plan.get("config",{}))
-    if plan.get("auto_main",False) is not False: raise ValueError("Main may never auto-follow Pilot")
+    if plan.get("auto_main") is not False: raise ValueError("Main may never auto-follow Pilot")
+    if plan.get('comparisons')!=[list(pair) for pair in COMPARISONS] or len(COMPARISONS)!=14:
+        raise ValueError('Frozen 14-comparison Holm family required')
+    if plan.get('config',{}).get('c_max')!=19200 or plan.get('config',{}).get('protocol_version')!=PROTOCOL_VERSION:
+        raise ValueError('Explicit V1.1 budget/version required')
     root=Path(plan["working_dir"]).resolve(); code=within(plan["code_dir"],root)
     run=within(plan["run_dir"],root/"runs"); state=within(plan["state_dir"],run)
     if not Path(plan["working_dir"]).is_absolute() or not root.is_dir() or run==root/"runs" or state==run: raise ValueError("Independent absolute paths required")
@@ -85,7 +89,7 @@ def estimate(plan,workers):
     spec=stage_config(plan["stage"]); speed=plan.get("estimated_tokens_per_second",32.4)
     if speed<=0: raise ValueError("Positive throughput estimate required")
     # Pilot includes mechanism upper caps and separately billed references.
-    decode=spec["b_cap"]*spec["repeats"]*(10 if spec["mechanisms"] else 6)
+    decode=spec["b_cap"]*spec["repeats"]*(len(CORE_ARMS)+len(MECHANISM_ARMS) if spec["mechanisms"] else len(CORE_ARMS))
     reference=spec["tasks"]*2*8*4*50*40
     base=(decode+reference)/speed/workers
     seconds=[base+600,base*2+1800]

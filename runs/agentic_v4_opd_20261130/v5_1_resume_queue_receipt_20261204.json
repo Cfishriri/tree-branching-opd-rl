@@ -1,0 +1,249 @@
+{
+  "before_gpu_processes": {
+    "43781": {
+      "mib": 74504,
+      "name": "VLLM::EngineCore",
+      "start_ticks": 274705967,
+      "uuid": "GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7"
+    },
+    "52127": {
+      "mib": 15752,
+      "name": "python3",
+      "start_ticks": 272470278,
+      "uuid": "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c"
+    },
+    "7785": {
+      "mib": 15752,
+      "name": "python3",
+      "start_ticks": 272715624,
+      "uuid": "GPU-34c88f6b-c903-1130-23d0-91735daf479c"
+    }
+  },
+  "configured_stage1": {
+    "retry": false,
+    "stage0_gate_override_by_user": true,
+    "standalone_eval_batch_size": 1,
+    "train_gen_tokens_per_arm": 150000,
+    "valid_seen": 140,
+    "valid_unseen": 134
+  },
+  "detached_session_id": 44551,
+  "expected_runtime_after_dispatch": {
+    "basis": "User-specified planning estimates; resume throughput unmeasured",
+    "phase2_minutes": [
+      15,
+      20
+    ],
+    "queue_wait_included": false,
+    "stage1_hours": [
+      4,
+      7
+    ],
+    "timezone": "Asia/Shanghai",
+    "total_from_dispatch_minutes": [
+      255,
+      440
+    ]
+  },
+  "external_gpu_processes_after": {
+    "43781": {
+      "mib": 74504,
+      "name": "VLLM::EngineCore",
+      "start_ticks": 274705967,
+      "uuid": "GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7"
+    },
+    "44544": {
+      "mib": 73808,
+      "name": "VLLM::EngineCore",
+      "start_ticks": 274714360,
+      "uuid": "GPU-ae212387-94cc-b493-b854-9d73b3d55476"
+    },
+    "52127": {
+      "mib": 15752,
+      "name": "python3",
+      "start_ticks": 272470278,
+      "uuid": "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c"
+    },
+    "7785": {
+      "mib": 15752,
+      "name": "python3",
+      "start_ticks": 272715624,
+      "uuid": "GPU-34c88f6b-c903-1130-23d0-91735daf479c"
+    }
+  },
+  "external_process_verification": {
+    "no_external_processes_signaled": true,
+    "pids_first_observed_after_launch": [
+      "44544"
+    ],
+    "pids_present_in_both_snapshots": [
+      "7785",
+      "43781",
+      "52127"
+    ],
+    "task_example_pids_absent_from_launch_and_verification": [
+      "591",
+      "23559",
+      "23129",
+      "59089"
+    ]
+  },
+  "external_processes_same_identity": {
+    "43781": {
+      "mib": 74504,
+      "name": "VLLM::EngineCore",
+      "start_ticks": 274705967,
+      "uuid": "GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7"
+    },
+    "52127": {
+      "mib": 15752,
+      "name": "python3",
+      "start_ticks": 272470278,
+      "uuid": "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c"
+    },
+    "7785": {
+      "mib": 15752,
+      "name": "python3",
+      "start_ticks": 272715624,
+      "uuid": "GPU-34c88f6b-c903-1130-23d0-91735daf479c"
+    }
+  },
+  "historical_files_sha256": {
+    "STOP": "c6b93668464e503d5ecf2bf0ba6cb8844dd5393324a1999f0fcad6cec42c0fe2",
+    "batched_parity_part0.json": "d00813c0c22e610a57895a77e530e48ba88446cb47f58c62e30fd7fd23305db8",
+    "batched_parity_part1.json": "f0932e84c783d215668e66bca37979df4b1c6b99d899fe0070b3553560b9764e",
+    "config.json": "e4c431652a3a2cd750772bc372a32a27993c33b45c7f3bfc87ae69414a64594f",
+    "first_failure.json": "8e66ca706af27594f206fa361845fb569a513911a5772ac221f3cf3cc2cebf95",
+    "launch_intake.json": "3793f6ed88f4cf48a791c7272bf7301d28bd71a5523bc23399f7c12b335c538a",
+    "locks.json": "157d2d9946be3f0cdabd8f43a5d6e15b5df0ace5c33b553ddb5716c17edcf4af",
+    "pytest_linux.log": "a44b9fd39c6a6223acaa801114e58c655e0f5ac49e099b46033dda7dfa9b0f5d",
+    "relay_status.json": "7fa8c79b76cc0333b17fd863636cec3b1e220b2893cc3881d98d2c3496e66e01",
+    "rollout_0.log": "765829c6d66e402f4735fd5068c12c54f2732087ec96b50f32fd4ea1984baed6",
+    "rollout_1.log": "55da9d2641d4500d8671ff6144d92ab1b613d56f99c0bd635d894ebb893a5f54",
+    "rollout_done_part0.json": "26841d47e9511a7253e2a8755161608ff579705304d8ac5403d8ac3dc5717b7f",
+    "rollout_done_part1.json": "7b882b6676c88d09147b9a3d801f61b33762a76e5de10336ac476c9fd9c98554",
+    "rollout_progress_part0.json": "26841d47e9511a7253e2a8755161608ff579705304d8ac5403d8ac3dc5717b7f",
+    "rollout_progress_part1.json": "7b882b6676c88d09147b9a3d801f61b33762a76e5de10336ac476c9fd9c98554",
+    "rollouts_part0.jsonl": "b8dfd1def85a45a658c895e1773f6dc36856b7da19f4fa3677b9bb54ff8698ae",
+    "rollouts_part1.jsonl": "cc5ca5c93e8025df359272843cbe66dc2d442aadce1561ca8613515cf694309a",
+    "roster.json": "c0ea9caaacde97eb1347fee61cadfa4ad4bb905d1e6f957493d90c9609c9dab2",
+    "stage0_report.json": "cd3e2280461e0a96400e4b6940216b6156b26b3f371ecd7cf4ae3f4be5d5740d",
+    "stage0_verdict.json": "2efb7c8595cc6028c6ae0b620b9d49da61248806db83ff7afb95500eb04d23fb",
+    "supervisor.log": "68caab9229cb4a715927e5d2213e9d8029edd2a9a8df8d855295e9f65896a2ed",
+    "tmp/pytest-of-root/pytest-0/test_freeze_real_train_metadat0/roster.json": "c0ea9caaacde97eb1347fee61cadfa4ad4bb905d1e6f957493d90c9609c9dab2"
+  },
+  "historical_tree_sha256_unchanged": true,
+  "hostname": "cs-c58a3-afbe0-server",
+  "launched_beijing": "2026-12-04T09:56:42+08:00",
+  "linux_pytest": "======================== 11 passed, 1 warning in 3.19s =========================",
+  "phase1_intake": {
+    "calibration_tasks": 12,
+    "diagnostic_tasks": 96,
+    "first_phase": "score",
+    "historical_stop_copied": false,
+    "reused_read_only": true,
+    "score_forests": [
+      51,
+      45
+    ],
+    "score_input_tokens": [
+      15901465,
+      15929403
+    ],
+    "sha256": {
+      "STOP": "c6b93668464e503d5ecf2bf0ba6cb8844dd5393324a1999f0fcad6cec42c0fe2",
+      "batched_parity_part0.json": "d00813c0c22e610a57895a77e530e48ba88446cb47f58c62e30fd7fd23305db8",
+      "batched_parity_part1.json": "f0932e84c783d215668e66bca37979df4b1c6b99d899fe0070b3553560b9764e",
+      "rollout_done_part0.json": "26841d47e9511a7253e2a8755161608ff579705304d8ac5403d8ac3dc5717b7f",
+      "rollout_done_part1.json": "7b882b6676c88d09147b9a3d801f61b33762a76e5de10336ac476c9fd9c98554",
+      "rollouts_part0.jsonl": "b8dfd1def85a45a658c895e1773f6dc36856b7da19f4fa3677b9bb54ff8698ae",
+      "rollouts_part1.jsonl": "cc5ca5c93e8025df359272843cbe66dc2d442aadce1561ca8613515cf694309a",
+      "roster.json": "c0ea9caaacde97eb1347fee61cadfa4ad4bb905d1e6f957493d90c9609c9dab2"
+    },
+    "source": "/root/data2/w2s_mvp/runs/v5_1_32b8b_20261204_015203"
+  },
+  "phase1_intake_manifest": "/root/data2/w2s_mvp/runs/v5_1_32b8b_resume_20261204_095637/phase1_intake.json",
+  "phase2_score_partition": {
+    "roster_order": "source diagnostic order",
+    "scoring_only_min_tokens_per_second_per_gpu_to_hit_phase2_target": [
+      13275,
+      17699
+    ],
+    "teacher_input_tokens": [
+      15901465,
+      15929403
+    ],
+    "token_difference": 27938,
+    "token_difference_percent_of_mean": 0.1755
+  },
+  "pid": 44551,
+  "prelaunch_test_only_reason": "Linux scripts package shadowed the two new test imports before supervisor launch. The verified release imports shared helpers through w2s.agentic_v5_1.",
+  "prelaunch_test_only_runs": [
+    "/root/data2/w2s_mvp/runs/v5_1_32b8b_resume_20261204_095540",
+    "/root/data2/w2s_mvp/runs/v5_1_32b8b_resume_20261204_095610"
+  ],
+  "queue_deadline_beijing": "2026-12-05T09:56:43+08:00",
+  "relay_status": {
+    "gpu_locks_held": [],
+    "inventory": [
+      {
+        "compute_pids": [
+          43781
+        ],
+        "free_mib": 6639,
+        "index": 0,
+        "used_mib": 75280,
+        "util_percent": 77,
+        "uuid": "GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7"
+      },
+      {
+        "compute_pids": [
+          52127
+        ],
+        "free_mib": 65391,
+        "index": 1,
+        "used_mib": 16528,
+        "util_percent": 0,
+        "uuid": "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c"
+      },
+      {
+        "compute_pids": [
+          7785
+        ],
+        "free_mib": 65391,
+        "index": 2,
+        "used_mib": 16528,
+        "util_percent": 0,
+        "uuid": "GPU-34c88f6b-c903-1130-23d0-91735daf479c"
+      },
+      {
+        "compute_pids": [
+          44544
+        ],
+        "free_mib": 76991,
+        "index": 3,
+        "used_mib": 4928,
+        "util_percent": 13,
+        "uuid": "GPU-ae212387-94cc-b493-b854-9d73b3d55476"
+      }
+    ],
+    "phase": "waiting_for_2_gpus",
+    "pid": 44551,
+    "poll_seconds": 10,
+    "queue_deadline_beijing": "2026-12-05T09:56:43+08:00",
+    "retry": false,
+    "stable_uuids": [],
+    "stage0_gate_override_by_user": true,
+    "status": "waiting",
+    "supervisor_gpu_mib": 0,
+    "time_beijing": "2026-12-04T09:56:46+08:00"
+  },
+  "release": "/root/data2/w2s_mvp/releases/v5_1_32b8b_resume_20261204_095637",
+  "release_manifest_sha256": "0752f5b393a209023914c30786870e88ac2d26e3c573e1b8ce6dc27bf1fdd4cd",
+  "run": "/root/data2/w2s_mvp/runs/v5_1_32b8b_resume_20261204_095637",
+  "ssh_port": 34591,
+  "supervisor_alive": true,
+  "supervisor_gpu_mib": 0,
+  "verified_beijing": "2026-12-04T09:56:53+08:00",
+  "windows_pytest": "10 passed, 1 skipped"
+}

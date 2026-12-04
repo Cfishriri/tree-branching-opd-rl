@@ -1,0 +1,46 @@
+{
+  "auto_extend": false,
+  "auto_stage1": false,
+  "holders": [
+    {
+      "deadline_beijing": "2026-12-04T13:25:36.470683+08:00",
+      "index": 0,
+      "pid": 12651,
+      "release_marker": "/root/data2/w2s_mvp/runs/v5_stage0_hold_gpu03_20261203_132536/gpu_0/RELEASE",
+      "uuid": "GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7"
+    },
+    {
+      "deadline_beijing": "2026-12-04T14:10:12.334943+08:00",
+      "index": 1,
+      "pid": 15007,
+      "release_marker": "/root/data2/w2s_mvp/runs/v5_stage0_hold_recovery_20261203_141012/gpu_1/RELEASE",
+      "uuid": "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c"
+    },
+    {
+      "deadline_beijing": "2026-12-04T14:10:12.334943+08:00",
+      "index": 2,
+      "pid": 15008,
+      "release_marker": "/root/data2/w2s_mvp/runs/v5_stage0_hold_recovery_20261203_141012/gpu_2/RELEASE",
+      "uuid": "GPU-34c88f6b-c903-1130-23d0-91735daf479c"
+    },
+    {
+      "deadline_beijing": "2026-12-04T13:25:36.470683+08:00",
+      "index": 3,
+      "pid": 12652,
+      "release_marker": "/root/data2/w2s_mvp/runs/v5_stage0_hold_gpu03_20261203_132536/gpu_3/RELEASE",
+      "uuid": "GPU-ae212387-94cc-b493-b854-9d73b3d55476"
+    }
+  ],
+  "linux_pytest": {
+    "exit_code": 0,
+    "output": ".......                                                                  [100%]\n=============================== warnings summary ===============================\ntests/test_agentic_v5_stage0.py::test_behavior_audit_option_a\n  /root/data2/zhangminyu/miniconda3/envs/zmy-oprd/lib/python3.12/site-packages/torch/cuda/__init__.py:63: FutureWarning: The pynvml package is deprecated. Please install nvidia-ml-py instead. If you did not install pynvml directly, please report this to the maintainers of the package that installed pynvml for you.\n    import pynvml  # type: ignore[import]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n7 passed, 1 warning in 12.35s\n"
+  },
+  "prior_stop": "/root/data2/w2s_mvp/runs/v5_stage0_32b4b_20261203_132852",
+  "protocol_sha": "b13fdc75d39ac17a6641b24227dda6b99262d771aacd91f78e76615f6649ee62",
+  "release": "/root/data2/w2s_mvp/releases/v5_stage0_32b4b_20261203_142936",
+  "release_manifest_sha": "0f15ecb00a679a48088d6048e84cf7aaa4c20aa764f37fc428263d32d7ab4b95",
+  "retry": false,
+  "roster_sha": "db178a92d06bfdebed7e7dc6410c6a395e58039a3833ece727ec9169e8d13165",
+  "run": "/root/data2/w2s_mvp/runs/v5_stage0_32b4b_20261203_142936",
+  "supervisor_started": false
+}

@@ -1,0 +1,316 @@
+{
+  "requested_migrated_paths": [
+    {
+      "path": "/root/data2/w2s_mvp/migrated_from_old_32186_20261202/runs/v41_dual_old_20261201_161754/stage0/stage0_report.json",
+      "present": false,
+      "size_bytes": null
+    },
+    {
+      "path": "/root/data2/w2s_mvp/migrated_from_old_32186_20261202/runs/v41_dual_old_20261201_161754/stage0/status.json",
+      "present": false,
+      "size_bytes": null
+    },
+    {
+      "path": "/root/data2/w2s_mvp/migrated_from_old_32186_20261202/runs/v41_dual_old_20261201_161754/stage0/metrics.jsonl",
+      "present": false,
+      "size_bytes": null
+    }
+  ],
+  "checked_runs": [
+    {
+      "run": "v41_dual_old_20261201_161754",
+      "path": "/root/data2/w2s_mvp/migrated_from_old_32186_20261202/runs/v41_dual_old_20261201_161754",
+      "exists": true,
+      "top_level": [
+        "cpu.log",
+        "cpu_acceptance.json",
+        "failed_draw.json",
+        "frozen_plan.json",
+        "launch.log",
+        "launch.py",
+        "launch_plan.json",
+        "probe.json",
+        "probe.log",
+        "queue_state",
+        "stage0_verify",
+        "stage0_verify.log",
+        "supervisor.log",
+        "supervisor_pid.json"
+      ],
+      "stage0_related_files": [
+        {
+          "path": "/root/data2/w2s_mvp/migrated_from_old_32186_20261202/runs/v41_dual_old_20261201_161754/probe.json",
+          "relative": "probe.json",
+          "size_bytes": 238
+        },
+        {
+          "path": "/root/data2/w2s_mvp/migrated_from_old_32186_20261202/runs/v41_dual_old_20261201_161754/probe.log",
+          "relative": "probe.log",
+          "size_bytes": 1434
+        },
+        {
+          "path": "/root/data2/w2s_mvp/migrated_from_old_32186_20261202/runs/v41_dual_old_20261201_161754/stage0_verify.log",
+          "relative": "stage0_verify.log",
+          "size_bytes": 6155
+        },
+        {
+          "path": "/root/data2/w2s_mvp/migrated_from_old_32186_20261202/runs/v41_dual_old_20261201_161754/stage0_verify/metrics.jsonl",
+          "relative": "stage0_verify/metrics.jsonl",
+          "size_bytes": 27319
+        },
+        {
+          "path": "/root/data2/w2s_mvp/migrated_from_old_32186_20261202/runs/v41_dual_old_20261201_161754/stage0_verify/stage0_report.json",
+          "relative": "stage0_verify/stage0_report.json",
+          "size_bytes": 9861
+        },
+        {
+          "path": "/root/data2/w2s_mvp/migrated_from_old_32186_20261202/runs/v41_dual_old_20261201_161754/stage0_verify/status.json",
+          "relative": "stage0_verify/status.json",
+          "size_bytes": 51
+        }
+      ]
+    },
+    {
+      "run": "agentic_v4_opd_20261201_v1",
+      "path": "/root/data2/w2s_mvp/runs/agentic_v4_opd_20261201_v1",
+      "exists": true,
+      "top_level": [
+        "cpu_acceptance_v4.json",
+        "cpu_lock_fixture",
+        "cpu_pytest.txt",
+        "frozen_plan.json",
+        "launch_plan.json",
+        "queue_state",
+        "stage0_verify",
+        "stage0_verify.log",
+        "supervisor.log",
+        "supervisor_pid.json",
+        "v4_launch_receipt.json"
+      ],
+      "stage0_related_files": [
+        {
+          "path": "/root/data2/w2s_mvp/runs/agentic_v4_opd_20261201_v1/stage0_verify.log",
+          "relative": "stage0_verify.log",
+          "size_bytes": 4686
+        },
+        {
+          "path": "/root/data2/w2s_mvp/runs/agentic_v4_opd_20261201_v1/stage0_verify/status.json",
+          "relative": "stage0_verify/status.json",
+          "size_bytes": 824
+        }
+      ]
+    },
+    {
+      "run": "agentic_v4_opd_20261201_v2",
+      "path": "/root/data2/w2s_mvp/runs/agentic_v4_opd_20261201_v2",
+      "exists": true,
+      "top_level": [
+        "cpu_acceptance_v4.json",
+        "cpu_targeted_tests.txt",
+        "launch_plan.json",
+        "queue_state",
+        "supervisor.log",
+        "supervisor_pid.json",
+        "v4_recovery_receipt.json"
+      ],
+      "stage0_related_files": []
+    },
+    {
+      "run": "agentic_v4_opd_20261201_v3",
+      "path": "/root/data2/w2s_mvp/runs/agentic_v4_opd_20261201_v3",
+      "exists": true,
+      "top_level": [
+        "cpu_acceptance_v4.json",
+        "frozen_plan.json",
+        "launch_plan.json",
+        "queue_state",
+        "stage0_verify",
+        "stage0_verify.log",
+        "supervisor.log",
+        "supervisor_pid.json",
+        "v4_recovery_receipt.json"
+      ],
+      "stage0_related_files": [
+        {
+          "path": "/root/data2/w2s_mvp/runs/agentic_v4_opd_20261201_v3/stage0_verify.log",
+          "relative": "stage0_verify.log",
+          "size_bytes": 4294
+        },
+        {
+          "path": "/root/data2/w2s_mvp/runs/agentic_v4_opd_20261201_v3/stage0_verify/status.json",
+          "relative": "stage0_verify/status.json",
+          "size_bytes": 687
+        }
+      ]
+    },
+    {
+      "run": "agentic_v4_opd_20261201_v4",
+      "path": "/root/data2/w2s_mvp/runs/agentic_v4_opd_20261201_v4",
+      "exists": true,
+      "top_level": [
+        "frozen_plan.json",
+        "launch_plan.json",
+        "queue_state",
+        "stage0_verify",
+        "stage0_verify.log",
+        "supervisor.log",
+        "supervisor.pid"
+      ],
+      "stage0_related_files": [
+        {
+          "path": "/root/data2/w2s_mvp/runs/agentic_v4_opd_20261201_v4/stage0_verify.log",
+          "relative": "stage0_verify.log",
+          "size_bytes": 4884
+        },
+        {
+          "path": "/root/data2/w2s_mvp/runs/agentic_v4_opd_20261201_v4/stage0_verify/status.json",
+          "relative": "stage0_verify/status.json",
+          "size_bytes": 860
+        }
+      ]
+    },
+    {
+      "run": "agentic_v4_opd_20261201_v5",
+      "path": "/root/data2/w2s_mvp/runs/agentic_v4_opd_20261201_v5",
+      "exists": true,
+      "top_level": [
+        "cpu_acceptance_v4.json",
+        "frozen_plan.json",
+        "launch_plan.json",
+        "queue_state",
+        "stage0_verify",
+        "stage0_verify.log",
+        "supervisor.log",
+        "supervisor_pid.json",
+        "user_launch_receipt.json",
+        "user_start_verified.json"
+      ],
+      "stage0_related_files": [
+        {
+          "path": "/root/data2/w2s_mvp/runs/agentic_v4_opd_20261201_v5/stage0_verify.log",
+          "relative": "stage0_verify.log",
+          "size_bytes": 4863
+        },
+        {
+          "path": "/root/data2/w2s_mvp/runs/agentic_v4_opd_20261201_v5/stage0_verify/metrics.jsonl",
+          "relative": "stage0_verify/metrics.jsonl",
+          "size_bytes": 4774
+        },
+        {
+          "path": "/root/data2/w2s_mvp/runs/agentic_v4_opd_20261201_v5/stage0_verify/status.json",
+          "relative": "stage0_verify/status.json",
+          "size_bytes": 870
+        }
+      ]
+    }
+  ],
+  "downloaded": [
+    {
+      "remote": "/root/data2/w2s_mvp/migrated_from_old_32186_20261202/runs/v41_dual_old_20261201_161754/stage0_verify/metrics.jsonl",
+      "local": "runs/agentic_v4_opd_20261130/v41_stage0_archive/v41_dual_old_20261201_161754/stage0_verify/metrics.jsonl",
+      "size_bytes": 27319,
+      "sha256": "aeae2513e613b5e49d9db40f2f417c74847915b13415e9a0057f99436de74e56",
+      "summary": {
+        "jsonl_rows": 17
+      }
+    },
+    {
+      "remote": "/root/data2/w2s_mvp/migrated_from_old_32186_20261202/runs/v41_dual_old_20261201_161754/stage0_verify/stage0_report.json",
+      "local": "runs/agentic_v4_opd_20261130/v41_stage0_archive/v41_dual_old_20261201_161754/stage0_verify/stage0_report.json",
+      "size_bytes": 9861,
+      "sha256": "01d8b1ca0ad0fd9bd2a7d745aabb911c63ad237e06e91e3c199cb1e78a01e9a3",
+      "summary": {
+        "status": "completed",
+        "gate_passed": true,
+        "train_gen_tokens": 74072,
+        "behavior_mean_abs_error": 0.03836638107895851,
+        "behavior_max_abs_error": 0.4834343194961548,
+        "interpretation": "Engineering/signal gate only; no claim of learning or generalization benefit"
+      },
+      "sha256_matches_frozen_plan": true
+    },
+    {
+      "remote": "/root/data2/w2s_mvp/migrated_from_old_32186_20261202/runs/v41_dual_old_20261201_161754/stage0_verify/status.json",
+      "local": "runs/agentic_v4_opd_20261130/v41_stage0_archive/v41_dual_old_20261201_161754/stage0_verify/status.json",
+      "size_bytes": 51,
+      "sha256": "a2308fcb5484df9a2e245dec3877572d1f69866ff75805950fcb9f375e21614d",
+      "summary": {
+        "status": "completed"
+      },
+      "sha256_matches_frozen_plan": true
+    },
+    {
+      "remote": "/root/data2/w2s_mvp/runs/agentic_v4_opd_20261201_v1/stage0_verify/status.json",
+      "local": "runs/agentic_v4_opd_20261130/v41_stage0_archive/agentic_v4_opd_20261201_v1/stage0_verify/status.json",
+      "size_bytes": 824,
+      "sha256": "ad6650c7bf01020658c8794b680336deb65c780963466d2ee304d54bb47a0ec8",
+      "summary": {
+        "status": "failed",
+        "error": "FloatingPointError: Behavior sampled logprob audit 0.29841217398643494 > 0.05"
+      }
+    },
+    {
+      "remote": "/root/data2/w2s_mvp/runs/agentic_v4_opd_20261201_v3/stage0_verify/status.json",
+      "local": "runs/agentic_v4_opd_20261130/v41_stage0_archive/agentic_v4_opd_20261201_v3/stage0_verify/status.json",
+      "size_bytes": 687,
+      "sha256": "e5090c271cc6f9d88bba788d64d90dcad09f6c018881e0d1a308ea8b611a1cd2",
+      "summary": {
+        "status": "failed",
+        "error": "OutOfMemoryError: CUDA out of memory. Tried to allocate 96.00 MiB. GPU 0 has a total capacity of 79.25 GiB of which 66.38 MiB is free. Process 3077 has 64.83 GiB memory in use. Including non-PyTorch memory, this process has 14.34 GiB memory in use. Of the allocated memory 13.93 GiB is allocated by PyTorch, and 12.41 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://pytorch.org/docs/stable/notes/cuda.html#environment-variables)"
+      }
+    },
+    {
+      "remote": "/root/data2/w2s_mvp/runs/agentic_v4_opd_20261201_v4/stage0_verify/status.json",
+      "local": "runs/agentic_v4_opd_20261130/v41_stage0_archive/agentic_v4_opd_20261201_v4/stage0_verify/status.json",
+      "size_bytes": 860,
+      "sha256": "2197021d1c75e8979fba5ab498464447333ce720e261b1dd1fd6d4fe95405752",
+      "summary": {
+        "status": "failed",
+        "error": "FloatingPointError: Behavior sampled logprob audit mean=0.021338412538170815, max=0.5046459436416626"
+      }
+    },
+    {
+      "remote": "/root/data2/w2s_mvp/runs/agentic_v4_opd_20261201_v5/stage0_verify/metrics.jsonl",
+      "local": "runs/agentic_v4_opd_20261130/v41_stage0_archive/agentic_v4_opd_20261201_v5/stage0_verify/metrics.jsonl",
+      "size_bytes": 4774,
+      "sha256": "c2fe4a626be91a44faa950fc706ddb7ee1cc1fa9368f89c6bf022497126059f4",
+      "summary": {
+        "jsonl_rows": 3
+      }
+    },
+    {
+      "remote": "/root/data2/w2s_mvp/runs/agentic_v4_opd_20261201_v5/stage0_verify/status.json",
+      "local": "runs/agentic_v4_opd_20261130/v41_stage0_archive/agentic_v4_opd_20261201_v5/stage0_verify/status.json",
+      "size_bytes": 870,
+      "sha256": "43ed5addfd9e29403de5629a4c6a7bdb6131d92a0b124110d8c24bede0d74cef",
+      "summary": {
+        "status": "failed",
+        "error": "FloatingPointError: Behavior sampled logprob audit mean=0.027179306373000145, max=0.6403629779815674"
+      }
+    },
+    {
+      "remote": "/root/data2/w2s_mvp/runs/agentic_v4_opd_20261201_v5/stage0_verify.log",
+      "local": "runs/agentic_v4_opd_20261130/v41_stage0_archive/available_runs/agentic_v4_opd_20261201_v5/stage0_verify.log",
+      "size_bytes": 4863,
+      "sha256": "5ca5f085510f08eb6193603123df482922e46b541cc3ea0815b35b08d96f6c5d"
+    },
+    {
+      "remote": "/root/data2/w2s_mvp/runs/agentic_v4_opd_20261201_v4/stage0_verify.log",
+      "local": "runs/agentic_v4_opd_20261130/v41_stage0_archive/available_runs/agentic_v4_opd_20261201_v4/stage0_verify.log",
+      "size_bytes": 4884,
+      "sha256": "0eb9242711b13161f6309a974eda9628f7bb716058c74a62f27e56fc3f87d140"
+    },
+    {
+      "remote": "/root/data2/w2s_mvp/runs/agentic_v4_opd_20261201_v1/stage0_verify.log",
+      "local": "runs/agentic_v4_opd_20261130/v41_stage0_archive/available_runs/agentic_v4_opd_20261201_v1/stage0_verify.log",
+      "size_bytes": 4686,
+      "sha256": "b0c3c336595c7d329cdda8048ec249340f0a9099232e2c74fef441f389a5e77e"
+    },
+    {
+      "remote": "/root/data2/w2s_mvp/runs/agentic_v4_opd_20261201_v3/stage0_verify.log",
+      "local": "runs/agentic_v4_opd_20261130/v41_stage0_archive/available_runs/agentic_v4_opd_20261201_v3/stage0_verify.log",
+      "size_bytes": 4294,
+      "sha256": "cb3b69f3f64f9fa8e33a7d98994d92510560044965f055558bec1317db7ae667"
+    }
+  ]
+}

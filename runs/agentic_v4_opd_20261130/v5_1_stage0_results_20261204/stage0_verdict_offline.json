@@ -1,0 +1,68 @@
+{
+  "verdict": "INCONCLUSIVE",
+  "reason_codes": [
+    "paired_ci_undefined_or_crosses_zero"
+  ],
+  "hard_checks_pass": true,
+  "endpoint": {
+    "n": 86,
+    "wins": 23,
+    "losses": 63,
+    "scenes": 18,
+    "direction_auc": 0.5410628019323671,
+    "student_auc": 0.4510006901311249,
+    "difference": 0.09006211180124218,
+    "direction_ci80": [
+      0.41889989680082557,
+      0.6614583333333334
+    ],
+    "student_ci80": [
+      0.3387781709815608,
+      0.5576444620311862
+    ],
+    "difference_ci80": [
+      -0.0106171385933291,
+      0.19614592074592074
+    ],
+    "bootstrap_requested": 2000,
+    "usable_draws": 2000,
+    "single_class_draws": 0,
+    "other_undefined_draws": 0
+  },
+  "denominators": {
+    "k0": {
+      "forests": 96,
+      "matched": 95,
+      "command_unique_total": 129,
+      "next_state_unique_total": 129,
+      "command_collapsed_forests": 68,
+      "state_collapsed_forests": 68,
+      "invalid_candidates": 29,
+      "insufficient_distinct_admissible": 68,
+      "eligible_candidates": 86,
+      "missing_action_mask": 21,
+      "missing": 1
+    },
+    "k_div": {
+      "forests": 96,
+      "unmatched": 61,
+      "matched": 28,
+      "command_unique_total": 63,
+      "next_state_unique_total": 63,
+      "command_collapsed_forests": 0,
+      "state_collapsed_forests": 0,
+      "invalid_candidates": 1,
+      "eligible_candidates": 89,
+      "missing_action_mask": 22,
+      "missing": 7
+    }
+  },
+  "calibration": {
+    "lambda_init": null,
+    "self_floor": null,
+    "causal_tail": null,
+    "kl_mean": null,
+    "note": "calibration_aborted_at_120346"
+  },
+  "scientific_rule": "sign of paired scene-bootstrap 80% CI for AUC difference"
+}

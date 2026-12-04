@@ -1,0 +1,199 @@
+{
+  "experiment": "V5 Stage 0 Qwen3-32B to Qwen3-4B, approved Option A",
+  "host": "cs-c58a3-afbe0-server",
+  "ssh_port": 34591,
+  "release": "/root/data2/w2s_mvp/releases/v5_stage0_32b4b_20261203_142936",
+  "run": "/root/data2/w2s_mvp/runs/v5_stage0_32b4b_20261203_142936",
+  "checked_at_beijing": "2026-12-03T14:34:37.546484+08:00",
+  "launch_at_beijing": "2026-12-03T14:30:54.616003+08:00",
+  "protocol_sha": "b13fdc75d39ac17a6641b24227dda6b99262d771aacd91f78e76615f6649ee62",
+  "release_manifest_sha": "0f15ecb00a679a48088d6048e84cf7aaa4c20aa764f37fc428263d32d7ab4b95",
+  "frozen_roster_sha": "db178a92d06bfdebed7e7dc6410c6a395e58039a3833ece727ec9169e8d13165",
+  "prior_stopped_run": "/root/data2/w2s_mvp/runs/v5_stage0_32b4b_20261203_132852",
+  "tests": {
+    "windows": "7 passed",
+    "linux": {
+      "exit_code": 0,
+      "output": ".......                                                                  [100%]\n=============================== warnings summary ===============================\ntests/test_agentic_v5_stage0.py::test_behavior_audit_option_a\n  /root/data2/zhangminyu/miniconda3/envs/zmy-oprd/lib/python3.12/site-packages/torch/cuda/__init__.py:63: FutureWarning: The pynvml package is deprecated. Please install nvidia-ml-py instead. If you did not install pynvml directly, please report this to the maintainers of the package that installed pynvml for you.\n    import pynvml  # type: ignore[import]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n7 passed, 1 warning in 12.35s\n"
+    }
+  },
+  "handoff": "approved preflight, holder RELEASE and exit, acquire UUID flock, recheck NVML before CUDA init; not atomic FD transfer",
+  "supervisor_pid": 16368,
+  "supervisor_alive": true,
+  "pair1_worker_pid": 16370,
+  "pair2_worker_pid": null,
+  "pair1_cuda_claim": {
+    "at_beijing": "2026-12-03T14:31:15.496477+08:00",
+    "pid": 16370,
+    "uuids": [
+      "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c",
+      "GPU-34c88f6b-c903-1130-23d0-91735daf479c"
+    ]
+  },
+  "pair2_cuda_claim": null,
+  "gpu": [
+    {
+      "index": 0,
+      "uuid": "GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7",
+      "initial_holder_pid": 12651,
+      "compute_apps": [
+        {
+          "pid": 12651,
+          "used_mib": 16042
+        }
+      ],
+      "uuid_flock_owners": [
+        12651
+      ],
+      "model": null,
+      "release_marker_written": false
+    },
+    {
+      "index": 1,
+      "uuid": "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c",
+      "initial_holder_pid": 15007,
+      "compute_apps": [
+        {
+          "pid": 16370,
+          "used_mib": 13528
+        }
+      ],
+      "uuid_flock_owners": [
+        16370
+      ],
+      "model": "Qwen3-4B",
+      "release_marker_written": true
+    },
+    {
+      "index": 2,
+      "uuid": "GPU-34c88f6b-c903-1130-23d0-91735daf479c",
+      "initial_holder_pid": 15008,
+      "compute_apps": [
+        {
+          "pid": 16370,
+          "used_mib": 69010
+        }
+      ],
+      "uuid_flock_owners": [
+        16370
+      ],
+      "model": "Qwen3-32B",
+      "release_marker_written": true
+    },
+    {
+      "index": 3,
+      "uuid": "GPU-ae212387-94cc-b493-b854-9d73b3d55476",
+      "initial_holder_pid": 12652,
+      "compute_apps": [
+        {
+          "pid": 12652,
+          "used_mib": 16042
+        }
+      ],
+      "uuid_flock_owners": [
+        12652
+      ],
+      "model": null,
+      "release_marker_written": false
+    }
+  ],
+  "all_four_expected_flocks_and_compute_pids": true,
+  "behavior_audit_status": "PASS",
+  "behavior_audit_checks": {
+    "coverage": true,
+    "grad_enabled": true,
+    "forced_exact": true,
+    "grad_max": true,
+    "cachefree_mean": true,
+    "cachefree_p99": true,
+    "causal": true,
+    "backend": true
+  },
+  "behavior_audit": {
+    "backend": "sdpa",
+    "behavior_tokens": 27,
+    "cachefree_max": 0.20386940240859985,
+    "cachefree_mean": 0.02127772260276512,
+    "cachefree_p99": 0.20386940240859985,
+    "cachefree_token_ids": [
+      84169,
+      25,
+      358,
+      1184,
+      311,
+      1477,
+      279,
+      939,
+      10561,
+      1121,
+      323,
+      1779,
+      1212,
+      432,
+      369,
+      279,
+      3736,
+      13,
+      2303,
+      2512,
+      25,
+      728,
+      311,
+      18010,
+      220,
+      16,
+      151645
+    ],
+    "causal": {
+      "student": {
+        "max": 0.0,
+        "worst_id": 84169,
+        "worst_position": 0
+      },
+      "teacher": {
+        "max": 0.0,
+        "worst_id": 84169,
+        "worst_position": 0
+      }
+    },
+    "entry_argmax_match": {
+      "student": true,
+      "teacher": true
+    },
+    "forced_cached_max": 0.0,
+    "grad_cached_max": 0.0,
+    "grad_cached_requires_grad": true,
+    "prompt_length": 469,
+    "tail_lengths": [
+      4,
+      4
+    ],
+    "temperature": 0.8,
+    "worst_actor_logprob": -0.27542316913604736,
+    "worst_actor_p_lt_0_01": false,
+    "worst_cachefree_logprob": -0.4792925715446472,
+    "worst_id": 1212,
+    "worst_position": 12
+  },
+  "probe_status": "in_progress",
+  "probe_phase": "real_behavior_alignment",
+  "self_floor": {
+    "grad_norm": 0.0,
+    "kl_p99": 0.0,
+    "ms": 2441.896412987262,
+    "teacher_ms": 4558.760426007211,
+    "teacher_opd_tokens_per_second": 1.7548630005562273,
+    "valid_tokens": 8
+  },
+  "failure": null,
+  "queue_phase": "running_pair1",
+  "provisional_beijing_eta": {
+    "basis": "one-pair provisional envelope pending probe calibration",
+    "earliest_beijing": "2026-12-04T00:30:54.616003+08:00",
+    "latest_beijing": "2026-12-08T04:30:54.616003+08:00"
+  },
+  "reservation_admission_deadline": "2026-12-04T11:23:33.763371+08:00",
+  "auto_stage1": false,
+  "auto_extend": false,
+  "retry": false
+}

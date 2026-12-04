@@ -6,11 +6,11 @@ import os
 from pathlib import Path
 import time
 
-from .analysis import all_risks, compare, diagnostics, nine_cells
+from .analysis import all_risks, compare, diagnostics, nine_cells, shadow_summary
 from .gradients import GradientEvaluator, attach_lora, seed_sensitivity, weight_manifest
 from .ledger import ArtifactWriter, Event, Forest, Leaf, Ledger, prefix_replay
 from .models import HFActor, HFController
-from .protocol import Config, CORE_ARMS, MECHANISM_ARMS, digest, file_sha, stage_config
+from .protocol import Config, CORE_ARMS, MECHANISM_ARMS, PROTOCOL_VERSION, digest, file_sha, stage_config
 from .sampler import Sampler
 
 def read(path): return json.loads(Path(path).read_text(encoding="utf-8"))
@@ -74,6 +74,7 @@ def audit_artifacts(path):
 def run_worker(plan,shard_index,shard_count,*,actor=None,controller=None,model=None):
     import numpy as np
     import torch
+    if plan.get('protocol')!=PROTOCOL_VERSION: raise ValueError('Worker protocol mismatch')
     if not 0<=shard_index<shard_count<=4: raise ValueError("Shard index/count mismatch")
     cfg=Config(**plan.get("config",{})); stage=plan["stage"]; spec=stage_config(stage)
     tasks=load_tasks(plan["tasks_file"],stage)
@@ -97,7 +98,7 @@ def run_worker(plan,shard_index,shard_count,*,actor=None,controller=None,model=N
             writer.json("lora_manifest.json",lora)
             # Controller is optional on shards without P-family work.
             controller_model=controller_tokenizer=None
-            if any(u.get("arm") in ("P","P+Y","HT+Y","HT-blind") for u in units):
+            if any(u.get("arm") in ("P_base","P_rich","P_rich+Y","HT_rich","HT_rich+Y") for u in units):
                 controller_model=AutoModelForCausalLM.from_pretrained(plan["controller_model"],local_files_only=True,torch_dtype=torch.bfloat16,attn_implementation="sdpa").to("cuda:0").eval()
                 for p in controller_model.parameters(): p.requires_grad_(False)
                 controller_tokenizer=AutoTokenizer.from_pretrained(plan["controller_model"],local_files_only=True)
@@ -192,6 +193,7 @@ def run_worker(plan,shard_index,shard_count,*,actor=None,controller=None,model=N
 
 def merge_stage(plan,shards):
     import numpy as np
+    if plan.get('protocol')!=PROTOCOL_VERSION: raise ValueError('Merge protocol mismatch')
     stage=plan["stage"]; tasks=load_tasks(plan["tasks_file"],stage); cfg=Config(**plan.get("config",{}))
     directory=Path(plan["run_dir"])/stage; observed=[]; all_forests=[]; vectors={}; cost=[]
     for i in range(shards):
@@ -229,15 +231,13 @@ def merge_stage(plan,shards):
                 else: mechanisms[arm][tid].append(vectors[key+"/E0"])
     result=dict(primary=all_risks(tasks,gradients,refs),comparisons=compare(tasks,gradients,refs,samples=cfg.bootstrap_samples,seed=cfg.bootstrap_seed),
         standardized_sensitivity=all_risks(tasks,std,refs_std),standardized_comparisons=compare(tasks,std,refs_std,samples=cfg.bootstrap_samples,seed=cfg.bootstrap_seed),
-        mechanisms_exploratory={},
+        mechanisms_exploratory={},shadow=shadow_summary(all_forests),
         nine_cells={a:nine_cells([f for f in all_forests if f.arm=="I4"],[f for f in all_forests if f.arm==a]) for a in CORE_ARMS[1:]},
         endpoint="Risk at common cap; never divided by actual or cap tokens")
     for arm,values in mechanisms.items():
-        # HT targets unshrunk PG/C; IID E0 references target 3*PG/(4*C).
-        target_refs={tid:{split:groups*(4/3 if arm.startswith("HT") else 1) for split,groups in ref.items()} for tid,ref in refs.items()}
-        result["mechanisms_exploratory"][arm]=dict(target="PG/C" if arm.startswith("HT") else "E0",
-            metrics=all_risks(tasks,{arm:values},target_refs)[arm],
-            caveat="HT unbiasedness is for fixed proposal counts; random token-cost stopping is diagnostic")
+        result['mechanisms_exploratory'][arm]=dict(target='E0',
+            metrics=all_risks(tasks,{arm:values},refs)[arm],
+            caveat='HT unbiasedness is for fixed proposal counts; random token-cost stopping is diagnostic')
     eligible=all(len(prefix[a].get(t["task_id"],[]))==stage_config(stage)["repeats"] for a in prefix for t in tasks)
     result["prefix_sensitivity"]=dict(evaluable=eligible)
     if eligible: result["prefix_sensitivity"].update(risks=all_risks(tasks,prefix,refs),comparisons=compare(tasks,prefix,refs,samples=cfg.bootstrap_samples,seed=cfg.bootstrap_seed))

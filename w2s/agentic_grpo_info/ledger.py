@@ -8,7 +8,7 @@ import time
 from .protocol import digest
 
 COST_FIELDS=("loss_tokens_expanded","actor_prefill","actor_cached","controller_prefill",
-    "controller_decode","controller_parse_failures","lora_backward_seconds","lora_backward_flops","pddl_replay_seconds",
+    "controller_decode","controller_parse_failures","compression_failures","controller_compression_seconds","lora_backward_seconds","lora_backward_flops","pddl_replay_seconds",
     "pddl_reset_seconds","pddl_steps","pddl_active_peak","pddl_mapping_peak","gpu_seconds","wall_seconds")
 
 @dataclass
@@ -83,8 +83,8 @@ class Forest:
             if leaf.final_reward not in (0,1): raise ValueError("Reward must be terminal binary")
 
 class Ledger:
-    def __init__(self,b_cap,c_max=20736):
-        if type(b_cap)!=int or b_cap<c_max or c_max not in (20736,24000): raise ValueError("Invalid cap")
+    def __init__(self,b_cap,c_max=19200):
+        if type(b_cap)!=int or b_cap<c_max or c_max not in (19200,24000): raise ValueError("Invalid cap")
         self.b_cap,self.c_max=b_cap,c_max
         self.events=[]; self.forests=[]; self.ids=set(); self.committed_ids=set(); self.coverage=Counter(); self._actual=0
         self.costs={k:0 for k in COST_FIELDS}; self.started=time.perf_counter()
@@ -127,7 +127,7 @@ class Ledger:
         return dict(B_cap=self.b_cap,C_max=self.c_max,B_actual=self.actual,unspent=self.remaining,
             **{"B_"+k:v for k,v in classes.items()},coverage=dict(self.coverage),**self.costs)
 
-def prefix_replay(forests,b_cap,c_max=20736):
+def prefix_replay(forests,b_cap,c_max=19200):
     """Replay the same boundary rule, never interpolate or remove paid source cost."""
     used=0; selected=[]
     for f in forests:

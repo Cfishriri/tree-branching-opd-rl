@@ -1,0 +1,285 @@
+{
+  "primary": {
+    "n": 86,
+    "wins": 23,
+    "losses": 63,
+    "scenes": 18,
+    "direction_auc": 0.5410628019323671,
+    "student_auc": 0.4510006901311249,
+    "difference": 0.09006211180124218,
+    "direction_ci80": [
+      0.41889989680082557,
+      0.6614583333333334
+    ],
+    "student_ci80": [
+      0.3387781709815608,
+      0.5576444620311862
+    ],
+    "difference_ci80": [
+      -0.0106171385933291,
+      0.19614592074592074
+    ],
+    "bootstrap_requested": 2000,
+    "usable_draws": 2000,
+    "single_class_draws": 0,
+    "other_undefined_draws": 0
+  },
+  "secondary": {
+    "n": 89,
+    "wins": 23,
+    "losses": 66,
+    "scenes": 19,
+    "direction_auc": 0.5319499341238472,
+    "student_auc": 0.44235836627140973,
+    "difference": 0.08959156785243744,
+    "direction_ci80": [
+      0.40798028692180577,
+      0.6487701644463532
+    ],
+    "student_ci80": [
+      0.3301467391304348,
+      0.5461077714360121
+    ],
+    "difference_ci80": [
+      -0.0047884047035150305,
+      0.19066520621078079
+    ],
+    "bootstrap_requested": 2000,
+    "usable_draws": 2000,
+    "single_class_draws": 0,
+    "other_undefined_draws": 0
+  },
+  "denominators": {
+    "k0": {
+      "forests": 96,
+      "matched": 95,
+      "command_unique_total": 129,
+      "next_state_unique_total": 129,
+      "command_collapsed_forests": 68,
+      "state_collapsed_forests": 68,
+      "invalid_candidates": 29,
+      "insufficient_distinct_admissible": 68,
+      "eligible_candidates": 86,
+      "missing_action_mask": 21,
+      "missing": 1
+    },
+    "k_div": {
+      "forests": 96,
+      "unmatched": 61,
+      "matched": 28,
+      "command_unique_total": 63,
+      "next_state_unique_total": 63,
+      "command_collapsed_forests": 0,
+      "state_collapsed_forests": 0,
+      "invalid_candidates": 1,
+      "eligible_candidates": 89,
+      "missing_action_mask": 22,
+      "missing": 7
+    }
+  },
+  "spans": {
+    "Action": {
+      "student": {
+        "count": 13361,
+        "missing": 1811,
+        "mean": -0.021039521238812402,
+        "quantiles": [
+          -0.0004266782198101282,
+          0.0,
+          0.0
+        ]
+      },
+      "teacher": {
+        "count": 13361,
+        "missing": 1811,
+        "mean": -0.38402065428058113,
+        "quantiles": [
+          -0.6080481558237807,
+          -1.2516948707741449e-05,
+          0.0
+        ]
+      },
+      "direction": {
+        "count": 13361,
+        "missing": 1811,
+        "mean": -0.36298113304176877,
+        "quantiles": [
+          -0.5469820126889147,
+          -8.940656698541716e-06,
+          0.0
+        ]
+      }
+    },
+    "Full": {
+      "student": {
+        "count": 15172,
+        "missing": 0,
+        "mean": -1.3389376405573978,
+        "quantiles": [
+          -3.9094269508211448,
+          -0.4789780215435009,
+          -0.00395821556816643
+        ]
+      },
+      "teacher": {
+        "count": 15172,
+        "missing": 0,
+        "mean": -7.991207679725816,
+        "quantiles": [
+          -19.550727409749108,
+          -5.231207330885663,
+          -0.5497152588471934
+        ]
+      },
+      "direction": {
+        "count": 15172,
+        "missing": 0,
+        "mean": -6.652270039168418,
+        "quantiles": [
+          -16.171624188585902,
+          -4.48607917186888,
+          -0.4371516604660807
+        ]
+      }
+    },
+    "Thought": {
+      "student": {
+        "count": 15172,
+        "missing": 0,
+        "mean": -1.320409493755936,
+        "quantiles": [
+          -3.886880994876616,
+          -0.46587803690282925,
+          -0.0039307318245718655
+        ]
+      },
+      "teacher": {
+        "count": 15172,
+        "missing": 0,
+        "mean": -7.653025504545033,
+        "quantiles": [
+          -19.000349843207104,
+          -4.91645018691916,
+          -0.5496273615154458
+        ]
+      },
+      "direction": {
+        "count": 15172,
+        "missing": 0,
+        "mean": -6.332616010789096,
+        "quantiles": [
+          -15.510183789432812,
+          -4.215780068452425,
+          -0.43094797618072167
+        ]
+      }
+    }
+  },
+  "kl_mean": null,
+  "kl_scope": "12 disjoint calibration roots",
+  "calibration": {
+    "lambda_init": null,
+    "self_floor": null,
+    "causal_tail": null,
+    "kl_mean": null,
+    "note": "calibration_aborted_at_120346"
+  },
+  "first_divergent_steps": [
+    5,
+    11,
+    8,
+    1,
+    11,
+    7,
+    0,
+    6,
+    3,
+    8,
+    2,
+    7,
+    1,
+    2,
+    2,
+    1,
+    8,
+    null,
+    0,
+    null,
+    null,
+    8,
+    0,
+    null,
+    0,
+    1,
+    null,
+    7,
+    12,
+    null,
+    2,
+    null,
+    9,
+    5,
+    4,
+    10,
+    4,
+    9,
+    0,
+    2,
+    16,
+    1,
+    9,
+    0,
+    13,
+    13,
+    16,
+    1,
+    10,
+    3,
+    16,
+    15,
+    0,
+    9,
+    1,
+    7,
+    12,
+    0,
+    7,
+    10,
+    0,
+    9,
+    9,
+    16,
+    0,
+    15,
+    13,
+    10,
+    16,
+    1,
+    3,
+    2,
+    6,
+    0,
+    0,
+    15,
+    5,
+    10,
+    0,
+    6,
+    1,
+    7,
+    5,
+    5,
+    6,
+    3,
+    7,
+    5,
+    8,
+    8,
+    0,
+    9,
+    34,
+    4,
+    0,
+    3
+  ]
+}

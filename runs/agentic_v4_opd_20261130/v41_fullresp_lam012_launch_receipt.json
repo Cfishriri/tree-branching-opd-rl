@@ -1,0 +1,1417 @@
+{
+  "checked_beijing": "2026-12-02T01:06:23.282735+08:00",
+  "hostname": "cs-d225a-8d1f2-server",
+  "ssh_port": 32186,
+  "init_eval": {
+    "source": "/root/blockdata/w2s_mvp/runs/v41_dual_old_20261201_161754_parallel",
+    "sha256": "a5dfffe8a2a1763346b72452199fae6d8bfff3319aa2d8fca06db03ab6f1e23c",
+    "status_sha256": "0cb87b61f0afab118ac222a0af92bc06c579959aeea208461294d16becf11b39",
+    "elapsed_seconds": 17675.809471461922,
+    "baseline": {
+      "valid_unseen": {
+        "count": 134,
+        "wins": 43,
+        "success_rate": 0.3208955223880597,
+        "elapsed_seconds": 8563.288114991039
+      },
+      "valid_seen": {
+        "count": 140,
+        "wins": 48,
+        "success_rate": 0.34285714285714286,
+        "elapsed_seconds": 9112.521356470883
+      }
+    }
+  },
+  "status": "m2_running_on_gpu0",
+  "protocol_revision": "fullresp-stepmean-lam012",
+  "opd_lambda": 0.012,
+  "supervisor_pid": 463599,
+  "launch_beijing": "2026-12-02T01:04:15.271355+08:00",
+  "release": "/root/blockdata/w2s_mvp/releases/v41_fullresp_lam012_old_20261202_005911",
+  "run": "/root/blockdata/w2s_mvp/runs/v41_fullresp_lam012_old_20261202_010414",
+  "plan_sha256": "a6fd9ff193a5d2f1f4bdc1663de86049577fd45aa4e56e3299e05086cad6ca6b",
+  "check_plan_passed": true,
+  "removed_pin": "/root/blockdata/w2s_mvp/runs/v41_fullresp_old_20261201_203636/cpu_acceptance_fullresp.json",
+  "preserved_failed_run": "/root/blockdata/w2s_mvp/runs/v41_fullresp_lam012_old_20261202_005911",
+  "holder": {
+    "pid": 460998,
+    "gpu_uuid": "GPU-463c9e8f-323a-23c8-74ac-e3f5000396b1",
+    "run_dir": "/root/blockdata/w2s_mvp/runs/gpu_hold_v41_lam012_old_gpu0_20261202_005509",
+    "release_marker": "/root/blockdata/w2s_mvp/runs/gpu_hold_v41_lam012_old_gpu0_20261202_005509/RELEASE",
+    "deadline_epoch": 1796145309.7541442,
+    "deadline_beijing": "2026-12-02T01:15:09.754144+08:00",
+    "retry": false,
+    "owner_failure_ignored": true,
+    "status": "holding",
+    "lock_path": "/root/blockdata/w2s_mvp/deployment/locks/GPU-463c9e8f-323a-23c8-74ac-e3f5000396b1.lock",
+    "allocated_mib": 15624.6
+  },
+  "disk_free_bytes": 6587666432,
+  "failed_launch": {
+    "pid": 462514,
+    "error": "New non-code asset requires separate acceptance",
+    "worker_dispatched": false
+  },
+  "disk_free_bytes_at_verification": 6551769088,
+  "budget_tokens_per_arm": 262144,
+  "confirm_delay_seconds": 3,
+  "auto_stage2": false,
+  "queue_lock_name": "queue_v41_lam012.lock",
+  "allowed_gpu_uuids": [
+    "GPU-463c9e8f-323a-23c8-74ac-e3f5000396b1",
+    "GPU-5df0b4d6-8e4f-8aa6-0d06-a3e52f3e4f62"
+  ],
+  "stage1_arms": [
+    "M2",
+    "M1",
+    "B2",
+    "B1",
+    "B0m"
+  ],
+  "holder_release": {
+    "pid": 460998,
+    "gpu_uuid": "GPU-463c9e8f-323a-23c8-74ac-e3f5000396b1",
+    "run_dir": "/root/blockdata/w2s_mvp/runs/gpu_hold_v41_lam012_old_gpu0_20261202_005509",
+    "release_marker": "/root/blockdata/w2s_mvp/runs/gpu_hold_v41_lam012_old_gpu0_20261202_005509/RELEASE",
+    "deadline_epoch": 1796145309.7541442,
+    "deadline_beijing": "2026-12-02T01:15:09.754144+08:00",
+    "retry": false,
+    "owner_failure_ignored": true,
+    "status": "released",
+    "lock_path": "/root/blockdata/w2s_mvp/deployment/locks/GPU-463c9e8f-323a-23c8-74ac-e3f5000396b1.lock",
+    "allocated_mib": 15624.6,
+    "reason": "release_marker"
+  },
+  "inherited_stage1_b0_source": "/root/blockdata/w2s_mvp/runs/v41_fullresp_old_20261201_203636",
+  "b0": {
+    "supervisor_pid": 437117,
+    "gpu_uuid": "GPU-5df0b4d6-8e4f-8aa6-0d06-a3e52f3e4f62",
+    "live": true,
+    "last_update": 2,
+    "pid": 437134,
+    "used_gpu_memory": "63770 MiB"
+  },
+  "m2": {
+    "gpu_uuid": "GPU-463c9e8f-323a-23c8-74ac-e3f5000396b1",
+    "live": true,
+    "pid": 463657,
+    "used_gpu_memory": "20034 MiB",
+    "log": "/root/blockdata/w2s_mvp/runs/v41_fullresp_lam012_old_20261202_010414/stage1_M2.log",
+    "first_behavior_diagnostic": {
+      "event": "first_behavior_diagnostic",
+      "mean_abs": 0.020826511085033417,
+      "p50": 2.3841835172788706e-07,
+      "max_abs": 0.47139543294906616,
+      "forced_cached_max_abs": 0.0,
+      "replay_error": null
+    },
+    "first_forest_metrics": null,
+    "first_informative_batch_gate_metrics": null
+  },
+  "prior_m2_scale_gate_failure": {
+    "event": "opd_scale_gate_failed",
+    "batch_tokens": 39570,
+    "paired_opd_scores": [
+      {
+        "full_response_score": 0.009330334141850471,
+        "action_score": 0.000678730197250843,
+        "non_action_score": 0.010834961198270321
+      },
+      {
+        "full_response_score": 0.0018219300545752048,
+        "action_score": -5.802436151323238e-16,
+        "non_action_score": 0.0020952194463461637
+      },
+      {
+        "full_response_score": 0.008170084096491337,
+        "action_score": 2.9780160118903247e-15,
+        "non_action_score": 0.010348774492740631
+      },
+      {
+        "full_response_score": 0.00059360486920923,
+        "action_score": -6.63975023923202e-18,
+        "non_action_score": 0.0006826455937698483
+      },
+      {
+        "full_response_score": 0.0074682519771158695,
+        "action_score": 6.005167663897042e-16,
+        "non_action_score": 0.009459786117076874
+      },
+      {
+        "full_response_score": 0.0007380534079857171,
+        "action_score": -1.8050380632085507e-16,
+        "non_action_score": 0.0008487614104524255
+      },
+      {
+        "full_response_score": 0.002824032213538885,
+        "action_score": -1.9639050385933388e-09,
+        "non_action_score": 0.003361943643540144
+      },
+      {
+        "full_response_score": 0.0019641451071947813,
+        "action_score": 6.388736517896551e-14,
+        "non_action_score": 0.002455181675031781
+      },
+      {
+        "full_response_score": 0.008373759686946869,
+        "action_score": 1.2620573856814143e-11,
+        "non_action_score": 0.010048510506749153
+      },
+      {
+        "full_response_score": 0.01150605734437704,
+        "action_score": -1.2573679875060861e-09,
+        "non_action_score": 0.013507110998034477
+      },
+      {
+        "full_response_score": 0.00042114860843867064,
+        "action_score": -1.2296804947667368e-19,
+        "non_action_score": 0.00048432088806293905
+      },
+      {
+        "full_response_score": 0.00363639323040843,
+        "action_score": 1.0347016993206282e-10,
+        "non_action_score": 0.004363671410828829
+      },
+      {
+        "full_response_score": 0.004993330221623182,
+        "action_score": 5.029694875702262e-06,
+        "non_action_score": 0.005824713967740536
+      },
+      {
+        "full_response_score": 0.014255988411605358,
+        "action_score": -3.5473658732687596e-11,
+        "non_action_score": 0.016095470637083054
+      },
+      {
+        "full_response_score": 1.594051718711853e-05,
+        "action_score": 1.8236926403828466e-16,
+        "non_action_score": 1.833159512898419e-05
+      },
+      {
+        "full_response_score": 0.011719723232090473,
+        "action_score": 0.00018686888506636024,
+        "non_action_score": 0.013207832351326942
+      },
+      {
+        "full_response_score": 0.0006633671000599861,
+        "action_score": 6.84953258971639e-17,
+        "non_action_score": 0.000762872165068984
+      },
+      {
+        "full_response_score": 0.0035611148923635483,
+        "action_score": -3.905240714141556e-11,
+        "non_action_score": 0.0041006775572896
+      },
+      {
+        "full_response_score": 0.00028490141266956925,
+        "action_score": 2.8495918513726792e-08,
+        "non_action_score": 0.0003205105313099921
+      },
+      {
+        "full_response_score": 0.002802815055474639,
+        "action_score": 0.00040929755778051913,
+        "non_action_score": 0.0031654692720621824
+      },
+      {
+        "full_response_score": 0.00014618206478189677,
+        "action_score": 6.9339080255304e-08,
+        "non_action_score": 0.00016444615903310478
+      },
+      {
+        "full_response_score": 0.0007741210865788162,
+        "action_score": 2.652471494002384e-06,
+        "non_action_score": 0.0008910102187655866
+      },
+      {
+        "full_response_score": 0.00015080862795002759,
+        "action_score": 4.505072865867987e-06,
+        "non_action_score": 0.00016909657279029489
+      },
+      {
+        "full_response_score": 0.0008198863943107426,
+        "action_score": 1.6132453595218976e-07,
+        "non_action_score": 0.0009440872236154974
+      },
+      {
+        "full_response_score": 5.82335123908706e-05,
+        "action_score": 7.051439752103761e-07,
+        "non_action_score": 6.54245595796965e-05
+      },
+      {
+        "full_response_score": 0.00048478864482603967,
+        "action_score": 1.9480903290514107e-07,
+        "non_action_score": 0.0005582119920291007
+      },
+      {
+        "full_response_score": 8.681606414029375e-05,
+        "action_score": 2.3455959308193997e-07,
+        "non_action_score": 9.763875277712941e-05
+      },
+      {
+        "full_response_score": 0.00037820005672983825,
+        "action_score": -2.083212491399422e-09,
+        "non_action_score": 0.00043550340342335403
+      },
+      {
+        "full_response_score": 0.0001312696113018319,
+        "action_score": 6.071713869459927e-07,
+        "non_action_score": 0.00014760240446776152
+      },
+      {
+        "full_response_score": 0.00034800960565917194,
+        "action_score": 1.5873382608333486e-08,
+        "non_action_score": 0.0004007359384559095
+      },
+      {
+        "full_response_score": 3.9464641304221004e-05,
+        "action_score": 4.902358341496438e-08,
+        "non_action_score": 4.439159238245338e-05
+      },
+      {
+        "full_response_score": 0.00011439574882388115,
+        "action_score": 1.723306120027246e-08,
+        "non_action_score": 0.00013172584294807166
+      },
+      {
+        "full_response_score": 0.008395515382289886,
+        "action_score": 0.0012246372643858194,
+        "non_action_score": 0.009642625227570534
+      },
+      {
+        "full_response_score": 0.005758441518992186,
+        "action_score": 2.4664657871653617e-08,
+        "non_action_score": 0.006679788697510958
+      },
+      {
+        "full_response_score": 0.004467340186238289,
+        "action_score": -1.5877480441517378e-09,
+        "non_action_score": 0.005144210532307625
+      },
+      {
+        "full_response_score": 2.5414652554900385e-05,
+        "action_score": 6.412585662474157e-08,
+        "non_action_score": 2.8583468520082533e-05
+      },
+      {
+        "full_response_score": 0.0007372066029347479,
+        "action_score": 3.533102699293522e-08,
+        "non_action_score": 0.0008488991879858077
+      },
+      {
+        "full_response_score": 8.314105070894584e-05,
+        "action_score": 6.085665305022303e-09,
+        "non_action_score": 9.353292261948809e-05
+      },
+      {
+        "full_response_score": 0.00020958285313099623,
+        "action_score": -1.5391249386098593e-09,
+        "non_action_score": 0.0002413380570942536
+      },
+      {
+        "full_response_score": 2.975732240884099e-05,
+        "action_score": 2.9208550245130027e-08,
+        "non_action_score": 3.3473337680334225e-05
+      },
+      {
+        "full_response_score": 8.56797123560682e-05,
+        "action_score": -3.3920066755399603e-10,
+        "non_action_score": 9.866153413895518e-05
+      },
+      {
+        "full_response_score": 1.57612121256534e-05,
+        "action_score": 3.5407992982072756e-08,
+        "non_action_score": 1.7726937585393898e-05
+      },
+      {
+        "full_response_score": 7.757709681754932e-05,
+        "action_score": -8.079227842294756e-10,
+        "non_action_score": 8.93313335836865e-05
+      },
+      {
+        "full_response_score": 6.961768121982459e-06,
+        "action_score": 3.981980967182608e-08,
+        "non_action_score": 7.827011359040625e-06
+      },
+      {
+        "full_response_score": 7.716868276474997e-05,
+        "action_score": -4.927689367661969e-10,
+        "non_action_score": 8.886098657967523e-05
+      },
+      {
+        "full_response_score": 1.2152953786426224e-05,
+        "action_score": 4.8753975079307565e-08,
+        "non_action_score": 1.3665978258359246e-05
+      },
+      {
+        "full_response_score": 4.536831329460256e-05,
+        "action_score": -2.104800084223868e-10,
+        "non_action_score": 5.224233245826326e-05
+      },
+      {
+        "full_response_score": 2.1104633560753427e-05,
+        "action_score": 3.3952403555304045e-08,
+        "non_action_score": 2.3738468371448107e-05
+      },
+      {
+        "full_response_score": 9.704771946417168e-05,
+        "action_score": 1.961534756844685e-08,
+        "non_action_score": 0.00011174893734278157
+      },
+      {
+        "full_response_score": 4.1707582568051293e-05,
+        "action_score": 2.3526479253632715e-07,
+        "non_action_score": 4.689161869464442e-05
+      },
+      {
+        "full_response_score": 0.014685384929180145,
+        "action_score": null,
+        "non_action_score": 0.014685384929180145
+      },
+      {
+        "full_response_score": 0.006114800460636616,
+        "action_score": 3.541278056218289e-05,
+        "non_action_score": 0.007803518790751696
+      },
+      {
+        "full_response_score": 0.004127695225179195,
+        "action_score": 0.0003261277452111244,
+        "non_action_score": 0.005394883919507265
+      },
+      {
+        "full_response_score": 0.011278282850980759,
+        "action_score": 1.912039193641135e-09,
+        "non_action_score": 0.01477843802422285
+      },
+      {
+        "full_response_score": 0.005828470923006535,
+        "action_score": -8.970216930359598e-11,
+        "non_action_score": 0.00794791430234909
+      },
+      {
+        "full_response_score": 0.011916383169591427,
+        "action_score": -6.5324421219536966e-12,
+        "non_action_score": 0.013970931991934776
+      },
+      {
+        "full_response_score": 0.007583316881209612,
+        "action_score": 1.2048431017319672e-05,
+        "non_action_score": 0.009602321311831474
+      },
+      {
+        "full_response_score": 0.0318668857216835,
+        "action_score": null,
+        "non_action_score": 0.0318668857216835
+      },
+      {
+        "full_response_score": 0.0023364273365586996,
+        "action_score": 1.464311560894771e-09,
+        "non_action_score": 0.0030039779376238585
+      },
+      {
+        "full_response_score": 0.021467676386237144,
+        "action_score": 5.175786910172064e-09,
+        "non_action_score": 0.027192389592528343
+      },
+      {
+        "full_response_score": 0.006107026245445013,
+        "action_score": -4.597791924965122e-09,
+        "non_action_score": 0.007735568098723888
+      },
+      {
+        "full_response_score": 0.007039823103696108,
+        "action_score": 1.1402776500801792e-08,
+        "non_action_score": 0.008917107246816158
+      },
+      {
+        "full_response_score": 0.009384067729115486,
+        "action_score": 3.172091200820404e-10,
+        "non_action_score": 0.011886486783623695
+      },
+      {
+        "full_response_score": 0.02088797092437744,
+        "action_score": 0.02965226024389267,
+        "non_action_score": 0.01838388666510582
+      },
+      {
+        "full_response_score": 0.0010535803157836199,
+        "action_score": -5.112655299122082e-10,
+        "non_action_score": 0.0013546034460887313
+      },
+      {
+        "full_response_score": 0.002269429387524724,
+        "action_score": -2.0516768284295495e-09,
+        "non_action_score": 0.002874611411243677
+      },
+      {
+        "full_response_score": 0.005690885707736015,
+        "action_score": -5.17243692321756e-10,
+        "non_action_score": 0.007316853851079941
+      },
+      {
+        "full_response_score": 0.008041870780289173,
+        "action_score": -1.7646210048738453e-09,
+        "non_action_score": 0.012330870144069195
+      },
+      {
+        "full_response_score": 0.01303413137793541,
+        "action_score": 1.4498768408088836e-08,
+        "non_action_score": 0.019985660910606384
+      },
+      {
+        "full_response_score": 0.011895229108631611,
+        "action_score": -1.4560712635613982e-09,
+        "non_action_score": 0.018239352852106094
+      },
+      {
+        "full_response_score": 0.013715219683945179,
+        "action_score": 1.369627522507244e-08,
+        "non_action_score": 0.021029995754361153
+      },
+      {
+        "full_response_score": 0.00461759464815259,
+        "action_score": -9.38688571316959e-10,
+        "non_action_score": 0.00584895396605134
+      },
+      {
+        "full_response_score": 0.006165493279695511,
+        "action_score": -2.045666080974229e-09,
+        "non_action_score": 0.007809625938534737
+      },
+      {
+        "full_response_score": 0.01688404753804207,
+        "action_score": 1.4674582438090056e-08,
+        "non_action_score": 0.02588886395096779
+      },
+      {
+        "full_response_score": 0.004770370665937662,
+        "action_score": -1.5104548722888467e-09,
+        "non_action_score": 0.006042470224201679
+      },
+      {
+        "full_response_score": 0.004393093287944794,
+        "action_score": 9.463568595435845e-09,
+        "non_action_score": 0.005564582534134388
+      },
+      {
+        "full_response_score": 0.015509792603552341,
+        "action_score": -2.0964503744114182e-10,
+        "non_action_score": 0.023781681433320045
+      },
+      {
+        "full_response_score": 0.011637025512754917,
+        "action_score": -9.341043494259793e-10,
+        "non_action_score": 0.017843442037701607
+      },
+      {
+        "full_response_score": 0.011888870038092136,
+        "action_score": 1.2579246977395542e-08,
+        "non_action_score": 0.018229592591524124
+      },
+      {
+        "full_response_score": 0.006693938747048378,
+        "action_score": 1.2263033255521805e-08,
+        "non_action_score": 0.010264033451676369
+      },
+      {
+        "full_response_score": 0.006663206499069929,
+        "action_score": 5.17366461281199e-05,
+        "non_action_score": 0.008697505109012127
+      },
+      {
+        "full_response_score": 0.012679544277489185,
+        "action_score": -4.133495767888462e-09,
+        "non_action_score": 0.016060758382081985
+      },
+      {
+        "full_response_score": 0.006495226640254259,
+        "action_score": 1.8629848774764923e-09,
+        "non_action_score": 0.008227286860346794
+      },
+      {
+        "full_response_score": 0.0053798966109752655,
+        "action_score": -1.1279832179411642e-08,
+        "non_action_score": 0.0068145389668643475
+      },
+      {
+        "full_response_score": 0.0057345423847436905,
+        "action_score": -2.5487405519442063e-09,
+        "non_action_score": 0.007263754960149527
+      },
+      {
+        "full_response_score": 0.0056234910152852535,
+        "action_score": -6.032564670022111e-09,
+        "non_action_score": 0.007123091258108616
+      },
+      {
+        "full_response_score": 0.006502573844045401,
+        "action_score": -3.0353075608502422e-09,
+        "non_action_score": 0.009970615617930889
+      },
+      {
+        "full_response_score": 0.008717245422303677,
+        "action_score": -1.1505105756981493e-09,
+        "non_action_score": 0.013366442173719406
+      },
+      {
+        "full_response_score": 0.010746847838163376,
+        "action_score": -7.984295447016621e-10,
+        "non_action_score": 0.01647850126028061
+      },
+      {
+        "full_response_score": 0.0039057142566889524,
+        "action_score": 1.291296136685105e-08,
+        "non_action_score": 0.0049472348764538765
+      },
+      {
+        "full_response_score": 0.009252662770450115,
+        "action_score": -2.6278304532389996e-10,
+        "non_action_score": 0.014187416061758995
+      },
+      {
+        "full_response_score": 0.006372999399900436,
+        "action_score": 3.12838255300818e-10,
+        "non_action_score": 0.00977193284779787
+      },
+      {
+        "full_response_score": 0.00839904323220253,
+        "action_score": -1.4334363696022479e-09,
+        "non_action_score": 0.012878535315394402
+      },
+      {
+        "full_response_score": 0.009048116393387318,
+        "action_score": -5.926618640295089e-10,
+        "non_action_score": 0.013873778283596039
+      },
+      {
+        "full_response_score": 0.009378284215927124,
+        "action_score": -3.2272726713244992e-09,
+        "non_action_score": 0.014380037784576416
+      },
+      {
+        "full_response_score": 0.002623867942020297,
+        "action_score": -1.1506274405492789e-10,
+        "non_action_score": 0.0034312123898416758
+      },
+      {
+        "full_response_score": 0.004969420842826366,
+        "action_score": -1.732421206490642e-09,
+        "non_action_score": 0.007619780488312244
+      },
+      {
+        "full_response_score": 0.0076578534208238125,
+        "action_score": -9.937781708657667e-10,
+        "non_action_score": 0.011742042377591133
+      },
+      {
+        "full_response_score": 0.0034454818814992905,
+        "action_score": 1.2737684684793749e-08,
+        "non_action_score": 0.004364273510873318
+      },
+      {
+        "full_response_score": 0.0117977699264884,
+        "action_score": -1.1277580647117702e-08,
+        "non_action_score": 0.014943845570087433
+      },
+      {
+        "full_response_score": 0.013803278096020222,
+        "action_score": -5.401811775662679e-10,
+        "non_action_score": 0.015149938873946667
+      },
+      {
+        "full_response_score": 3.254500916227698e-05,
+        "action_score": -1.7884682458756845e-16,
+        "non_action_score": 3.7969177355989814e-05
+      },
+      {
+        "full_response_score": 0.01747206412255764,
+        "action_score": 3.891055655458331e-07,
+        "non_action_score": 0.01980162225663662
+      },
+      {
+        "full_response_score": 0.004140126518905163,
+        "action_score": 9.441031262975505e-14,
+        "non_action_score": 0.004704689607024193
+      },
+      {
+        "full_response_score": 0.013185102492570877,
+        "action_score": -8.040597077041411e-10,
+        "non_action_score": 0.015068689361214638
+      },
+      {
+        "full_response_score": 5.1162514864699915e-05,
+        "action_score": -1.1398020080663398e-14,
+        "non_action_score": 5.924080323893577e-05
+      },
+      {
+        "full_response_score": 0.010095247998833656,
+        "action_score": -7.181537808008398e-13,
+        "non_action_score": 0.011487694457173347
+      },
+      {
+        "full_response_score": 7.253607350321545e-07,
+        "action_score": -6.097088166377024e-14,
+        "non_action_score": 8.242735702879145e-07
+      },
+      {
+        "full_response_score": 0.011147862300276756,
+        "action_score": 8.052363463517676e-12,
+        "non_action_score": 0.012577075511217117
+      },
+      {
+        "full_response_score": 0.0010285701137036085,
+        "action_score": 7.968876225561417e-09,
+        "non_action_score": 0.001221425598487258
+      },
+      {
+        "full_response_score": 0.012992641888558865,
+        "action_score": 3.230024754607985e-13,
+        "non_action_score": 0.015022741630673409
+      },
+      {
+        "full_response_score": 0.01476194802671671,
+        "action_score": -3.8422718918193835e-15,
+        "non_action_score": 0.01714290678501129
+      },
+      {
+        "full_response_score": 0.016966190189123154,
+        "action_score": -4.570252240754724e-15,
+        "non_action_score": 0.019536826759576797
+      },
+      {
+        "full_response_score": 0.015585917979478836,
+        "action_score": 1.5674164188794748e-08,
+        "non_action_score": 0.017711268737912178
+      },
+      {
+        "full_response_score": 0.00955646950751543,
+        "action_score": 0.00174043292645365,
+        "non_action_score": 0.011045238934457302
+      },
+      {
+        "full_response_score": 0.011906037107110023,
+        "action_score": 3.9936905322603266e-17,
+        "non_action_score": 0.014792350120842457
+      },
+      {
+        "full_response_score": 0.007274916861206293,
+        "action_score": 2.7961489325106434e-15,
+        "non_action_score": 0.009152313694357872
+      },
+      {
+        "full_response_score": 0.00363376853056252,
+        "action_score": 1.5063067480687e-15,
+        "non_action_score": 0.004571514669805765
+      },
+      {
+        "full_response_score": 0.0006530025857500732,
+        "action_score": 2.1809338680850313e-15,
+        "non_action_score": 0.000821519352030009
+      },
+      {
+        "full_response_score": 0.0004439552139956504,
+        "action_score": 1.935290925249495e-15,
+        "non_action_score": 0.0005585242761299014
+      },
+      {
+        "full_response_score": 0.00038009791751392186,
+        "action_score": 2.289488763572195e-15,
+        "non_action_score": 0.0004781876632478088
+      },
+      {
+        "full_response_score": 0.00025824489421211183,
+        "action_score": 2.822709979912407e-15,
+        "non_action_score": 0.00032488867873325944
+      },
+      {
+        "full_response_score": 0.0004233374202158302,
+        "action_score": 2.7753574500291025e-15,
+        "non_action_score": 0.0005325857782736421
+      },
+      {
+        "full_response_score": 0.0007777359569445252,
+        "action_score": 4.762405900004098e-15,
+        "non_action_score": 0.000978441908955574
+      },
+      {
+        "full_response_score": 0.0007162202382460237,
+        "action_score": 4.10547255710208e-15,
+        "non_action_score": 0.0009010512148961425
+      },
+      {
+        "full_response_score": 0.0007086375844664872,
+        "action_score": 4.87401392574964e-15,
+        "non_action_score": 0.0008915116777643561
+      },
+      {
+        "full_response_score": 0.00041035955655388534,
+        "action_score": 4.6501282947137516e-15,
+        "non_action_score": 0.0005162587622180581
+      },
+      {
+        "full_response_score": 0.0006478451541624963,
+        "action_score": 4.8183071099075665e-15,
+        "non_action_score": 0.0008150309440679848
+      },
+      {
+        "full_response_score": 0.00033848235034383833,
+        "action_score": 6.721037029873422e-15,
+        "non_action_score": 0.00042583263712003827
+      },
+      {
+        "full_response_score": 0.000414949405239895,
+        "action_score": 5.2805588237291295e-15,
+        "non_action_score": 0.0005220330785959959
+      },
+      {
+        "full_response_score": 0.0004777841386385262,
+        "action_score": 4.7303266447092096e-15,
+        "non_action_score": 0.0006010832148604095
+      },
+      {
+        "full_response_score": 0.00034012788091786206,
+        "action_score": 5.116391133057037e-15,
+        "non_action_score": 0.0004279028216842562
+      },
+      {
+        "full_response_score": 0.000246689683990553,
+        "action_score": 5.193232267966053e-15,
+        "non_action_score": 0.0003103514900431037
+      },
+      {
+        "full_response_score": 0.0009905083570629358,
+        "action_score": 1.1026211580334334e-14,
+        "non_action_score": 0.0012381353881210089
+      },
+      {
+        "full_response_score": 0.005424089264124632,
+        "action_score": 1.0217800794375988e-14,
+        "non_action_score": 0.006780111696571112
+      },
+      {
+        "full_response_score": 0.004191895015537739,
+        "action_score": 1.1656995322088717e-14,
+        "non_action_score": 0.00523986853659153
+      },
+      {
+        "full_response_score": 0.004454422276467085,
+        "action_score": 9.498769772044863e-15,
+        "non_action_score": 0.005568027496337891
+      },
+      {
+        "full_response_score": 0.003426369745284319,
+        "action_score": 1.1187165628004543e-14,
+        "non_action_score": 0.004282962065190077
+      },
+      {
+        "full_response_score": 0.0019782325252890587,
+        "action_score": 9.04176415678212e-15,
+        "non_action_score": 0.0024727906566113234
+      },
+      {
+        "full_response_score": 0.0034036163706332445,
+        "action_score": 1.1534278035723461e-14,
+        "non_action_score": 0.004254520405083895
+      },
+      {
+        "full_response_score": 0.004176724702119827,
+        "action_score": 7.540385552279663e-15,
+        "non_action_score": 0.005254589021205902
+      },
+      {
+        "full_response_score": 0.0013237114762887359,
+        "action_score": 1.0219241597419267e-14,
+        "non_action_score": 0.001665314193814993
+      },
+      {
+        "full_response_score": 0.0009180727647617459,
+        "action_score": 1.4358987225149625e-14,
+        "non_action_score": 0.001147590926848352
+      },
+      {
+        "full_response_score": 0.00449276901781559,
+        "action_score": 1.576838567487679e-14,
+        "non_action_score": 0.005615961272269487
+      },
+      {
+        "full_response_score": 0.005603746045380831,
+        "action_score": 5.6277618639734035e-15,
+        "non_action_score": 0.007049873936921358
+      },
+      {
+        "full_response_score": 0.0013928643893450499,
+        "action_score": 4.398470570919763e-15,
+        "non_action_score": 0.0017523132264614105
+      },
+      {
+        "full_response_score": 0.0008214613189920783,
+        "action_score": 4.84551211410748e-15,
+        "non_action_score": 0.00103345129173249
+      },
+      {
+        "full_response_score": 0.0007779736770316958,
+        "action_score": 4.9187550530565595e-15,
+        "non_action_score": 0.0009787409799173474
+      },
+      {
+        "full_response_score": 0.0006742653786204755,
+        "action_score": 7.310356814793813e-15,
+        "non_action_score": 0.0008428316796198487
+      },
+      {
+        "full_response_score": 0.0019144276157021523,
+        "action_score": 7.37679214994581e-15,
+        "non_action_score": 0.0023930345196276903
+      },
+      {
+        "full_response_score": 0.0070700193755328655,
+        "action_score": 1.4677364879034371e-09,
+        "non_action_score": 0.007795149926096201
+      },
+      {
+        "full_response_score": 0.0007766278577037156,
+        "action_score": 7.514158701727239e-14,
+        "non_action_score": 0.000882531690876931
+      },
+      {
+        "full_response_score": 0.015691107138991356,
+        "action_score": 7.724580086687638e-08,
+        "non_action_score": 0.0182016734033823
+      },
+      {
+        "full_response_score": 1.8622438801685348e-05,
+        "action_score": 1.5860365321432313e-13,
+        "non_action_score": 2.116186442435719e-05
+      },
+      {
+        "full_response_score": 0.015767065808176994,
+        "action_score": 0.0032198696862906218,
+        "non_action_score": 0.017774617299437523
+      },
+      {
+        "full_response_score": 2.9316952350200154e-06,
+        "action_score": 4.251686622127465e-14,
+        "non_action_score": 3.331471816636622e-06
+      },
+      {
+        "full_response_score": 0.0016888156533241272,
+        "action_score": 0.0005196272395551205,
+        "non_action_score": 0.0018921529408544302
+      },
+      {
+        "full_response_score": 3.574582763121725e-08,
+        "action_score": -8.368121183171379e-16,
+        "non_action_score": 4.062026093265558e-08
+      },
+      {
+        "full_response_score": 0.009270585142076015,
+        "action_score": 1.595766541129251e-08,
+        "non_action_score": 0.010815680027008057
+      },
+      {
+        "full_response_score": 8.790846095507732e-08,
+        "action_score": -3.585761516270575e-15,
+        "non_action_score": 9.989598481752182e-08
+      },
+      {
+        "full_response_score": 0.01083326619118452,
+        "action_score": -1.5649352036462005e-08,
+        "non_action_score": 0.012638813816010952
+      },
+      {
+        "full_response_score": 9.384010724033942e-08,
+        "action_score": -2.9882390642889736e-15,
+        "non_action_score": 1.0663649163689115e-07
+      },
+      {
+        "full_response_score": 0.00816818792372942,
+        "action_score": 7.575577143370538e-08,
+        "non_action_score": 0.009294824674725533
+      },
+      {
+        "full_response_score": 0.004371217451989651,
+        "action_score": 6.759707268759463e-13,
+        "non_action_score": 0.004935245029628277
+      },
+      {
+        "full_response_score": 0.0007939503993839025,
+        "action_score": 2.0043866300056834e-07,
+        "non_action_score": 0.0008963696891441941
+      },
+      {
+        "full_response_score": 0.0019879471510648727,
+        "action_score": 1.3955068654467051e-12,
+        "non_action_score": 0.0022891515400260687
+      },
+      {
+        "full_response_score": 0.016538068652153015,
+        "action_score": 1.161034267858907e-12,
+        "non_action_score": 0.019294412806630135
+      },
+      {
+        "full_response_score": 0.010278355330228806,
+        "action_score": null,
+        "non_action_score": 0.010278355330228806
+      },
+      {
+        "full_response_score": 0.022129451856017113,
+        "action_score": -6.5727876474852565e-09,
+        "non_action_score": 0.027047106996178627
+      },
+      {
+        "full_response_score": 0.0027729892171919346,
+        "action_score": null,
+        "non_action_score": 0.0027729892171919346
+      },
+      {
+        "full_response_score": 0.015056652948260307,
+        "action_score": -4.162766485682479e-12,
+        "non_action_score": 0.017373060807585716
+      },
+      {
+        "full_response_score": 2.7853786832565675e-07,
+        "action_score": -1.5117856748088961e-15,
+        "non_action_score": 3.1832900049266755e-07
+      },
+      {
+        "full_response_score": 0.007143605966120958,
+        "action_score": 2.2854842427477706e-06,
+        "non_action_score": 0.008442027494311333
+      },
+      {
+        "full_response_score": 0.0158557016402483,
+        "action_score": -2.7773179077855226e-15,
+        "non_action_score": 0.019932880997657776
+      },
+      {
+        "full_response_score": 0.010903606191277504,
+        "action_score": 0.003787969471886754,
+        "non_action_score": 0.012428386136889458
+      },
+      {
+        "full_response_score": 0.012265092693269253,
+        "action_score": 0.0012079559965059161,
+        "non_action_score": 0.015029377304017544
+      },
+      {
+        "full_response_score": 0.009245206601917744,
+        "action_score": 0.00015057626296766102,
+        "non_action_score": 0.011652608402073383
+      },
+      {
+        "full_response_score": 0.012696003541350365,
+        "action_score": 2.0854696550394458e-13,
+        "non_action_score": 0.0159606896340847
+      },
+      {
+        "full_response_score": 0.0029275172855705023,
+        "action_score": 9.965058021376566e-14,
+        "non_action_score": 0.0036593966651707888
+      },
+      {
+        "full_response_score": 0.00496984226629138,
+        "action_score": -8.894371953630398e-15,
+        "non_action_score": 0.006212302949279547
+      },
+      {
+        "full_response_score": 0.005695057101547718,
+        "action_score": -3.839463469379467e-14,
+        "non_action_score": 0.007118821144104004
+      },
+      {
+        "full_response_score": 0.004139240365475416,
+        "action_score": -6.02191839687953e-14,
+        "non_action_score": 0.005174050573259592
+      },
+      {
+        "full_response_score": 0.00771355489268899,
+        "action_score": -5.0949038553609743e-14,
+        "non_action_score": 0.01028474047780037
+      },
+      {
+        "full_response_score": 0.0007906125974841416,
+        "action_score": -7.504501170875824e-14,
+        "non_action_score": 0.001054150052368641
+      },
+      {
+        "full_response_score": 0.009245204739272594,
+        "action_score": 9.130330091153618e-14,
+        "non_action_score": 0.011845419183373451
+      },
+      {
+        "full_response_score": 0.009630457498133183,
+        "action_score": 6.046349153621122e-05,
+        "non_action_score": 0.011681169271469116
+      },
+      {
+        "full_response_score": 0.013964119367301464,
+        "action_score": 8.825761437869853e-14,
+        "non_action_score": 0.017660504207015038
+      },
+      {
+        "full_response_score": 0.0025253850035369396,
+        "action_score": 4.13512980638759e-14,
+        "non_action_score": 0.0031938692554831505
+      },
+      {
+        "full_response_score": 0.009922228753566742,
+        "action_score": 2.414462503357289e-14,
+        "non_action_score": 0.012548700906336308
+      },
+      {
+        "full_response_score": 0.002748986706137657,
+        "action_score": 1.1792252931238072e-14,
+        "non_action_score": 0.00335242273285985
+      },
+      {
+        "full_response_score": 0.0015765218995511532,
+        "action_score": 2.4977798827744216e-14,
+        "non_action_score": 0.0019225877476856112
+      },
+      {
+        "full_response_score": 0.0026543561834841967,
+        "action_score": 2.0668207000463373e-14,
+        "non_action_score": 0.003336904803290963
+      },
+      {
+        "full_response_score": 0.0007521428051404655,
+        "action_score": -1.0849838991925254e-14,
+        "non_action_score": 0.0009455509716644883
+      },
+      {
+        "full_response_score": 0.0005693305865861475,
+        "action_score": -3.1045105993322136e-14,
+        "non_action_score": 0.0007157298387028277
+      },
+      {
+        "full_response_score": 0.00037866286584176123,
+        "action_score": -1.4418203298492173e-14,
+        "non_action_score": 0.00047603331040591
+      },
+      {
+        "full_response_score": 0.003100668778643012,
+        "action_score": 3.718346228251575e-14,
+        "non_action_score": 0.004097312223166227
+      },
+      {
+        "full_response_score": 0.0007165241404436529,
+        "action_score": 1.216629065287772e-13,
+        "non_action_score": 0.0009468354983255267
+      },
+      {
+        "full_response_score": 0.0004903163062408566,
+        "action_score": 4.7038819372827514e-14,
+        "non_action_score": 0.00064791803015396
+      },
+      {
+        "full_response_score": 0.00047719007125124335,
+        "action_score": 4.0182152039307945e-14,
+        "non_action_score": 0.000630572612863034
+      },
+      {
+        "full_response_score": 0.0009299501543864608,
+        "action_score": 4.512367449095375e-14,
+        "non_action_score": 0.0012288629077374935
+      },
+      {
+        "full_response_score": 0.015531182289123535,
+        "action_score": null,
+        "non_action_score": 0.015531182289123535
+      },
+      {
+        "full_response_score": 0.030281925573945045,
+        "action_score": -3.799849517205573e-15,
+        "non_action_score": 0.03512703254818916
+      },
+      {
+        "full_response_score": 0.00138527387753129,
+        "action_score": -3.151676104340764e-14,
+        "non_action_score": 0.00156596174929291
+      },
+      {
+        "full_response_score": 0.002643197774887085,
+        "action_score": -5.320125172651388e-14,
+        "non_action_score": 0.003066109260544181
+      },
+      {
+        "full_response_score": 0.012434839271008968,
+        "action_score": 1.3384136464053564e-12,
+        "non_action_score": 0.013816487044095993
+      },
+      {
+        "full_response_score": 0.0019429699750617146,
+        "action_score": 3.7542075025966126e-13,
+        "non_action_score": 0.002241888316348195
+      },
+      {
+        "full_response_score": 6.866897365398472e-06,
+        "action_score": 4.571747846829691e-14,
+        "non_action_score": 7.762579116388224e-06
+      },
+      {
+        "full_response_score": 0.0029569168109446764,
+        "action_score": 6.840964020303833e-14,
+        "non_action_score": 0.0034118269104510546
+      },
+      {
+        "full_response_score": 5.82458233111538e-05,
+        "action_score": 3.6673160168365637e-13,
+        "non_action_score": 6.471758388215676e-05
+      },
+      {
+        "full_response_score": 0.005501764360815287,
+        "action_score": 9.184078058601872e-14,
+        "non_action_score": 0.006348189432173967
+      },
+      {
+        "full_response_score": 2.0593148519765236e-07,
+        "action_score": 1.339918573230875e-13,
+        "non_action_score": 2.3279208960502729e-07
+      },
+      {
+        "full_response_score": 0.007330374326556921,
+        "action_score": 3.449794432324599e-13,
+        "non_action_score": 0.008458124473690987
+      },
+      {
+        "full_response_score": 4.624511262818487e-08,
+        "action_score": 1.6247062289281855e-13,
+        "non_action_score": 5.227706267874055e-08
+      },
+      {
+        "full_response_score": 0.013727721758186817,
+        "action_score": -4.997934704986662e-11,
+        "non_action_score": 0.016895657405257225
+      },
+      {
+        "full_response_score": 0.00497096125036478,
+        "action_score": 0.0020169392228126526,
+        "non_action_score": 0.005340213887393475
+      },
+      {
+        "full_response_score": 0.014481477439403534,
+        "action_score": -1.0152953010725383e-15,
+        "non_action_score": 0.016895055770874023
+      },
+      {
+        "full_response_score": 1.254742727496705e-07,
+        "action_score": 1.0692178949507798e-16,
+        "non_action_score": 1.4184047358867247e-07
+      },
+      {
+        "full_response_score": 0.015236740000545979,
+        "action_score": -2.6554353856246757e-17,
+        "non_action_score": 0.01749403588473797
+      },
+      {
+        "full_response_score": 3.2436304309158004e-08,
+        "action_score": 1.007073403716447e-16,
+        "non_action_score": 3.6667124447831156e-08
+      },
+      {
+        "full_response_score": 0.004334238823503256,
+        "action_score": 2.0125128941125302e-17,
+        "non_action_score": 0.004893495235592127
+      },
+      {
+        "full_response_score": 3.264575454409169e-08,
+        "action_score": 1.357038234589913e-16,
+        "non_action_score": 3.6903898603668495e-08
+      },
+      {
+        "full_response_score": 0.014779922552406788,
+        "action_score": 1.3056025593982667e-08,
+        "non_action_score": 0.01642213575541973
+      },
+      {
+        "full_response_score": 1.9211638573324308e-05,
+        "action_score": -1.634089926733247e-15,
+        "non_action_score": 2.183140895795077e-05
+      },
+      {
+        "full_response_score": 0.009311399422585964,
+        "action_score": 1.222612240781018e-06,
+        "non_action_score": 0.010317905806005001
+      },
+      {
+        "full_response_score": 0.0013377442955970764,
+        "action_score": -3.1748356791845914e-14,
+        "non_action_score": 0.001551783294416964
+      },
+      {
+        "full_response_score": 0.006294724531471729,
+        "action_score": -8.290994979323965e-14,
+        "non_action_score": 0.006940337363630533
+      },
+      {
+        "full_response_score": 0.0189086701720953,
+        "action_score": -1.3321475866856503e-11,
+        "non_action_score": 0.020738542079925537
+      },
+      {
+        "full_response_score": 0.004172342363744974,
+        "action_score": 0.00013927470718044788,
+        "non_action_score": 0.004952935967594385
+      },
+      {
+        "full_response_score": 0.008000727742910385,
+        "action_score": 0.003917095251381397,
+        "non_action_score": 0.008707511238753796
+      },
+      {
+        "full_response_score": 0.001968360971659422,
+        "action_score": -9.077749504513271e-15,
+        "non_action_score": 0.002337428741157055
+      },
+      {
+        "full_response_score": 0.0015132272383198142,
+        "action_score": 3.7972872425401285e-15,
+        "non_action_score": 0.0016098160995170474
+      },
+      {
+        "full_response_score": 0.00913829542696476,
+        "action_score": 5.484957106560717e-14,
+        "non_action_score": 0.011630558408796787
+      },
+      {
+        "full_response_score": 0.008164826780557632,
+        "action_score": null,
+        "non_action_score": 0.008164826780557632
+      },
+      {
+        "full_response_score": 0.001253823284059763,
+        "action_score": null,
+        "non_action_score": 0.001253823284059763
+      },
+      {
+        "full_response_score": 0.006103954743593931,
+        "action_score": null,
+        "non_action_score": 0.006103954743593931
+      },
+      {
+        "full_response_score": 0.0001099248111131601,
+        "action_score": null,
+        "non_action_score": 0.0001099248111131601
+      },
+      {
+        "full_response_score": 0.0008562324219383299,
+        "action_score": null,
+        "non_action_score": 0.0008562324219383299
+      },
+      {
+        "full_response_score": 8.334610174642876e-05,
+        "action_score": null,
+        "non_action_score": 8.334610174642876e-05
+      },
+      {
+        "full_response_score": 2.224282616225537e-05,
+        "action_score": null,
+        "non_action_score": 2.224282616225537e-05
+      },
+      {
+        "full_response_score": 0.00021141803881619126,
+        "action_score": null,
+        "non_action_score": 0.00021141803881619126
+      },
+      {
+        "full_response_score": 0.00039736833423376083,
+        "action_score": null,
+        "non_action_score": 0.00039736833423376083
+      },
+      {
+        "full_response_score": 0.0005044530262239277,
+        "action_score": null,
+        "non_action_score": 0.0005044530262239277
+      },
+      {
+        "full_response_score": 0.00047505839029327035,
+        "action_score": null,
+        "non_action_score": 0.00047505839029327035
+      },
+      {
+        "full_response_score": 0.00034340485581196845,
+        "action_score": null,
+        "non_action_score": 0.00034340485581196845
+      },
+      {
+        "full_response_score": 0.0003541738260537386,
+        "action_score": null,
+        "non_action_score": 0.0003541738260537386
+      },
+      {
+        "full_response_score": 0.006476598791778088,
+        "action_score": null,
+        "non_action_score": 0.006476598791778088
+      },
+      {
+        "full_response_score": 0.002999297110363841,
+        "action_score": null,
+        "non_action_score": 0.002999297110363841
+      },
+      {
+        "full_response_score": 0.00024390088219661266,
+        "action_score": null,
+        "non_action_score": 0.00024390088219661266
+      },
+      {
+        "full_response_score": 0.00015225689276121557,
+        "action_score": null,
+        "non_action_score": 0.00015225689276121557
+      },
+      {
+        "full_response_score": 0.0009401674033142626,
+        "action_score": null,
+        "non_action_score": 0.0009401674033142626
+      }
+    ],
+    "forests": 5,
+    "backward_calls": {
+      "rl": 856,
+      "opd": 250
+    },
+    "rl_grad_norm": 0.002297176612948339,
+    "weighted_opd_grad_norm": 0.004753002330788437,
+    "opd_to_rl_grad_ratio": 2.0690626502104856,
+    "grad_cosine": -0.07266603649580354,
+    "opd_scale_gate": {
+      "passed": false,
+      "in_target_range": false,
+      "lambda_star": 0.012082766076443723
+    }
+  },
+  "predicted_ratio_same_batch": 0.24828751802525825,
+  "timing": {
+    "experiment": "V4.1 fullresp-stepmean-lam012",
+    "timezone": "Asia/Shanghai",
+    "started_at_beijing": "2026-12-02T01:04:24.720191+08:00",
+    "gpu_workers_up_to": 2,
+    "actor_budget_per_arm": 262144,
+    "stage0_reused": true,
+    "init_eval_reused": true,
+    "measured_train_tokens_per_second": 9.821165531888953,
+    "measured_init_eval_seconds": 17675.809471461922,
+    "scenarios": {
+      "1_gpu": {
+        "estimated_runtime_seconds": [
+          213599.84421296732,
+          232175.65368442927
+        ],
+        "expected_finish_beijing": [
+          "2026-12-04T12:24:24.564404+08:00",
+          "2026-12-04T17:34:00.373875+08:00"
+        ]
+      },
+      "2_gpu": {
+        "estimated_runtime_seconds": [
+          128159.9065277804,
+          139305.39221065756
+        ],
+        "expected_finish_beijing": [
+          "2026-12-03T12:40:24.626719+08:00",
+          "2026-12-03T15:46:10.112402+08:00"
+        ]
+      }
+    },
+    "queue_wait": "unknown; excluded",
+    "basis": "Stage 0 actor throughput, measured official InitEval \u00b110%, 2\u20135 min load/arm; rebase at actual first dispatch"
+  }
+}

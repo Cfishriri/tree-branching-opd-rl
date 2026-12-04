@@ -1,0 +1,25 @@
+{
+  "status": "failed",
+  "error": "FloatingPointError: Behavior sampled logprob audit mean=0.021338412538170815, max=0.5046459436416626",
+  "retry": false,
+  "partial_costs": {
+    "actor_prefill_tokens": 20078,
+    "actor_decode_tokens": 664,
+    "actor_cached_input_tokens": 643,
+    "teacher_prefill_tokens": 46203,
+    "teacher_decode_tokens": 0,
+    "student_score_prefill_tokens": 21096,
+    "selection_teacher_prefill": 0,
+    "train_teacher_prefill": 0,
+    "shared_teacher_prefill": 25482,
+    "probe_teacher_prefill": 20721,
+    "env_steps": 20,
+    "replay_steps": 0,
+    "train_gen_tokens": 664,
+    "unique_events": 21,
+    "events_sha256": "63898518aca3d52fc8e4c60bb7748179e85683ab3b3867ad5817d23ba9420889",
+    "actor_seconds": 26.818287982605398,
+    "teacher_seconds": 6.607631919905543,
+    "student_score_seconds": 3.8660476515069604
+  }
+}

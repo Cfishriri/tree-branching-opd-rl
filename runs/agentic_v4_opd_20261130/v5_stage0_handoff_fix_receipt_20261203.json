@@ -1,0 +1,387 @@
+{
+  "auto_extend": false,
+  "auto_stage1": false,
+  "deadline_beijing": "2026-12-04T11:23:33.763371+08:00",
+  "external_after": [
+    {
+      "pid": 47245,
+      "uuid": "GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7"
+    },
+    {
+      "pid": 60038,
+      "uuid": "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c"
+    },
+    {
+      "pid": 63989,
+      "uuid": "GPU-34c88f6b-c903-1130-23d0-91735daf479c"
+    },
+    {
+      "pid": 9420,
+      "uuid": "GPU-ae212387-94cc-b493-b854-9d73b3d55476"
+    }
+  ],
+  "external_before": [
+    {
+      "pid": 47245,
+      "uuid": "GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7"
+    },
+    {
+      "pid": 60038,
+      "uuid": "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c"
+    },
+    {
+      "pid": 63989,
+      "uuid": "GPU-34c88f6b-c903-1130-23d0-91735daf479c"
+    },
+    {
+      "pid": 9420,
+      "uuid": "GPU-ae212387-94cc-b493-b854-9d73b3d55476"
+    }
+  ],
+  "external_processes_signaled": false,
+  "fix": {
+    "eta": "waiting time unknown; from first dispatch, provisional 10-110 h until the probe measures throughput",
+    "handoff": "supervisor freezes two UUIDs, runner does CPU startup then releases only verified assigned holders, obtains both UUID flocks and allocates CUDA immediately",
+    "pair2": "probe PASS plus two additional ready GPUs",
+    "scope": "no retries, no Stage 1, no extension, frozen roster and protocol unchanged",
+    "shared_idle": "one NVML snapshot/predicate for watcher, holder and runner"
+  },
+  "historical_logs_sha256_unchanged": {
+    "/root/data2/w2s_mvp/runs/v5_stage0_32b4b_20261203_013313/supervisor.log": "fef9a0b5492d0444266797d8f577c3de1a67883e479ae3ddec5276365f5a2e00",
+    "/root/data2/w2s_mvp/runs/v5_stage0_resource_watcher_20261203_004331/gpu_0/holder.log": "d74ad295526cebde8c6ffcb361f3c9af94f97a94e1d94915d6960c160e7a04f2",
+    "/root/data2/w2s_mvp/runs/v5_stage0_resource_watcher_20261203_004331/gpu_1/holder.log": "9f28145f4038ea10784508f2857c6ff162e03724c325a7119b224f1545d95124",
+    "/root/data2/w2s_mvp/runs/v5_stage0_resource_watcher_20261203_004331/gpu_2/holder.log": "d74ad295526cebde8c6ffcb361f3c9af94f97a94e1d94915d6960c160e7a04f2",
+    "/root/data2/w2s_mvp/runs/v5_stage0_resource_watcher_20261203_004331/gpu_3/holder.log": "cc98ffbf8a736785138bfbc0731716dceed5be2967d404e10dec659447390984",
+    "/root/data2/w2s_mvp/runs/v5_stage0_resource_watcher_20261203_004331/watcher.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "historical_stop_paths": [
+    "/root/data2/w2s_mvp/runs/agentic_v4_1_opd_restart_20261201_105244/STOP",
+    "/root/data2/w2s_mvp/runs/agentic_v4_1_opd_restart_20261201_105244/queue_state/STOP",
+    "/root/data2/w2s_mvp/runs/agentic_v4_opd_20261201_v5/STOP",
+    "/root/data2/w2s_mvp/runs/agentic_v4_opd_20261201_v5/queue_state/STOP",
+    "/root/data2/w2s_mvp/runs/v4_1_resource_reservation_20261201_112554/STOP",
+    "/root/data2/w2s_mvp/runs/v4_1_resource_reservation_20261201_112554/RELEASE",
+    "/root/data2/w2s_mvp/runs/v4_1_resource_reservation_20261201_112947_rlock/STOP",
+    "/root/data2/w2s_mvp/runs/v4_1_resource_reservation_20261201_112947_rlock/RELEASE"
+  ],
+  "host": "cs-c58a3-afbe0-server",
+  "idle_policy": {
+    "compute_pids": 0,
+    "holder_locked_rechecks": 2,
+    "holder_recheck_delay_seconds": 3,
+    "maximum_used_mib": 4096,
+    "minimum_consecutive_probes": 3,
+    "minimum_free_mib": 65536,
+    "minimum_stability_seconds": 10,
+    "utilization_percent": 0
+  },
+  "old_processes": {
+    "11995": {
+      "argv": [
+        "/root/data2/w2s_mvp/.venv-agentic/bin/python-agentic-v4-opd",
+        "-u",
+        "/root/data2/w2s_mvp/runs/v5_stage0_resource_watcher_20261203_004331/strict_reservation.py",
+        "-u",
+        "/root/data2/w2s_mvp/releases/v4_1_resource_reservation_20261201_112947_rlock/gpu_reservation.py",
+        "--mode",
+        "watcher",
+        "--config",
+        "/root/data2/w2s_mvp/runs/v5_stage0_resource_watcher_20261203_004331/reservation_config.json",
+        "--run",
+        "/root/data2/w2s_mvp/runs/v5_stage0_resource_watcher_20261203_004331"
+      ],
+      "exited": true,
+      "signal": "SIGTERM"
+    },
+    "53467": {
+      "argv": [
+        "/root/data2/w2s_mvp/.venv-agentic/bin/python-agentic-v4-opd",
+        "-B",
+        "-u",
+        "/root/data2/w2s_mvp/releases/v5_stage0_32b4b_20261203_013313/scripts/agentic_v5_stage0_queue.py",
+        "--run",
+        "/root/data2/w2s_mvp/runs/v5_stage0_32b4b_20261203_013313"
+      ],
+      "exited": true,
+      "signal": "SIGTERM"
+    }
+  },
+  "old_watcher_exit_status": "released",
+  "release": "/root/data2/w2s_mvp/releases/v5_stage0_32b4b_20261203_112333",
+  "release_sha256": {
+    "monitor/remote_probe.py": "546c316542499bbc28885ef01c2b5681a7805139802236f7b07a28c04b3f14e6",
+    "protocol.md": "c16a7748043218cb2b9fa267c85fe13aeedf696066ccdffa60673f5ec4922385",
+    "scripts/agentic_v5_stage0_queue.py": "e35ee7fc8b601bcc6adb9eb229a6f4afafc89a6951a30b6b0ab6ee60c4ba1352",
+    "scripts/agentic_v5_stage0_reservation.py": "2a2d956868fbb43dbcbb8d7a5d59321fc315cc7d2a4453d5003d37f5af5b4f3c",
+    "scripts/gpu_reservation.py": "664a7c1487d22a1cf8e122c5ff6faceb6683b556acc37de295d6a25b5edda72c",
+    "tests/test_agentic_v5_stage0.py": "e2c6ca96e6882645c7e2e50407dc2ea6a48e370a19d77d2a51924274f9ce0af3",
+    "w2s/__init__.py": "57a4629ab39387007c41ecedf80530551c9ad8ba3acdadee2811a9a32b6cd261",
+    "w2s/agentic/__init__.py": "5a10d4bb6ce315bda698d994be31c83ad0ddb1f2af6cfbea0b5e0c8dff979d5c",
+    "w2s/agentic/data_manifest.py": "4a19dd5425111749f3d28e467cdb7fa8573d5bcfd5ba8647e4a574e2a7385091",
+    "w2s/agentic/env_adapter.py": "e0534e8b60611908c1bcbf7446852d2559c15a77495a748e67ce63d4dde7c6ab",
+    "w2s/agentic/ledger.py": "9b7e2326b62b8f7fb50b97b92555d23633f8240235e07c25168d9ccf8c07b734",
+    "w2s/agentic_v4_opd/__init__.py": "0c770d9dcfb0914f1b7fcfe7334ddd6d6cd91ee32843999bf36a256283da2e86",
+    "w2s/agentic_v4_opd/causal_memory.py": "16d7859f66767fae4035ede6e048708cf1774d73a6cd24b31c465d82f13304a1",
+    "w2s/agentic_v4_opd/models.py": "178010940730ebefa3edb9710588cf5b4c6928d6cb52eff716f6a498d7023b86",
+    "w2s/agentic_v4_opd/opd_loss.py": "e3128906340e7e147e834734776fd3ea2d771014c9849e12fc0a08e9b43164fa",
+    "w2s/agentic_v4_opd/protocol.py": "6c1b7759e932025670aac906f17165ca89b2ca97659057315a612d4a7324f448",
+    "w2s/agentic_v4_opd/rollout.py": "674db8784fa9135161e9127738b4c9d21f0a69740eff0afdb98d9c58775dfd79",
+    "w2s/agentic_v5_stage0/__init__.py": "18c406c420bbf16ad7506be459d26991c7ea9a50593ac534c7bf92c8afc3d527",
+    "w2s/agentic_v5_stage0/analyze.py": "482b91d4c8b8a503a58378357afe9a761bde117e955e8e74213049e8f97c6b64",
+    "w2s/agentic_v5_stage0/excluded_45.txt": "fa20c8a7f7c04352ab8c172fc6c91adeebc943517cff5aeffee81d857ede9d4f",
+    "w2s/agentic_v5_stage0/features.py": "c9468fb982880068c70b2dc848e9face12eb5f68c5635c006d89bc7e936c6aad",
+    "w2s/agentic_v5_stage0/handoff.py": "92d164b9a2410269f88a3def88ac29f836cbc4323eec253136cb9b75d429ba0a",
+    "w2s/agentic_v5_stage0/models.py": "45255fda4f1559c40ab3fb6af28513db73cba2ddde56183a6b2cdde8503bd045",
+    "w2s/agentic_v5_stage0/probe.py": "282427a377565ac00555506e80e953ebf1a7ac69eb9bfbcd616cc1905f8fc561",
+    "w2s/agentic_v5_stage0/roster.py": "2fa9ebb76dd1a233031df192bba0ea1d865d59413f70ef3aa31fad04511a70f4",
+    "w2s/agentic_v5_stage0/runner.py": "0e27d2d522e323817d6ca9e9fb6c6355e92e7d3148278031ab11fec684ace5e0",
+    "w2s/gpu_queue.py": "0b5343b64f86c9b050ca8facb177a184ca1aff7a10d2927d625590c963c08c38",
+    "watcher_receipt.json": "2343be599d2af9a714c3f5a891e13291401ab6f16b9553b04ed465ac1945bdcc"
+  },
+  "retry": false,
+  "run": "/root/data2/w2s_mvp/runs/v5_stage0_32b4b_20261203_112333",
+  "ssh_port": 34591,
+  "started_at_beijing": "2026-12-03T11:23:33.763371+08:00",
+  "supervisor_argv": [
+    "/root/data2/w2s_mvp/.venv-agentic/bin/python-agentic-v4-opd",
+    "-B",
+    "-u",
+    "/root/data2/w2s_mvp/releases/v5_stage0_32b4b_20261203_112333/scripts/agentic_v5_stage0_queue.py",
+    "--run",
+    "/root/data2/w2s_mvp/runs/v5_stage0_32b4b_20261203_112333"
+  ],
+  "supervisor_initial": {
+    "auto_extend": false,
+    "auto_stage1": false,
+    "checked_at_beijing": "2026-12-03T11:23:37.980956+08:00",
+    "claimed_uuids": [],
+    "eta": "queue wait unknown; once dispatched 10-110 h provisional envelope pending probe calibration",
+    "gpu_inventory": [
+      {
+        "compute_pids": [
+          47245
+        ],
+        "free_mib": 6639,
+        "index": 0,
+        "used_mib": 75280,
+        "util_percent": 0,
+        "uuid": "GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7"
+      },
+      {
+        "compute_pids": [
+          60038
+        ],
+        "free_mib": 7365,
+        "index": 1,
+        "used_mib": 74554,
+        "util_percent": 0,
+        "uuid": "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c"
+      },
+      {
+        "compute_pids": [
+          63989
+        ],
+        "free_mib": 6639,
+        "index": 2,
+        "used_mib": 75280,
+        "util_percent": 58,
+        "uuid": "GPU-34c88f6b-c903-1130-23d0-91735daf479c"
+      },
+      {
+        "compute_pids": [
+          9420
+        ],
+        "free_mib": 10759,
+        "index": 3,
+        "used_mib": 71160,
+        "util_percent": 63,
+        "uuid": "GPU-ae212387-94cc-b493-b854-9d73b3d55476"
+      }
+    ],
+    "phase": "waiting_for_pair",
+    "release": "/root/data2/w2s_mvp/releases/v5_stage0_32b4b_20261203_112333",
+    "retry": false,
+    "run": "/root/data2/w2s_mvp/runs/v5_stage0_32b4b_20261203_112333",
+    "supervisor_pid": 18557,
+    "watcher_alive": true,
+    "watcher_holders": [],
+    "watcher_status": "waiting_busy",
+    "worker_pid": null
+  },
+  "supervisor_pid": 18557,
+  "verification": {
+    "at_beijing": "2026-12-03T11:26:06.627261+08:00",
+    "external_pid_note": "The deployment before/after snapshots matched; GPU 0 was later observed with a different external PID (47245 to 34558). The only signals sent were the two verified obsolete project SIGTERMs.",
+    "external_pids_unchanged_since_deploy": false,
+    "game_files_opened_in_verification": 0,
+    "gpu_handoff_observed": false,
+    "gpus": [
+      {
+        "compute_pids": [
+          34558
+        ],
+        "free_mib": 76991,
+        "index": 0,
+        "used_mib": 4928,
+        "util_percent": 0,
+        "uuid": "GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7"
+      },
+      {
+        "compute_pids": [
+          60038
+        ],
+        "free_mib": 7365,
+        "index": 1,
+        "used_mib": 74554,
+        "util_percent": 0,
+        "uuid": "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c"
+      },
+      {
+        "compute_pids": [
+          63989
+        ],
+        "free_mib": 6639,
+        "index": 2,
+        "used_mib": 75280,
+        "util_percent": 81,
+        "uuid": "GPU-34c88f6b-c903-1130-23d0-91735daf479c"
+      },
+      {
+        "compute_pids": [
+          9420
+        ],
+        "free_mib": 10759,
+        "index": 3,
+        "used_mib": 71160,
+        "util_percent": 85,
+        "uuid": "GPU-ae212387-94cc-b493-b854-9d73b3d55476"
+      }
+    ],
+    "linux_pytest": {
+      "command": [
+        "/root/data2/w2s_mvp/.venv-agentic/bin/python-agentic-v4-opd",
+        "-B",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "--basetemp=/root/data2/w2s_mvp/runs/v5_stage0_32b4b_20261203_112333/tmp/handoff-tests",
+        "/root/data2/w2s_mvp/runs/v5_stage0_32b4b_20261203_112333/tmp/handoff-test-source/tests/test_agentic_v5_stage0.py"
+      ],
+      "note": "First collection was shadowed by an installed scripts package; test-only copy now loads the deployed supervisor file directly.",
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "......                                                                   [100%]\n6 passed in 1.56s\n",
+      "test_sha256": "58350dd4ca5b3113813c073129c423dc5235f1fcb134bef2431aae349598cdac"
+    },
+    "observed_compute_pids": [
+      {
+        "pid": 34558,
+        "uuid": "GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7"
+      },
+      {
+        "pid": 60038,
+        "uuid": "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c"
+      },
+      {
+        "pid": 63989,
+        "uuid": "GPU-34c88f6b-c903-1130-23d0-91735daf479c"
+      },
+      {
+        "pid": 9420,
+        "uuid": "GPU-ae212387-94cc-b493-b854-9d73b3d55476"
+      }
+    ],
+    "old_pids_exited": [
+      11995,
+      53467
+    ],
+    "old_release_protocol_unchanged": true,
+    "pair1_pid": null,
+    "probe_status": "not_started",
+    "roster_checksum": "db178a92d06bfdebed7e7dc6410c6a395e58039a3833ece727ec9169e8d13165",
+    "supervisor_phase": "waiting_for_pair",
+    "supervisor_pid": 18557,
+    "watcher_holders": 0,
+    "watcher_pid": 18455,
+    "watcher_release_markers": [],
+    "watcher_status": "waiting_busy",
+    "windows_pytest": {
+      "returncode": 0,
+      "result": "6 passed in 0.80s",
+      "suite": "tests/test_agentic_v5_stage0.py"
+    }
+  },
+  "watcher_argv": [
+    "/root/data2/w2s_mvp/.venv-agentic/bin/python-agentic-v4-opd",
+    "-B",
+    "-u",
+    "/root/data2/w2s_mvp/releases/v5_stage0_32b4b_20261203_112333/scripts/agentic_v5_stage0_reservation.py",
+    "-u",
+    "/root/data2/w2s_mvp/releases/v5_stage0_32b4b_20261203_112333/scripts/gpu_reservation.py",
+    "--mode",
+    "watcher",
+    "--config",
+    "/root/data2/w2s_mvp/runs/v5_stage0_watcher_fix_20261203_112333/reservation_config.json",
+    "--run",
+    "/root/data2/w2s_mvp/runs/v5_stage0_watcher_fix_20261203_112333"
+  ],
+  "watcher_initial": {
+    "attempts": {},
+    "checked_at_beijing": "2026-12-03T11:23:37.491039+08:00",
+    "deadline_beijing": "2026-12-04T11:23:33.763371+08:00",
+    "deadline_epoch": 1796354613.763371,
+    "experiment_launches": 0,
+    "experiment_version": "V4.1",
+    "gpu_inventory": [
+      {
+        "compute_pids": [
+          47245
+        ],
+        "free_mib": 6639,
+        "index": 0,
+        "used_mib": 75280,
+        "util_percent": 0,
+        "uuid": "GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7"
+      },
+      {
+        "compute_pids": [
+          60038
+        ],
+        "free_mib": 7365,
+        "index": 1,
+        "used_mib": 74554,
+        "util_percent": 0,
+        "uuid": "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c"
+      },
+      {
+        "compute_pids": [
+          63989
+        ],
+        "free_mib": 6639,
+        "index": 2,
+        "used_mib": 75280,
+        "util_percent": 63,
+        "uuid": "GPU-34c88f6b-c903-1130-23d0-91735daf479c"
+      },
+      {
+        "compute_pids": [
+          9420
+        ],
+        "free_mib": 10759,
+        "index": 3,
+        "used_mib": 71160,
+        "util_percent": 63,
+        "uuid": "GPU-ae212387-94cc-b493-b854-9d73b3d55476"
+      }
+    ],
+    "live_holders": 0,
+    "owner_failure_ignored": true,
+    "pid": 18455,
+    "retry_failed_holder": false,
+    "status": "waiting_busy"
+  },
+  "watcher_pid": 18455,
+  "watcher_run": "/root/data2/w2s_mvp/runs/v5_stage0_watcher_fix_20261203_112333"
+}

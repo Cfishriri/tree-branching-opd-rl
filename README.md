@@ -1,13 +1,13 @@
 # Agentic ALFWorld：GRPO 树状采样实验
 
-当前目标是在相同执行器生成 Token 预算下，验证树状采样能否提供更可靠的 GRPO 学习信号。V3 使用冻结 Qwen3-8B 执行器，先做离线采样与初始 LoRA 梯度测量，不更新模型参数；Qwen3-14B 仅用于一个对照组的分叉选点。
+当前目标是在相同执行器生成 Token 预算下，验证树状采样与教师指导能否提供更有效的 GRPO 学习信号。当前路线为 V5.1：Qwen3-32B 指导 Qwen3-8B，在浅层分叉上比较纯 GRPO 与 GRPO + Action-only OPD；每臂训练生成预算为 150,000 tokens，并在官方 valid_unseen / valid_seen 上独立贪心评测。
 
-- 当前实验协议：[V3 离线信息量对比协议](docs/AGENTIC_GRPO_TREE_OFFLINE_INFO_PROTOCOL_20261130.md)。
-- 实现入口：[采样器](w2s/agentic_grpo_info/sampler.py)、[梯度测量](w2s/agentic_grpo_info/gradients.py)、[队列](scripts/agentic_grpo_info_queue.py)。
+- 当前实验协议：[V5.1 冻结协议及 Stage 1 修订](docs/AGENTIC_V5_1_PROTOCOL_20261204.md)。
+- 实现入口：[采样](w2s/agentic_v5_1/rollout.py)、[动作掩码](w2s/agentic_v5_1/masks.py)、[训练](w2s/agentic_v5_1/training.py)、[四卡编排](scripts/agentic_v5_1_stage1_4gpu.py)。
 - 归档范围、结果与证据索引：[ARCHIVE_INDEX](reports/ARCHIVE_INDEX.md)。
 - 项目历史与各次检查的时间：[STATE.md](STATE.md)。状态文档中的运行信息是带时间的历史快照，不代表 GitHub 上有实时监控。
 
-本仓库首次归档于 2026-11-30。Pilot 已部署排队的历史证据随附；Main 需要独立审阅授权。克隆或上传仓库不会启动实验。模型权重、环境、凭据、大量原始运行产物及聊天记录不在本次归档范围内。以下保留项目早期 GSM8K MVP 的说明与运行方式，不能据此替代当前 Agentic 协议及启动授权。
+本仓库首次归档于 2026-11-30，最近更新于 2026-12-04。本次补入 V4.1 六臂完整结果、V5 / V5.1 Stage 0 分析与关键运行回执。截至 2026-12-04 13:37（北京时间）的已核查快照，V5.1 Stage 1 三臂已在四张 A800 上启动，尚无最终结果。克隆或上传仓库不会启动实验。模型权重、环境、凭据、大量原始运行产物及聊天记录不在本次归档范围内。以下保留项目早期 GSM8K MVP 的说明与运行方式，不能据此替代当前 Agentic 协议及启动授权。
 
 ## 历史起点：Weak-to-Strong 节点预算分配 MVP
 
@@ -15,7 +15,7 @@
 
 本地验证使用随机初始化 tiny Qwen 和合成奖励，只验证代码路径。服务器真实训练、显存、吞吐及效果仍须实测。默认规模是 pilot，不能保证一天内出现提升。
 
-Windows 双服务器实时监控：双击项目根目录的 `monitor-gpus.cmd`，默认每 10 秒刷新 GPU、进程和已知队列，Ctrl+C 退出。使用已有 SSH 密钥和加密凭据，详细说明见 [monitor/README.md](monitor/README.md)。
+Windows 双服务器实时监控：在项目根目录运行 `powershell -NoProfile -ExecutionPolicy Bypass -File .\monitor\start.ps1`，默认每 10 秒刷新 GPU、进程和已知队列，Ctrl+C 退出。使用已有 SSH 密钥和加密凭据，详细说明见 [monitor/README.md](monitor/README.md)。
 
 ## 极简技术栈与实验定义
 

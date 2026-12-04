@@ -1,0 +1,315 @@
+{
+  "active_rollout": {
+    "GPU-34c88f6b-c903-1130-23d0-91735daf479c": {
+      "free_mib": 57226,
+      "index": 2,
+      "observed_beijing": "2026-12-04T01:55:31.320627+08:00",
+      "pid": 62796,
+      "used_mib": 23927,
+      "utilization_percent": 95,
+      "uuid": "GPU-34c88f6b-c903-1130-23d0-91735daf479c"
+    },
+    "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c": {
+      "free_mib": 55166,
+      "index": 1,
+      "observed_beijing": "2026-12-04T01:55:35.776073+08:00",
+      "pid": 62795,
+      "used_mib": 25987,
+      "utilization_percent": 100,
+      "uuid": "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c"
+    }
+  },
+  "batched_parity_part0": {
+    "batch_left_padding": {
+      "max": 0.2988957166671753,
+      "mean": 0.01699148863554001,
+      "p99": 0.26534724354743977
+    },
+    "cachefree": {
+      "max": 0.32959312200546265,
+      "mean": 0.01961996965110302,
+      "p99": 0.28497383236885043
+    },
+    "cachefree_self": {
+      "max": 0.0,
+      "mean": 0.0,
+      "p99": 0.0
+    },
+    "forced_cached_max": 0.0,
+    "pass": true,
+    "peak_reserved_bytes": 18996002816,
+    "prompt_lengths": [
+      373,
+      374
+    ],
+    "requires_grad": true,
+    "single_greedy_deterministic": true,
+    "teacher_decode_tokens": 0,
+    "tokens": 77
+  },
+  "batched_parity_part1": {
+    "batch_left_padding": {
+      "max": 0.8682283163070679,
+      "mean": 0.019730795174837112,
+      "p99": 0.45639678001403977
+    },
+    "cachefree": {
+      "max": 0.7891744375228882,
+      "mean": 0.01765473373234272,
+      "p99": 0.4215350985527054
+    },
+    "cachefree_self": {
+      "max": 0.0,
+      "mean": 0.0,
+      "p99": 0.0
+    },
+    "forced_cached_max": 0.0,
+    "pass": true,
+    "peak_reserved_bytes": 18996002816,
+    "prompt_lengths": [
+      445,
+      499
+    ],
+    "requires_grad": true,
+    "single_greedy_deterministic": true,
+    "teacher_decode_tokens": 0,
+    "tokens": 63
+  },
+  "calibrated_eta_beijing": {
+    "basis": "Both-card throughput not yet measured. Use the protocol envelope of 1.2 to 2.3 h for Stage 0, then the Stage 1 target of up to 8 h; no calibrated relay finish estimate yet.",
+    "relay_finish_if_stage1_takes_full_8h_beijing": [
+      "2026-12-04T11:04:09+08:00",
+      "2026-12-04T12:10:09+08:00"
+    ],
+    "rollout_extrapolation_beijing": null,
+    "stage0_planning_window_beijing": [
+      "2026-12-04T03:04:09+08:00",
+      "2026-12-04T04:10:09+08:00"
+    ],
+    "timezone": "Asia/Shanghai"
+  },
+  "compute_apps": [
+    [
+      "GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7",
+      "27981",
+      "ray::WorkerDict.actor_rollout_generate_sequences",
+      "77806"
+    ],
+    [
+      "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c",
+      "62795",
+      "/root/data2/w2s_mvp/.venv-agentic/bin/python-agentic-v4-opd",
+      "25978"
+    ],
+    [
+      "GPU-34c88f6b-c903-1130-23d0-91735daf479c",
+      "62796",
+      "/root/data2/w2s_mvp/.venv-agentic/bin/python-agentic-v4-opd",
+      "22702"
+    ],
+    [
+      "GPU-ae212387-94cc-b493-b854-9d73b3d55476",
+      "27982",
+      "ray::WorkerDict.actor_rollout_generate_sequences",
+      "75708"
+    ]
+  ],
+  "config": {
+    "action_limit": 50,
+    "depths": [
+      0,
+      1,
+      3,
+      6
+    ],
+    "experiment": "V5.1",
+    "gpu_uuids": [
+      "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c",
+      "GPU-34c88f6b-c903-1130-23d0-91735daf479c"
+    ],
+    "max_new_tokens": 96,
+    "online_teacher_node_gate": false,
+    "prompt_cap": 7840,
+    "protocol_sha": "22fa4d5d9601117360fb369091fc8efcc27b995475e7547527d042868a58d86c",
+    "release": "/root/data2/w2s_mvp/releases/v5_1_32b8b_20261204_015203",
+    "retry": false,
+    "rollout_batch_cap": 16,
+    "run": "/root/data2/w2s_mvp/runs/v5_1_32b8b_20261204_015203",
+    "seed": 20261204,
+    "stage0_gate_override_by_user": true,
+    "started_beijing": "2026-12-04T01:52:09+08:00",
+    "student": "Qwen3-8B",
+    "teacher": "Qwen3-32B",
+    "teacher_decode_tokens": 0,
+    "temperature": 0.8,
+    "train_gen_tokens_per_arm": 150000
+  },
+  "deployment": {
+    "historical_stop_sha256": {
+      "/root/data2/w2s_mvp/runs/v5_1_32b8b_20261204_013304/STOP": "4098fab87363c7fcfc025fcc93d09f762f9405f9a8c2dabe33133c14b708a98f",
+      "/root/data2/w2s_mvp/runs/v5_1_32b8b_20261204_014330/STOP": "5a0f3a03cfda6909bd45fb6ecb8f0f5288735c3f9bdd6d4d8a93a89acab10292"
+    },
+    "host": "cs-c58a3-afbe0-server",
+    "launch_beijing": "2026-12-04T01:52:09+08:00",
+    "linux_test_exit": 0,
+    "linux_tests": "============================= test session starts ==============================\nplatform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0\nrootdir: /root/data2/w2s_mvp/releases/v5_1_32b8b_20261204_015203\nplugins: platformdirs-4.13.6, hydra-core-1.3.8, anyio-4.15.1\ncollected 9 items\n\ntests/test_agentic_v5_1.py .........                                     [100%]\n\n=============================== warnings summary ===============================\ntests/test_agentic_v5_1.py::test_action_direction_mask_has_no_thought_or_eos\n  /root/data2/zhangminyu/miniconda3/envs/zmy-oprd/lib/python3.12/site-packages/torch/cuda/__init__.py:63: FutureWarning: The pynvml package is deprecated. Please install nvidia-ml-py instead. If you did not install pynvml directly, please report this to the maintainers of the package that installed pynvml for you.\n    import pynvml  # type: ignore[import]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n========================= 9 passed, 1 warning in 3.23s =========================\n",
+    "local_targeted_tests": {
+      "passed": 8,
+      "skipped_linux_only": 1
+    },
+    "prelaunch_external_apps": [
+      [
+        "GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7",
+        "27981",
+        "ray::WorkerDict.actor_rollout_generate_sequences",
+        "77808"
+      ],
+      [
+        "GPU-ae212387-94cc-b493-b854-9d73b3d55476",
+        "27982",
+        "ray::WorkerDict.actor_rollout_generate_sequences",
+        "77132"
+      ]
+    ],
+    "prelaunch_gpu": [
+      [
+        "1",
+        "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c",
+        "0",
+        "81153",
+        "0"
+      ],
+      [
+        "2",
+        "GPU-34c88f6b-c903-1130-23d0-91735daf479c",
+        "0",
+        "81153",
+        "0"
+      ]
+    ],
+    "protocol_sha": "22fa4d5d9601117360fb369091fc8efcc27b995475e7547527d042868a58d86c",
+    "release": "/root/data2/w2s_mvp/releases/v5_1_32b8b_20261204_015203",
+    "release_sha256_manifest": "98ae643585aeac467b370cfbe797094cbfaebe8e42265ae6c7fcb9dec11487b8",
+    "retry": false,
+    "run": "/root/data2/w2s_mvp/runs/v5_1_32b8b_20261204_015203",
+    "ssh_port": 34591,
+    "supervisor_pid": 62636
+  },
+  "experiment": "V5.1",
+  "first_failure": null,
+  "gpu_observed": [
+    [
+      "1",
+      "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c",
+      "25987",
+      "55166",
+      "100"
+    ],
+    [
+      "2",
+      "GPU-34c88f6b-c903-1130-23d0-91735daf479c",
+      "22711",
+      "58442",
+      "0"
+    ]
+  ],
+  "historical_stop_sha256": {
+    "/root/data2/w2s_mvp/runs/v5_1_32b8b_20261204_013304/STOP": "4098fab87363c7fcfc025fcc93d09f762f9405f9a8c2dabe33133c14b708a98f",
+    "/root/data2/w2s_mvp/runs/v5_1_32b8b_20261204_014330/STOP": "5a0f3a03cfda6909bd45fb6ecb8f0f5288735c3f9bdd6d4d8a93a89acab10292"
+  },
+  "inherited_worker_lock_fds_live": true,
+  "locks": {
+    "acquired_at_beijing": "2026-12-04T01:52:12+08:00",
+    "inventory": [
+      {
+        "compute_pids": [],
+        "free_mib": 81152,
+        "index": 1,
+        "used_mib": 767,
+        "util_percent": 0,
+        "uuid": "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c"
+      },
+      {
+        "compute_pids": [],
+        "free_mib": 81152,
+        "index": 2,
+        "used_mib": 767,
+        "util_percent": 0,
+        "uuid": "GPU-34c88f6b-c903-1130-23d0-91735daf479c"
+      }
+    ],
+    "locks": [
+      {
+        "fd": 9,
+        "inode": 144116920625423301,
+        "path": "/root/data2/w2s_mvp/deployment/locks/GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c.lock",
+        "uuid": "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c"
+      },
+      {
+        "fd": 10,
+        "inode": 144116920625423302,
+        "path": "/root/data2/w2s_mvp/deployment/locks/GPU-34c88f6b-c903-1130-23d0-91735daf479c.lock",
+        "uuid": "GPU-34c88f6b-c903-1130-23d0-91735daf479c"
+      }
+    ],
+    "pid": 62636,
+    "retry": false
+  },
+  "matching_proc_locks": {
+    "GPU-34c88f6b-c903-1130-23d0-91735daf479c": [
+      "9: FLOCK  ADVISORY  WRITE 62636 379:4a986:144116920625423302 0 EOF"
+    ],
+    "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c": [
+      "10: FLOCK  ADVISORY  WRITE 62636 379:4a986:144116920625423301 0 EOF"
+    ]
+  },
+  "observed_beijing": "2026-12-04T01:55:36+08:00",
+  "old_stop_sha_verified_unchanged": true,
+  "outcome": "succeeded",
+  "relay_status": {
+    "phase": "rollout",
+    "pid": 62636,
+    "retry": false,
+    "stage0_gate_override_by_user": true,
+    "time_beijing": "2026-12-04T01:52:12+08:00",
+    "workers": [
+      {
+        "log": "/root/data2/w2s_mvp/runs/v5_1_32b8b_20261204_015203/rollout_0.log",
+        "operation": "rollout",
+        "part": "0",
+        "pid": 62795,
+        "uuids": [
+          "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c"
+        ]
+      },
+      {
+        "log": "/root/data2/w2s_mvp/runs/v5_1_32b8b_20261204_015203/rollout_1.log",
+        "operation": "rollout",
+        "part": "1",
+        "pid": 62796,
+        "uuids": [
+          "GPU-34c88f6b-c903-1130-23d0-91735daf479c"
+        ]
+      }
+    ]
+  },
+  "retry": false,
+  "rollout_progress_part0": {
+    "env_steps": 0,
+    "forests": 0,
+    "peak_reserved_bytes": 18996002816,
+    "pid": 62795,
+    "state": "collecting",
+    "tokens": 0
+  },
+  "rollout_progress_part1": {
+    "env_steps": 0,
+    "forests": 0,
+    "peak_reserved_bytes": 18996002816,
+    "pid": 62796,
+    "state": "collecting",
+    "tokens": 0
+  },
+  "rollout_tokens_per_second": {},
+  "stop": null
+}

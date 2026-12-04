@@ -1,0 +1,29 @@
+{
+  "synced_at_beijing": "2026-12-02T15:04:09+08:00",
+  "bytes_compressed": 28419697,
+  "elapsed_sec": 19.44,
+  "all_matched": true,
+  "files": {
+    "runs/v41_fullresp_lam012_old_20261202_010414/stage1_M1/metrics.jsonl": {
+      "matched": true,
+      "size": 290733,
+      "sha256": "baef3cb5e021739126379a68a2512364ba2cb8417e4efa0c56e70ea81abfc7cd"
+    },
+    "runs/v41_fullresp_lam012_old_20261202_010414/stage1_M1/final_adapter/adapter_config.json": {
+      "matched": true,
+      "size": 874,
+      "sha256": "e37c7032d9197c553c37db4944dbc9d449d671c963ac457a6b3d669d49fe8110"
+    },
+    "runs/v41_fullresp_lam012_old_20261202_010414/stage1_M1/final_adapter/adapter_model.safetensors": {
+      "matched": true,
+      "size": 30690184,
+      "sha256": "ae9565a410d15d63af7a7036537978327f2f598d2894a783c5551464ed4094f9"
+    },
+    "runs/v41_fullresp_lam012_old_20261202_010414/stage1_M1/final_adapter/README.md": {
+      "matched": true,
+      "size": 5234,
+      "sha256": "d7f4b56e6990720921ee6bcd6b6b666a8f69645e7636139f84cbcac16693080e"
+    }
+  },
+  "dest_m1_dir": "/root/data2/w2s_mvp/migrated_from_old_32186_20261202/runs/v41_fullresp_lam012_old_20261202_010414/stage1_M1"
+}

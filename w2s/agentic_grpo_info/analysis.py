@@ -85,9 +85,36 @@ def diagnostics(forests,ledger):
         for l in f.leaves:
             count["raw_done"]+=int(l.raw_done); count["L_stop"]+=int(l.L_stop); count["successes"]+=l.final_reward
     B=ledger.actual
+    controller=[f.diagnostics['controller'] for f in forests if 'controller' in f.diagnostics]
     return dict(counts=dict(count),per_1k_decode={k:1000*v/B for k,v in count.items()} if B else {},
         sum_p_one_minus_p=reward_variance,unique_nonzero_coefficient_tokens=nonzero,
-        unique_nonzero_fraction=nonzero/B if B else None,segments=dict(pieces))
+        unique_nonzero_fraction=nonzero/B if B else None,segments=dict(pieces),shadow=shadow_summary(forests),
+        controller_ITT=dict(requests=len(controller),parse_failures=sum(bool(c.get('parse_failure')) for c in controller),
+            compression_failures=sum(bool(c.get('compression_failure')) for c in controller),
+            failure_rate=sum(bool(c.get('parse_failure')) for c in controller)/len(controller) if controller else None,
+            failures_retained=True))
+
+def shadow_summary(forests):
+    rows=[f.diagnostics['shadow'] for f in forests if f.arm=='P_rich' and 'shadow' in f.diagnostics]
+    def summarize(items):
+        if not items: return dict(count=0)
+        mean=lambda key:float(np.mean([r[key] for r in items]))
+        by_n={}
+        for n in sorted({r['n'] for r in items}):
+            subset=[r for r in items if r['n']==n]
+            by_n[str(n)]={key:dict(Counter(str(r[key]) for r in subset)) for key in ('selected_depth','T','S_rule')}
+        regret=[r['entropy_regret'] for r in items if r['entropy_regret'] is not None]
+        return dict(count=len(items),exact_T=mean('exact_T'),exact_S_rule=mean('exact_S_rule'),
+            in_T_tie_set=mean('in_T_tie_set'),uniform_chance=mean('uniform_chance'),depth_distribution_by_n=by_n,
+            normalized_T_depth_difference=mean('normalized_T_depth_difference'),
+            normalized_S_rule_depth_difference=mean('normalized_S_rule_depth_difference'),
+            mean_entropy_regret=float(np.mean(regret)) if regret else None,missing_entropy_regret=len(items)-len(regret),
+            selected_milestones=dict(Counter(k for r in items for k in r['selected_milestones'])),
+            selected_stagnation={k:dict(Counter(str(r['selected_stagnation'][k]) for r in items))
+                for k in ('invalid','consecutive_invalid','cycle','low_yield')})
+    return dict(all=summarize(rows),n_one=summarize([r for r in rows if r['n']==1]),
+        n_above_one=summarize([r for r in rows if r['n']>1]),
+        interpretation='post-selection descriptive overlap only; no shadow branch Risk or causal mediation')
 
 def nine_cells(independent,trees):
     def label(f):

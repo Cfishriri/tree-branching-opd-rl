@@ -1,0 +1,419 @@
+{
+  "all_positive_same_snapshot": null,
+  "eta_beijing": {
+    "basis": "Provisional 4 to 8 hour planning range including training and standalone eval; baseline-only throughput does not establish an ETA for the resident arm and evaluator critical path.",
+    "window": [
+      "2026-12-04T17:28:07+08:00",
+      "2026-12-04T21:28:07+08:00"
+    ]
+  },
+  "eval_batch_size": 1,
+  "first_failure_present": false,
+  "gpu_flocks": [
+    {
+      "fd": 10,
+      "holding_pid": 58061,
+      "inode": 144116920625422393,
+      "path": "/root/data2/w2s_mvp/deployment/locks/GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7.lock",
+      "proc_fdinfo": "lock:\t1: FLOCK  ADVISORY  WRITE 58061 379:4a986:144116920625422393 0 EOF",
+      "uuid": "GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7"
+    },
+    {
+      "fd": 11,
+      "holding_pid": 58061,
+      "inode": 144116920625423301,
+      "path": "/root/data2/w2s_mvp/deployment/locks/GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c.lock",
+      "proc_fdinfo": "lock:\t1: FLOCK  ADVISORY  WRITE 58061 379:4a986:144116920625423301 0 EOF",
+      "uuid": "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c"
+    },
+    {
+      "fd": 12,
+      "holding_pid": 58061,
+      "inode": 144116920625423302,
+      "path": "/root/data2/w2s_mvp/deployment/locks/GPU-34c88f6b-c903-1130-23d0-91735daf479c.lock",
+      "proc_fdinfo": "lock:\t1: FLOCK  ADVISORY  WRITE 58061 379:4a986:144116920625423302 0 EOF",
+      "uuid": "GPU-34c88f6b-c903-1130-23d0-91735daf479c"
+    },
+    {
+      "fd": 13,
+      "holding_pid": 58061,
+      "inode": 144116920625423303,
+      "path": "/root/data2/w2s_mvp/deployment/locks/GPU-ae212387-94cc-b493-b854-9d73b3d55476.lock",
+      "proc_fdinfo": "lock:\t1: FLOCK  ADVISORY  WRITE 58061 379:4a986:144116920625423303 0 EOF",
+      "uuid": "GPU-ae212387-94cc-b493-b854-9d73b3d55476"
+    }
+  ],
+  "gpu_handoff": {
+    "SIGTERM_pids": [
+      53782,
+      53783,
+      53784,
+      53785
+    ],
+    "before": [
+      {
+        "compute_pids": [
+          53782
+        ],
+        "free_mib": 65391,
+        "index": 0,
+        "used_mib": 16528,
+        "util_percent": 0,
+        "uuid": "GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7"
+      },
+      {
+        "compute_pids": [
+          53783
+        ],
+        "free_mib": 65391,
+        "index": 1,
+        "used_mib": 16528,
+        "util_percent": 0,
+        "uuid": "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c"
+      },
+      {
+        "compute_pids": [
+          53784
+        ],
+        "free_mib": 65391,
+        "index": 2,
+        "used_mib": 16528,
+        "util_percent": 0,
+        "uuid": "GPU-34c88f6b-c903-1130-23d0-91735daf479c"
+      },
+      {
+        "compute_pids": [
+          53785
+        ],
+        "free_mib": 65391,
+        "index": 3,
+        "used_mib": 16528,
+        "util_percent": 0,
+        "uuid": "GPU-ae212387-94cc-b493-b854-9d73b3d55476"
+      }
+    ],
+    "idle": [
+      {
+        "compute_pids": [],
+        "free_mib": 81152,
+        "index": 0,
+        "used_mib": 767,
+        "util_percent": 0,
+        "uuid": "GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7"
+      },
+      {
+        "compute_pids": [],
+        "free_mib": 81152,
+        "index": 1,
+        "used_mib": 767,
+        "util_percent": 0,
+        "uuid": "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c"
+      },
+      {
+        "compute_pids": [],
+        "free_mib": 81152,
+        "index": 2,
+        "used_mib": 767,
+        "util_percent": 0,
+        "uuid": "GPU-34c88f6b-c903-1130-23d0-91735daf479c"
+      },
+      {
+        "compute_pids": [],
+        "free_mib": 81152,
+        "index": 3,
+        "used_mib": 767,
+        "util_percent": 0,
+        "uuid": "GPU-ae212387-94cc-b493-b854-9d73b3d55476"
+      }
+    ],
+    "seconds_from_idle_to_all_workers": 0.15229748096317053,
+    "seconds_to_idle": 1.4686057278886437,
+    "term_at_beijing": "2026-12-04T13:28:07+08:00",
+    "workers": [
+      {
+        "arm": "M_action_OPD",
+        "gpu_uuids": [
+          "GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7",
+          "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c"
+        ],
+        "log": "/root/data2/w2s_mvp/runs/v5_1_stage1_4gpu_20261204_132801/train_M_action_OPD.log",
+        "operation": "train",
+        "pid": 58063,
+        "spawned_beijing": "2026-12-04T13:28:09+08:00",
+        "split": null
+      },
+      {
+        "arm": "B_shallow_GRPO",
+        "gpu_uuids": [
+          "GPU-34c88f6b-c903-1130-23d0-91735daf479c"
+        ],
+        "log": "/root/data2/w2s_mvp/runs/v5_1_stage1_4gpu_20261204_132801/train_B_shallow_GRPO.log",
+        "operation": "train",
+        "pid": 58064,
+        "spawned_beijing": "2026-12-04T13:28:09+08:00",
+        "split": null
+      },
+      {
+        "arm": "B_root_GRPO",
+        "gpu_uuids": [
+          "GPU-ae212387-94cc-b493-b854-9d73b3d55476"
+        ],
+        "log": "/root/data2/w2s_mvp/runs/v5_1_stage1_4gpu_20261204_132801/train_B_root_GRPO.log",
+        "operation": "train",
+        "pid": 58065,
+        "spawned_beijing": "2026-12-04T13:28:09+08:00",
+        "split": null
+      }
+    ]
+  },
+  "gpu_snapshot": [
+    {
+      "free_mib": 62597,
+      "index": 0,
+      "model": "Qwen3-8B",
+      "pid": 58063,
+      "process_used_mib": 18546,
+      "sampled_beijing": "2026-12-04T13:36:35.185+08:00",
+      "used_mib": 19322,
+      "util_percent": 54,
+      "uuid": "GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7"
+    },
+    {
+      "free_mib": 16495,
+      "index": 1,
+      "model": "Qwen3-32B",
+      "pid": 58063,
+      "process_used_mib": 64648,
+      "sampled_beijing": "2026-12-04T13:36:35.185+08:00",
+      "used_mib": 65424,
+      "util_percent": 68,
+      "uuid": "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c"
+    },
+    {
+      "free_mib": 62603,
+      "index": 2,
+      "model": "Qwen3-8B",
+      "pid": 58064,
+      "process_used_mib": 18540,
+      "sampled_beijing": "2026-12-04T13:36:35.185+08:00",
+      "used_mib": 19316,
+      "util_percent": 0,
+      "uuid": "GPU-34c88f6b-c903-1130-23d0-91735daf479c"
+    },
+    {
+      "free_mib": 60555,
+      "index": 3,
+      "model": "Qwen3-8B",
+      "pid": 58065,
+      "process_used_mib": 20588,
+      "sampled_beijing": "2026-12-04T13:36:35.185+08:00",
+      "used_mib": 21364,
+      "util_percent": 94,
+      "uuid": "GPU-ae212387-94cc-b493-b854-9d73b3d55476"
+    }
+  ],
+  "gpu_utilization_check": {
+    "all_gpus_positive_observed": true,
+    "iterations": 13,
+    "start_beijing": "2026-12-04T13:36:23.028+08:00"
+  },
+  "historical_STOP_hashes_unchanged": true,
+  "historical_STOP_sha256": {
+    "runs/G0_20261125_cpu_v1/runtime/tmpdir/pytest-of-root/pytest-0/test_stop_does_not_launch_next0/runs/run/queue/STOP": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runs/G0_20261125_cpu_v2/runtime/tmpdir/pytest-of-root/pytest-0/test_stop_does_not_launch_next0/runs/run/queue/STOP": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runs/agentic_alfworld_mve_20261128_v1/STOP": "e7dc1829b47c2c4d37e353fbe636bae006739db88ccd153c7871f7982b91bae4",
+    "runs/agentic_alfworld_mve_actor_only_20261128_v1/STOP": "d67439b615d9292a8e73b22186c51150f06a96b82792db771cee86f2835fcaaf",
+    "runs/agentic_grpo_info_pilot_20261130_v1/STOP": "925ce31f03ba47b3f0046c64feb5e1b24f1b6f7886ac81c70aa65b05d045c9d5",
+    "runs/agentic_v2_20261129_dev_dual_v1/acceptance/tmp/pytest-of-root/pytest-0/test_resume_retains_stop_witho0/runs/queue/STOP": "c6204d51b76fb130159699360ac9179818420ff71bbf2a3ec9562d459220ea0b",
+    "runs/agentic_v2_20261129_v1/STOP": "bea44dbe7085ec1c092ec95fbf9feca794f1b0a6ba90991d17826bb55c759a8d",
+    "runs/agentic_v2_20261129_v1/linux_cpu_acceptance/pytest_tmp/test_independent_supervisor_lo0/project/runs/old/STOP": "cb574c141549ba1d1345357ad2eba3a9d305e5689589c6b5a1b540d28e7af18b",
+    "runs/agentic_v2_20261129_v1/linux_cpu_acceptance/pytest_tmp/test_preexisting_stop_barrier_0/project/runs/acceptance/STOP": "b48ed1895bff942135dda568a78b320ec96206710a83c3f2b9ce654d4ca45f4d",
+    "runs/agentic_v2_20261129_v1/linux_cpu_acceptance/pytest_tmp/test_preexisting_stop_barrier_1/project/runs/acceptance/queue/STOP": "b48ed1895bff942135dda568a78b320ec96206710a83c3f2b9ce654d4ca45f4d",
+    "runs/agentic_v2_20261129_v1/linux_cpu_acceptance/pytest_tmp/test_queue_STOP_preserved_and_0/runs/queue/STOP": "a2acb899437e47a09ac9a3eb2dff5961e47b628919da3884a3c58793aa32341e",
+    "runs/agentic_v2_20261129_v1/linux_cpu_acceptance/pytest_tmp/test_shared_gpu_lock_prevents_0/project/runs/acceptance/STOP": "f115c934cf4d3a42f4dd0f3f68d5fb534cd603e3864848112f811e7a3865f2bd",
+    "runs/agentic_v2_20261129_v1/linux_cpu_acceptance/pytest_tmp/test_start_now_does_not_bypass0/project/runs/acceptance/STOP": "6c45cb72a36e63d522aa54ed8adbd7a29a989474f2f77e0458af8800564ef3cb",
+    "runs/agentic_v2_20261129_v1/linux_cpu_acceptance/pytest_tmp/test_stop_does_not_launch_next0/runs/run/queue/STOP": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runs/agentic_v2_20261129_v1/linux_cpu_acceptance/pytest_tmp/test_stop_during_worker_waits_0/project/runs/acceptance/STOP": "87c6fee1d214447682b75ae4a8d787e1165343c8ada0c9fe07997840bdc61765",
+    "runs/agentic_v2_20261129_v1/linux_cpu_acceptance/pytest_tmp/test_stop_during_worker_waits_1/project/runs/acceptance/queue/STOP": "87c6fee1d214447682b75ae4a8d787e1165343c8ada0c9fe07997840bdc61765",
+    "runs/hard_math_gates_20261125_v3/queue/STOP": "9ba93cc1851f318841f108816ed64c05ec241e754f8b2a8bbadde4619f4a4436",
+    "runs/queue_takeover_20261125_cpu_v3/runtime/tmpdir/pytest-of-root/pytest-0/test_stop_does_not_launch_next0/runs/run/queue/STOP": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runs/queued_20261125/queue/STOP": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runs/queued_20261125/queue_before_cache_finalization/STOP": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runs/queued_20261125/queue_before_machine_change/STOP": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runs/queued_20261125/queue_before_path_rule/STOP": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "runs/v5_1_32b8b_20261204_013304/STOP": "4098fab87363c7fcfc025fcc93d09f762f9405f9a8c2dabe33133c14b708a98f",
+    "runs/v5_1_32b8b_20261204_014330/STOP": "5a0f3a03cfda6909bd45fb6ecb8f0f5288735c3f9bdd6d4d8a93a89acab10292",
+    "runs/v5_1_32b8b_20261204_015203/STOP": "c6b93668464e503d5ecf2bf0ba6cb8844dd5393324a1999f0fcad6cec42c0fe2",
+    "runs/v5_1_32b8b_resume_20261204_095637/STOP": "d5f7d9f8198f3dcabc1a32a7bfb024e742cdf061f4960f7788248062caad6c3e",
+    "runs/v5_1_32b8b_resume_20261204_095637/tmp/pytest-of-root/pytest-0/test_resume_intake_verifies_pi0/v5_1_32b8b_20261204_015203/STOP": "54927310df362f135fbb5ee82d0d4b7cb4c1e00991f8db44745cc58b999860e4",
+    "runs/v5_1_stage1_4gpu_20261204_132111/tmp/pytest-of-root/pytest-0/test_resume_intake_verifies_pi0/v5_1_32b8b_20261204_015203/STOP": "54927310df362f135fbb5ee82d0d4b7cb4c1e00991f8db44745cc58b999860e4",
+    "runs/v5_1_stage1_4gpu_20261204_132235/tmp/pytest-of-root/pytest-0/test_resume_intake_verifies_pi0/v5_1_32b8b_20261204_015203/STOP": "54927310df362f135fbb5ee82d0d4b7cb4c1e00991f8db44745cc58b999860e4",
+    "runs/v5_1_stage1_4gpu_20261204_132409/STOP": "ec27878c457b1a5c9ac7ae2fcd03f4a74c558e53ba04412b599bcdd1c084964e",
+    "runs/v5_1_stage1_4gpu_20261204_132409/tmp/pytest-of-root/pytest-0/test_resume_intake_verifies_pi0/v5_1_32b8b_20261204_015203/STOP": "54927310df362f135fbb5ee82d0d4b7cb4c1e00991f8db44745cc58b999860e4"
+  },
+  "host": "cs-c58a3-afbe0-server",
+  "initial_worker_progress": {
+    "B_root_GRPO_progress.json": {
+      "arm": "B_root_GRPO",
+      "complete_forest_tokens": 12067,
+      "complete_forests": 2,
+      "elapsed_seconds": 303.3091643820517,
+      "forests": 2,
+      "lambda_init": 0.0,
+      "peak_reserved_bytes": [
+        23091740672
+      ],
+      "pending_complete_forests": 2,
+      "pid": 58065,
+      "remaining": 137933,
+      "skipped_steps": 0,
+      "teacher_decode_tokens": 0,
+      "teacher_prefill_tokens": 0,
+      "tokens_s": 39.78448862428789,
+      "train_gen_tokens": 12067,
+      "updates": 0
+    },
+    "B_shallow_GRPO_progress.json": {
+      "arm": "B_shallow_GRPO",
+      "complete_forest_tokens": 17417,
+      "complete_forests": 3,
+      "elapsed_seconds": 440.370964451693,
+      "forests": 3,
+      "lambda_init": 0.0,
+      "peak_reserved_bytes": [
+        22661824512
+      ],
+      "pending_complete_forests": 3,
+      "pid": 58064,
+      "remaining": 132583,
+      "skipped_steps": 0,
+      "teacher_decode_tokens": 0,
+      "teacher_prefill_tokens": 0,
+      "tokens_s": 39.55074563484437,
+      "train_gen_tokens": 17417,
+      "updates": 0
+    },
+    "calibration_progress.json": {
+      "pid": 58063,
+      "roots_collected": 2,
+      "roots_total": 12,
+      "teacher_prefill_tokens": 3342
+    }
+  },
+  "launch": {
+    "pid": 58061,
+    "planned_finish_beijing": [
+      "2026-12-04T17:28:07+08:00",
+      "2026-12-04T21:28:07+08:00"
+    ],
+    "release": "/root/data2/w2s_mvp/releases/v5_1_stage1_4gpu_20261204_132801",
+    "retry": false,
+    "run": "/root/data2/w2s_mvp/runs/v5_1_stage1_4gpu_20261204_132801",
+    "started_beijing": "2026-12-04T13:28:07+08:00"
+  },
+  "linux_pytest": {
+    "command": [
+      "/root/data2/w2s_mvp/.venv-agentic/bin/python-agentic-v4-opd",
+      "-B",
+      "-m",
+      "pytest",
+      "-q",
+      "-p",
+      "no:cacheprovider",
+      "tests/test_agentic_v5_1.py"
+    ],
+    "exit_code": 0,
+    "output": "...................                                                      [100%]\n=============================== warnings summary ===============================\ntests/test_agentic_v5_1.py::test_action_direction_mask_has_no_thought_or_eos\n  /root/data2/zhangminyu/miniconda3/envs/zmy-oprd/lib/python3.12/site-packages/torch/cuda/__init__.py:63: FutureWarning: The pynvml package is deprecated. Please install nvidia-ml-py instead. If you did not install pynvml directly, please report this to the maintainers of the package that installed pynvml for you.\n    import pynvml  # type: ignore[import]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n19 passed, 1 warning in 3.27s\n"
+  },
+  "per_gpu_positive_utilization": [
+    {
+      "exclusive_compute_pid": 58063,
+      "index": 0,
+      "sample_beijing": "2026-12-04T13:36:08.717+08:00",
+      "source": "NVML GPU utilization sample buffer",
+      "util_percent": 99,
+      "uuid": "GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7"
+    },
+    {
+      "exclusive_compute_pid": 58063,
+      "index": 1,
+      "sample_beijing": "2026-12-04T13:36:35.026+08:00",
+      "source": "NVML GPU utilization sample buffer",
+      "util_percent": 67,
+      "uuid": "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c"
+    },
+    {
+      "exclusive_compute_pid": 58064,
+      "index": 2,
+      "sample_beijing": "2026-12-04T13:36:09.741+08:00",
+      "source": "NVML GPU utilization sample buffer",
+      "util_percent": 99,
+      "uuid": "GPU-34c88f6b-c903-1130-23d0-91735daf479c"
+    },
+    {
+      "exclusive_compute_pid": 58065,
+      "index": 3,
+      "sample_beijing": "2026-12-04T13:36:10.523+08:00",
+      "source": "NVML GPU utilization sample buffer",
+      "util_percent": 99,
+      "uuid": "GPU-ae212387-94cc-b493-b854-9d73b3d55476"
+    }
+  ],
+  "protocol_sha": "091921baaf24a64b923b8d19d6082f86336f5bb6ead1cd13c686f20247b53c1c",
+  "release_manifest_sha": "0c80af32992cf1d18cff28195b43e5bc8caea104e5553d7a595ebae2e1af022c",
+  "retry": false,
+  "roster_sha256": "c0ea9caaacde97eb1347fee61cadfa4ad4bb905d1e6f957493d90c9609c9dab2",
+  "run_STOP_present": false,
+  "ssh_port": 34591,
+  "stage1_status": {
+    "completed_evals": [],
+    "pid": 58061,
+    "retry": false,
+    "state": "running",
+    "time_beijing": "2026-12-04T13:28:09+08:00",
+    "trained": [],
+    "workers": [
+      {
+        "arm": "M_action_OPD",
+        "gpu_uuids": [
+          "GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7",
+          "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c"
+        ],
+        "log": "/root/data2/w2s_mvp/runs/v5_1_stage1_4gpu_20261204_132801/train_M_action_OPD.log",
+        "operation": "train",
+        "pid": 58063,
+        "spawned_beijing": "2026-12-04T13:28:09+08:00",
+        "split": null
+      },
+      {
+        "arm": "B_shallow_GRPO",
+        "gpu_uuids": [
+          "GPU-34c88f6b-c903-1130-23d0-91735daf479c"
+        ],
+        "log": "/root/data2/w2s_mvp/runs/v5_1_stage1_4gpu_20261204_132801/train_B_shallow_GRPO.log",
+        "operation": "train",
+        "pid": 58064,
+        "spawned_beijing": "2026-12-04T13:28:09+08:00",
+        "split": null
+      },
+      {
+        "arm": "B_root_GRPO",
+        "gpu_uuids": [
+          "GPU-ae212387-94cc-b493-b854-9d73b3d55476"
+        ],
+        "log": "/root/data2/w2s_mvp/runs/v5_1_stage1_4gpu_20261204_132801/train_B_root_GRPO.log",
+        "operation": "train",
+        "pid": 58065,
+        "spawned_beijing": "2026-12-04T13:28:09+08:00",
+        "split": null
+      }
+    ]
+  },
+  "training_tokens_per_arm": 150000,
+  "verified_beijing": "2026-12-04T13:36:35.226+08:00",
+  "windows_pytest": {
+    "command": "python -m pytest tests/test_agentic_v5_1.py",
+    "exit_code": 0,
+    "result": "17 passed, 2 skipped in 2.83s"
+  }
+}

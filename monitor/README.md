@@ -2,7 +2,7 @@
 
 GitHub 归档不包含本机的 servers.json。新机器使用前，复制 servers.example.json 为 servers.json，填写自己的服务器与认证文件路径；实际配置和凭据保持在本机。下文已配置的两机描述属于原工作机器。
 
-在 Windows 项目根目录双击 **monitor-gpus.cmd** 即可启动，默认每 10 秒刷新，Ctrl+C 退出。首次启动自动创建独立的 `.venv-monitor` 并安装两个固定版本依赖，不改训练环境。
+在 Windows 项目根目录运行 `powershell -NoProfile -ExecutionPolicy Bypass -File .\monitor\start.ps1` 即可启动，默认每 10 秒刷新，Ctrl+C 退出。首次启动自动创建独立的 `.venv-monitor` 并安装两个固定版本依赖，不改训练环境。
 
 已配置 `ssh-cn-huabei1.ebcloud.com` 的两个端口：32186（旧服务器，两张卡）、34591（新服务器，四张卡）。GPU 数量每轮自动发现，不写死。
 
@@ -18,16 +18,16 @@ GitHub 归档不包含本机的 servers.json。新机器使用前，复制 serve
 
 ~~~powershell
 # 持续监控
-.\monitor-gpus.cmd
+powershell -NoProfile -ExecutionPolicy Bypass -File .\monitor\start.ps1
 
 # 每 5 秒刷新
-.\monitor-gpus.cmd -Interval 5
+powershell -NoProfile -ExecutionPolicy Bypass -File .\monitor\start.ps1 -Interval 5
 
 # 只检查一次
-.\monitor-gpus.cmd -Once
+powershell -NoProfile -ExecutionPolicy Bypass -File .\monitor\start.ps1 -Once
 
 # 查看三轮后退出
-.\monitor-gpus.cmd -Interval 5 -Cycles 3
+powershell -NoProfile -ExecutionPolicy Bypass -File .\monitor\start.ps1 -Interval 5 -Cycles 3
 
 # 机器可读结果：每次每台服务器一行 JSON
 & .\.venv-monitor\Scripts\python.exe .\monitor\gpu_monitor.py --once --json
@@ -42,7 +42,7 @@ GitHub 归档不包含本机的 servers.json。新机器使用前，复制 serve
 - **确认空闲**：连续三次成功采集都满足条件。默认间隔 10 秒，首次确认通常在约 20 秒后。独立的“空闲时长”列以 `HH:MM:SS` 从首次候选开始累计，确认空闲、没有待运行实验或超过十分钟都不会使其归零；有效采样之间按本地时间继续显示累计值。它只是已观察到的状态，不能证明两次采集之间从未出现短任务。
 - **未知 / 连接失败**：缺少必要指标或采集失败。断线会清空空闲计数；超过 `max(30秒, 2×刷新间隔)` 的旧数据不作为当前空闲证据。
 
-发现占用或必要指标缺失后，新一轮空闲从下一次候选开始计算。断线或采样间隔过长后的首轮恢复会注明重新计时原因；过期、占用和未知状态不显示持续增长的空闲时长。重开本地监控窗口同样从首次观察开始，历史时长不跨进程保存。更新本地计时或界面代码后，需要退出并重新打开 `monitor-gpus.cmd` 才会生效。
+发现占用或必要指标缺失后，新一轮空闲从下一次候选开始计算。断线或采样间隔过长后的首轮恢复会注明重新计时原因；过期、占用和未知状态不显示持续增长的空闲时长。重开本地监控窗口同样从首次观察开始，历史时长不跨进程保存。更新本地计时或界面代码后，需要退出并重新运行上述监控启动命令才会生效。
 
 队列提示与 GPU 空闲分开显示。旧服务器的 `run_training50.py`、新服务器的两个 OPD 启动脚本能被识别；其他调度器或他人新启动的任务无法预知。即使标绿，也不代表预约成功。程序不会预测一个没有可靠进度的任务何时结束，也不会启动、停止或抢占训练。
 

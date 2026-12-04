@@ -1,5 +1,305 @@
 # 实验状态
 
+## V5.1 Stage 1（`Qwen3-32B → Qwen3-8B` 三臂四卡满载训练）已于 `:34591` 全部四张 A800 正式上线运行（2026-12-04 13:37，北京时间）
+
+- **经管理员许可无缝清退孤立占位并 0.15 秒切入四卡满载**：
+  - 合入 3 项 Stage 1 前瞻性修复（`w2s/agentic_v5_1/masks.py` 保留 `look/inventory/help` 与多词命令首动词、`d ∈ {0, 1}` 交替浅层分叉、常驻进程 `calibration → M_action_OPD` 无释放衔接）与 `libc` `pidfd` 精准身份校验，双端定向测试全通（Windows `17 passed, 2 skipped` / Linux **`19 passed`**）。
+  - 于 `13:28:07` 清退原 4 个 `0%` 利用率 `hold_gpus.py`（`53782–53785`），`1.47s` 归零后仅 **`0.15s`** 即全量拉起四卡正式训练，所有历史 `STOP`（含 `013304 / 014330 / 015203 / 095637 / 132409`）SHA-256 保持不变。
+- **实时四卡运行实况（`2026-12-04 13:37:26` 复核，零报错、全卡独占 FLOCK 锁定）**：
+  - 不可变发布与运行目录：`/root/data2/w2s_mvp/releases/v5_1_stage1_4gpu_20261204_132801` 与 `/root/data2/w2s_mvp/runs/v5_1_stage1_4gpu_20261204_132801`（脱壳监督器 **`PID 58061`**，`retry=false`）。
+  - **GPU 0 (`20,481 MiB`, `100%`) + GPU 1 (`64,529 MiB`, 教师打分已测达 `68%`)**：常驻 **`PID 58063`**（**`M_action_OPD`**，`Qwen3-8B + Qwen3-32B`），正在跑 12 根校准，完成后同进程直接无缝进入 `150,000` token 训练（随后双卡并行跑 `valid_unseen 134 / valid_seen 140` `batch_size=1` 贪心评测）；
+  - **GPU 2 (`18,549 MiB`, `75%`, 峰值 `22.66 GB`)**：**`PID 58064`**（主对照 **`B_shallow_GRPO`**，`d ∈ {0, 1}`），已完成 **`17,417 / 150,000` tokens (`11.6%`, `3` 森林, `39.55 tok/s`)**；
+  - **GPU 3 (`18,667 MiB`, `72%`, 峰值 `23.09 GB`)**：**`PID 58065`**（辅助无树对照 **`B_root_GRPO`**，`d = 0`），已完成 **`17,738 / 150,000` tokens (`11.8%`, `3` 森林, `39.36 tok/s`)**；
+  - `first_failure.json` 不存在。
+- **预计完成时间（北京时间 `Asia/Shanghai`）**：
+  - `B_shallow_GRPO` 与 `B_root_GRPO` 训练：按当前 `~39.4 tok/s` 含反传计约 **`15:00–15:30`** 完成；
+  - `M_action_OPD`（12 根校准 + `150k` 训练）：预计 **`15:30–16:30`** 完成；
+  - 三臂全部官方独立贪心评测（`valid_unseen 134 + valid_seen 140`，`batch_size=1`）+ `stage1_summary.json`（配对 McNemar + Holm）：预计今日 **`17:00–18:30`** 完工（保守规划包络 `17:28–21:28`）。回执：`runs/agentic_v4_opd_20261130/v5_1_stage1_4gpu_launch_receipt_20261204.json`。
+
+## V5.1 Stage 0（`Qwen3-32B → Qwen3-8B` 全部 96 题）离线归约与红队分析结项：`INCONCLUSIVE`，建议带 3 项修复进入配对 Stage 1 筛选（2026-12-04 12:52，北京时间）
+
+- **执行与中断复盘（`/root/data2/w2s_mvp/runs/v5_1_32b8b_resume_20261204_095637`）**：
+  - 全部 **96 / 96 题** `Qwen3-32B` 全轨迹打分（`51 + 45` 分片、`31,830,868` teacher prefill tokens、零解码、零报错）已于 `12:00:23` 与 `12:02:13`（仅差 1 分 50 秒）完整落盘；
+  - `12:03:46` 进入 `calibration` 加载 `32B` 第 17 分片转 FP32 头时（需 `2.90 GiB`、余 `2.42 GiB`），因重载空隙内外部占位 `PID 53785` 占走 GPU 3 `15.38 GiB` 触发 OOM 写出 `STOP`（原目录与 `STOP` 保留不动，96 题数据零损坏）。
+  - 零卡时离线归约产物已保存至 `runs/agentic_v4_opd_20261130/v5_1_stage0_results_20261204/`，`gpt-6.2-astra`（ultra）红队审计报告见 `runs/agentic_v4_opd_20261130/gpt_astra_v5_1_stage0_analysis_20261204.md`。
+- **冻结科学裁定：`INCONCLUSIVE`（运营状态：`STOP`，校准未完成）**：
+  - 冻结 `analysis.py::stage0()` 池化主终点（`k=0`，`86` 叶子 `23 胜 / 63 负`，18 场景）：`Action direction AUC = 0.5411` vs `student = 0.4510`，配对差 `+0.0901`，80% 场景自助 CI `[-0.0106, +0.1961]`（跨零）；次终点 `k_div`（`89` 叶子，19 场景）：`0.5319` vs `0.4424`，差 `+0.0896`，80% CI `[-0.0048, +0.1907]`。
+  - 红队发现：冻结池化 `1,449` 个胜负对中仅 `24` 对同森林、仅 `8` 对同森林且动作互异，其余 `1,425` 对均为跨任务比较。
+- **三大核心机制与工程发现（经协调者与 `gpt-6.2-astra` 交叉核验）**：
+  1. **探索性森林内严格互异动作方向偏正但对容差与缺失敏感**：仅比同森林互异合法动作时，`k=0`（6 森林/8 对）`Action:direction = 0.944`（容差 `1e-3` 下 `0.806`）vs `student 0.472/0.417`；环境同状态首次分叉 `k_div`（21 森林/39 对）`0.786/0.603`（`teacher` 单独 `0.786/0.627`）vs `student 0.571/0.516`，而 `Thought / Full` 仅 `0.456–0.554`；全轨迹均值方向（37 混合森林）呈强烈符号反转：`Action = 0.545` vs `Thought = 0.146`、`Full = 0.135`（吻合 V4.1 `Full`-OPD 阴性现象）。
+  2. **挖出关键掩码 Bug（丢弃首动词与全部单词命令）**：`w2s/agentic_v5_stage0/features.py::response_masks` 排除了含 `Action: ` 后前导空格的跨界首 token，导致全部 `810` 次合法单词命令（`inventory 308 / look 299 / help 203`）掩码为空（丢失 9/15 个 `k=0` 混合森林）且可能切掉多词命令的**首动词**。
+  3. **深度与混合率结构**：`d = 0 / 1 / 3 / 6` 的混合森林占比依次为 **`58.3% (14/24)`、`50.0% (12/24)`、`29.2% (7/24)`、`16.7% (4/24)`**，`d=3/6` 首步坍缩率高达 **`87.5% (21/24)`**。
+- **下一步建议（未自动重排，待用户拍板）**：无需重采 96 题；若推进单 seed 配对 Stage 1 筛选（`M_action_OPD` vs `B_shallow_GRPO`，各 `150,000` 生成 token + 双官方集 `batch_size=1` 贪心评测），须先做 3 项小改并签发修订协议：① 修复 `response_masks` 允许覆盖命令文本的前导空格首 token（保住 `look/inventory/help` 与首动词）；② 两臂统一改为浅层交替 `d ∈ {0, 1}`，仅混合森林在后缀 `k=0,1` 施 Action-OPD；③ 同一常驻进程内直接从 `calibration`（12 根）无缝衔接到 `M_action_OPD` 不释放双卡，避免重载空隙被抢卡。
+
+## V5.1 动态续跑排队已抢到 GPU 0 & GPU 3，正在满载 100% 执行 Stage 0 阶段二（`32B` 全量打分已完成 ~61%）（2026-12-04 11:19，北京时间）
+
+- **零触碰外部进程、10 分钟内成功动态接管空卡**：
+  - `gpt-6.2-sol`（ultra）于 `09:56:42` 部署纯 CPU 候卡（`0 MiB` 显存）动态 4 选 2 续跑监督器 **`PID 44551`**（`/root/data2/w2s_mvp/runs/v5_1_32b8b_resume_20261204_095637`，定向测试 Windows `10 passed, 1 skipped` / Linux `11 passed (3.19s)`，完整只读校验并复用 `015203` 已落盘的 96 题 `rollouts_part0/1.jsonl`，按 teacher prefill token 总量均衡拆分为 `15.90M` vs `15.93M`，偏差仅 `0.18%`）。
+  - 仅 10 分钟后（**`10:07:20`**），外部 GPU 0 与 GPU 3 空出并连续通过 3 次跨 ≥10s 稳定空闲核验，监督器立即自动锁卡并启动双卡 `Qwen3-32B` 纯 Prefill 批算打分（全程未触碰 GPU 1 / GPU 2 上的他人进程）：
+    - **GPU 0 (`PID 47893`, `score 0`)**：`66,356 MiB`，利用率 **`100%`**，进度 **`36 / 51`** 森林、`9,813,762 / 15,901,465` prefill tokens（**`61.7%`**，实测 `2,384 tok/s`，峰值 `69.04 GB < 76.59 GB`，`teacher_decode_tokens=0`）；
+    - **GPU 3 (`PID 47894`, `score 1`)**：`66,350 MiB`，利用率 **`100%`**，进度 **`28 / 45`** 森林、`9,506,776 / 15,929,403` prefill tokens（**`59.7%`**，实测 `2,344 tok/s`，峰值 `69.04 GB < 76.59 GB`，`teacher_decode_tokens=0`）；
+    - `first_failure.json` 不存在，零报错。
+- **按实测吞吐校准后的预计完成时间（北京时间 `Asia/Shanghai`）**：
+  - **Stage 0 `score`（双卡约相差 3 分钟同步完工）**：预计 **`11:58–12:05`** 完成（因对全部 96 题完整轨迹共 `3,183 万` teacher prefill token 做全步打分，总耗时约 `1h 52m`）；
+  - **Stage 0 `calibration`（12 根校准）+ 完整诊断报告落盘**：预计 **`12:20–12:35`** 写出 `stage0_report.json` 与 `stage0_verdict.json`；
+  - **Stage 1（无条件自动接续，`150k` tokens/臂 + 双官方集独立贪心评测）**：按 `4–7 h` 估算，预计今日 **`16:30–19:30`** 全部完工。回执：`runs/agentic_v4_opd_20261130/v5_1_resume_queue_receipt_20261204.json`。
+
+## V5.1 Stage 0 阶段一（96 题 `2×8B` 批量采样）100% 完工落盘；切阶段二时因 GPU 1 被 `hold_gpus.py` 占卡而安全中止（2026-12-04 09:21，北京时间）
+
+- **当前 `:34591` 四卡进程核查（`09:21:03` 复核）**：
+  - **GPU 1 (`PID 52127`, `15,752 MiB`, `0%`) & GPU 2 (`PID 7785`, `15,752 MiB`, `0%`)**：均为 **`python3 /root/data-y/zhangminyu/OPRD/jspace/merge/hold_gpus.py`**（分别约 `03:42`、`04:23` 启动），**不是**本项目 V5.1 进程（疑似同账号其他目录占位脚本，未触碰，待用户确认归属）。
+  - **GPU 0 (`PID 591`) & GPU 3 (`PID 18421`)**：外部 `VLLM::EngineCore` 进程（未触碰）。
+- **V5.1 昨晚进度与中止原因（`/root/data2/w2s_mvp/runs/v5_1_32b8b_20261204_015203`）**：
+  - **阶段一（全部 96 题 `Qwen3-8B` 批量采样）100% 完整无错落盘**：
+    - `rollout_done_part0.json`（GPU 1，48 题）：`03:35:02` 完成（`6,093 s ≈ 1h 41m`，`35.1 tok/s`，`213,607` tokens，峰值 `50.4 GB`，`rollouts_part0.jsonl` `67.8 MB`）；
+    - `rollout_done_part1.json`（GPU 2，48 题）：`04:23:20` 完成（`8,990 s ≈ 2h 30m`，`33.5 tok/s`，`301,464` tokens，峰值 `52.8 GB`，`rollouts_part1.jsonl` `98.7 MB`）；
+    - **`Qwen3-8B` 96 题离线快览（显著强于 `4B`）**：**`any_win = 45/96 (46.9%)`**、**`mixed = 37/96 (38.5%)`**（`K=0: 51, mixed: 37, K=4: 8`）、动作合法率 **`55.1%` (`8,358/15,172`)**、仅 `k=0` 即有 **`16/37`** 混合森林含 `≥2` 个互异合法命令。
+  - **安全中止点（`04:23:25`）**：GPU 1 的 `part0` 提前 48 分钟完工退卡后，GPU 1 于 `03:42` 被 `hold_gpus.py (PID 52127)` 抢占；`04:23:20` GPU 2 完工切阶段二（`2×32B` 打分）时，安全门禁 `gpu_gate` 检测到 GPU 1 存在非本项目进程，按底线写 `STOP` 保护已落盘数据并退出（`retry=false`），未进入 Stage 0 阶段二与 Stage 1。
+  - **待续跑**：待用户确认 GPU 1/2 上 `hold_gpus.py` 归属及空卡后，可直接复用已完好的 `rollouts_part0/1.jsonl` 跳过 2.5 小时阶段一，用 ~15–20 分钟直接跑完 Stage 0 阶段二（`32B` 打分 + 12 根校准 + 报告）并自动接续 Stage 1。
+
+## V5.1（`Qwen3-32B → Qwen3-8B` 纯 Action-OPD 零空转双卡接力过夜流水线）已于 GPU 1/2 正式满载运行（2026-12-04 01:56，北京时间）
+
+- **用户授权与冻结协议**：按用户 `01:01` 拍板的路径 1（退役在线教师节点门控，浅层位置分叉 `d∈{0,1,3,6}` + `Action`-OPD，双卡两阶段零空转接力 + 无论 Stage 0 科学裁定如何均无条件自动接续 Stage 1，由用户次日醒来人工判断）签发 [docs/AGENTIC_V5_1_PROTOCOL_20261204.md](file:///C:/Users/23008/orca/workspaces/orca-workspace/实验/docs/AGENTIC_V5_1_PROTOCOL_20261204.md)（SHA `22fa4d5d...`）。
+- **上线前防坑加固（历史失败 `013304`、`014330` 保留为 `STOP` 不动）**：
+  - 真机审计提前捕获并修复了：BF16 左填充批量贪心漂移（官方独立贪心评测改用 `batch_size=1` 对齐 V4.1 `init_eval`）、`Qwen3-8B` 稀有低概率 token 的 BF16 `p99` 尾部（对齐 V4.1 实测上限 `p99 ≤ 1.0`，保留 `mean ≤ 0.05`、`forced_cached_max == 0.0`、`cachefree_self == 0.0`、`single_greedy_deterministic == true` 严格不变）、`T=1.0` 教师打分/KL、`Action`-OPD 涵盖全部可解析动作、等长因果尾测试、OPD 显式 `train(True)` 梯度检查点，以及 `allclose(ratio, 1.0, atol=1e-4)`。
+  - 极简定向测试：Windows `8 passed, 1 Linux-only skipped`，远端 Linux **`9 passed (3.23s)`**。
+- **新机 `:34591` 实时运行实况（`2026-12-04 01:56:29` 复核，零报错、零闲置占位）**：
+  - 不可变发布与运行目录：`/root/data2/w2s_mvp/releases/v5_1_32b8b_20261204_015203` 与 `/root/data2/w2s_mvp/runs/v5_1_32b8b_20261204_015203`（`retry=false`，`stage0_gate_override_by_user=true`）。
+  - 脱壳监督器 **`PID 62636`**（`01:52:09` 启动，持双卡 UUID 内核锁全程接力）：
+    - **GPU 1 (`GPU-6e7bdb7c...`)**：**`PID 62795`**（`Qwen3-8B` 批量采样，48 诊断题，`25,673 MiB`，观测利用率 `70%–100%`，`batched_parity_part0: PASS`：`forced_cached_max=0.0, cachefree_self=0.0, cachefree mean=0.0196/p99=0.285, batch mean=0.0170/p99=0.265`）；
+    - **GPU 2 (`GPU-34c88f6b...`)**：**`PID 62796`**（`Qwen3-8B` 批量采样，48 诊断题，`18,549–23,927 MiB`，观测利用率最高 `95%`，`batched_parity_part1: PASS`：`forced_cached_max=0.0, cachefree_self=0.0, cachefree mean=0.0177/p99=0.422, batch mean=0.0197/p99=0.456`）；
+    - **GPU 0 / GPU 3**：外部 Ray 任务 `PID 27981/27982` 完全未触碰。`first_failure.json` 不存在。
+- **自动接力流水线与预计完成时间（北京时间 `Asia/Shanghai`，首批吞吐实测前规划窗口）**：
+  1. **Stage 0（96 诊断题 + 12 校准根）**：阶段一 `2×8B` 批量采样 → 卸 8B → 阶段二 `2×32B` 纯 Prefill 批量打分 → `8B+32B` 12 根校准与 `stage0_report.json` / `stage0_verdict.json` 落盘，预计 **`2026-12-04 03:04` 至 `04:10`** 完成；
+  2. **Stage 1（无条件自动接续，`150,000` 生成 token/臂 + 双官方集独立贪心评测）**：`M_action_OPD` (`8B+32B`) → 卸 32B，并行跑 `B_shallow_GRPO` (`GPU 1`) + `M_action_OPD` 官方评测 (`GPU 2`) → 双卡并行分拆 `B_shallow_GRPO` 官方评测 (`valid_unseen 134` / `valid_seen 140`) → 输出 `stage1_summary.json`（含配对 McNemar + Holm）并释放双卡；按 Stage 1 约 `4–8 h` 窗口预计在 **`2026-12-04 07:30` 至 `12:10`** 之间全部完工（待首批采样吞吐与 Stage 1 启动后可按实测刷新）。回执：`runs/agentic_v4_opd_20261130/v5_1_overnight_launch_receipt_20261204.json`。
+
+## V5 Stage 0（`Qwen3-32B → Qwen3-4B`）完整完工与正式分析结项：维持 `STOP`，退役在线 32B 节点门控（2026-12-04 00:50，北京时间）
+
+- **完工与执行完整性（零报错、零泄漏、GPU 已干净释放）**：
+  - `v5_stage0_32b4b_20261203_142936` 于 **`2026-12-04 00:19:19`** 北京时间完整完工（总耗时 `35,296.1 s ≈ 9.80 h` / `19.61` GPU-h，退出码 `0`，`complete=true`，`fit=48 / heldout=72 / greedy=36 / shadow=12` 全部落盘，GPU 1/2 已释放至 `0 MiB`；`teacher_decode_tokens=0`、`self_floor=0.0`、`forced_cached_max=0.0`、`grad_cached_max=0.0`，未触碰官方 `valid_seen/unseen`）。
+  - 全套结果文件已拉回本地 `runs/agentic_v4_opd_20261130/v5_stage0_results_20261204/`，`gpt-6.2-astra`（ultra）红队统计复核报告见 `runs/agentic_v4_opd_20261130/gpt_astra_v5_stage0_analysis_20261204.md`。
+- **预注册裁定：正式维持 `STOP`（不进入 Stage 1，`auto_stage1=false`）**：
+  - 6 项未过门禁：`insufficient_heldout_class`（留出早期仅 `9` 混合 / `50` 非混合，低于每类 `≥12` 下限）、`shadow_trigger`（`11/12=91.7%` 超出 `[0.25, 0.75]`）、以及全部 4 项教师增量指标：
+    - `ΔAUC (full − cheap) = -0.0778`（80% CI `[-0.216, +0.036]`，目标 `≥ +0.05`）；
+    - `ΔBrier (cheap − full) = -0.00573`（80% CI `[-0.0157, +0.0043]`，目标 `≥ +0.01` 且下界 `> 0`）；
+    - `RMSE_full = 0.08974` vs `RMSE_cheap = 0.08017`（比值 `1.1194 > 1.10`）；
+    - 6 组特征留出 ROC-AUC：`z_d 0.6978` ≈ `position_only 0.6967` > `cheap 0.6533` > `full 0.5756` > `H_S 0.4800` > `teacher_only 0.4511`。
+- **核心机制诊断（经协调者与 `gpt-6.2-astra` 交叉核验）**：
+  1. **入口 100% 饱和**：`116/116` 分叉点入口首 token（`Thought:`）均满足 `max p_S ≥ 0.99`，`H_S_entry ≈ 1.45e-5`、`D_entry ≈ 7.89e-6`、`H_T_entry ≈ 1.24e-4` nat，入口处几乎无决策信息；且 `fit` 早期仅 `4` 个混合森林（非根仅 `2` 个），在 25 列 `full` 上放大拟合方差；两项增量 80% CI 上界均未触及目标值，不能仅归咎于样本量不足。
+  2. **`4B` 基座过弱且前缀存活性主导结果**：`greedy_36` 仅 `2/36 (5.6%)`，`admissible_rate = 32.15%`（`6,899/21,462`），`K=0` 占 `100/116 (86.2%)`；所有 `14` 个混合森林均满足 `action_obs_cycles == 0`（但无循环节点中也有 `75/89` 非混合），浅层无错位置已近乎捕获全部可预测性。
+  3. **OPD `Action` vs `Thought` 信号分化与审慎修正**：`opd_usable=true`（选 `Action`，`lambda_init=3.217e-4`，单步校准 `GRPO norm=0.04425`, `Action norm=27.51`, `cos=-0.0273`）；`3B:Action` KL 中位仅 `0.0028` / p90 `0.7931`，而 `3B:Thought` 中位高达 `0.5010`；但在终局胜负方向上 `Action` 仅 `0.375`（fit）/ `0.500`（heldout，因 `14` 个混合森林 `42` 对可比 `k=0` 中有 `28/42` 四位小数平局，同胞首步分歧极弱），且看似完美的 `Action` 进展方向 `19/19 (1.000)` 仅来自 `6` 个全败（`K=0`）森林（`11` 个进展对照森林中共 `37` 对，另 `5` 森林含仅有的 `2` 个含胜者森林因败方无有效 Action span 不可评），尚不能证明其能区分“合法动作间的优劣”或带来终局收益，且留出 `Action` 覆盖率掉至 `78.39% (< 80%)`。
+- **下一步待用户拍板（三选一，不自动上卡）**：
+  - **路径 1（推荐）**：退役在线教师选点，用极简浅层位置分叉（无教师门控）在有能力基座 **`Qwen3-8B`** 上做一次轻量 **`32B → 8B` 纯 `Action`-OPD 诊断**（核心检验：在同状态、**互异合法动作**下，32B `Action` 方向相对 `8B` 自身分数能否预测终局胜负，再决定是否做 `GRPO` vs `GRPO + Action-OPD` 训练）；
+  - **路径 2**：无教师采样效率路线——直面“同胞首步分歧不足”瓶颈，在首个真实动作处检验受控多样性分叉能否提升单位生成 token 的有效终局方差；
+  - **路径 3**：仅在必须落地 `4B` 小模型时，先做合法轨迹 SFT 热启动再评估，不直接对弱 `4B` 跑 RL。
+
+## 新规落地（10 分钟短占位 + 统一编排高利用）与 V5 Stage 0 进度更新（2026-12-03 16:20，北京时间）
+
+- **长期规则更新（[AGENTS.md](file:///C:/Users/23008/orca/workspaces/orca-workspace/实验/AGENTS.md) 顶部已写入）**：以后检测到空卡，**仅使用占位程序短暂占位最多 10 分钟**，并在 10 分钟窗口内完成统一实验编排、把所有已占卡切入真实高利用计算负载，杜绝长期 0% 利用率空占位。
+- **V5 Stage 0（`v5_stage0_32b4b_20261203_142936`）实况与校准耗时（`16:20:07` 复核）**：
+  - Pair 1 **`PID 16370`**（GPU 1 `4B` + GPU 2 `32B`）已于 `15:26:51` 写出 **`probe.json: status=PASS`**（`GRPO norm = 0.04425`, `Action norm = 27.51 -> lambda_init = 3.217e-4`, `Full norm = 7.41 -> lambda_init = 1.194e-3`, `restored_adapter_sha == initial_adapter_sha`, `teacher_decode_tokens = 0`，峰值显存 `4B 55.41 GB / 32B 71.83 GB < 76.59 GB`）。
+  - 当前 **`fit/` 已完成 `18 / 48` 题**（`15:26:51` 后 `53` 分钟完成 `12` 题，均速约 **`4.4` 分钟/题**），零报错（`first_failure.json` 不存在）；GPU 0/3 当前由外部 Ray 任务 `PID 27981/27982` 占用（不触碰）。
+  - **校准后预计完成时间（北京时间 `Asia/Shanghai`，单对 GPU 1/2 持续运行）**：剩余 `102` 题森林约 `7.5–9.0` 小时 + `greedy_36` 与 `shadow_12` 约 `1.0–1.5` 小时，预计 **`2026-12-04 01:00` 至 `2026-12-04 03:30`** 完工（大幅快于原 `10–110 h` 初始宽包络）。
+
+## GPU0/3 独立占位收到信号后退出，发送者尚无法追溯（2026-12-03 16:03，北京时间）
+
+- 用户要求只读核查是否我方进程发出退出信号。实查 GPU0/3 占位 PID `12651/12652` 在 `15:26:14` 同时记录 `released / reason=signal`；实际冻结引擎仅在 SIGTERM/SIGINT 处理器中使用此原因，未保存信号编号与发送者 PID。两卡无 RELEASE、未到次日 `13:25:36` 截止时间。
+- 已核查的正常队列/交接/守候路径通过 RELEASE 标记释放占位，未发现向这两个占位发送终止信号的证据；Pair2 无交接/接管文件，探针 PASS 的 mtime `15:26:51` 晚于占位退出。不能由此认定发信号者属于本项目，也不能归咎其他用户。容器无可用 audit/journal 日志，dmesg 权限被拒，已保存 shell history 无匹配信号命令，追溯证据不足。
+- `16:00` 监督器 `16368` 与 Pair1 worker `16370` 仍在 GPU1/2 运行；GPU0/3 已为其他 `ray::WorkerDict` PID `27981/27982` 使用。独立守候 `18455` 为 `attempts_exhausted`，未补占。本次没有发信号、写远端标记、重启实验或恢复占位。
+- 报告：`runs/agentic_v4_opd_20261130/HOLDER_SIGNAL_DIAGNOSIS_20261203.md`；原始取证同目录 `holder_exit_inspection_20261203.json`、`holder_signal_forensics_20261203.json`。接触到“接收信号记录不等于发送者归因”，无用户独立实操证据。
+
+## V5 Stage 0（`Qwen3-32B → Qwen3-4B`）Option A 行为审计通过，四卡全锁正常运行中（2026-12-03 14:35，北京时间）
+
+- **前次报错定位与前瞻性修订（原 `v5_stage0_32b4b_20261203_132852` 保留为 `STOP` 不动）**：
+  - 前次运行 `132852` 已一次通过全部显存极限压测（`lag_stress [7840,7936]` + `student_kv_maximum` + `8-row OPD backward`：`4B 13.46 GB`、`32B 71.83 GB` / NVML `73.18 GB < 76.59 GB`）与 `self_floor = 0.0`；仅在 `probe.py:269` 的 `real_behavior_alignment` 处因 BF16 SDPA `q_len=1` vs `q_len=L` 漂移（`cachefree_mean = 0.02128 > 0.01`, `cachefree_p99 = 0.20387 > 0.05`，而 `forced_cached_max = 0.0`、`causal = 0.0`）触发 `STOP`。
+  - `gpt-6.2-sol` 第一时间占住空出的 GPU 1/2（`PID 15007/15008`）保住全部 4 卡后上游遭遇持续 HTTP 503；经 **`gpt-6.2-astra`（ultra）** 审定并由协调者签发前瞻性 Option A 修订（`docs/AGENTIC_V5_STAGE0_PROTOCOL_20261203.md` §2，新 SHA `b13fdc75...`），并经用户授权由 `gpt-6.2-astra`（ultra）完成代码修复、双端 7/7 定向测试与四卡重部署：
+    - 保持 `sdpa`、因果尾测试（`≤ 0.05` + `entry_argmax_match`）与 `self_floor ≤ 1e-5` 不变；
+    - 新增对实际带梯度路径 `grad_cached` 的直接核验（`torch.enable_grad()` 下验证 `requires_grad=True` 且 `grad_cached_max ≤ 1e-4`），保留 `forced_cached_max == 0.0`；
+    - 将 `cachefree` 工程熔断前瞻性定为 `mean ≤ 0.05`、`p99 ≤ 0.35`，记录最差位双 logprob 与低概率标记。
+- **新运行 `v5_stage0_32b4b_20261203_142936` 四卡实况（`2026-12-03 14:35:32` 复核，零报错、零外部进程）**：
+  - 不可变发布与运行目录：`/root/data2/w2s_mvp/releases/v5_stage0_32b4b_20261203_142936` 与 `/root/data2/w2s_mvp/runs/v5_stage0_32b4b_20261203_142936`（名单 SHA `db178a92...` 未变，`retry=false`、`auto_stage1=false`、`auto_extend=false`）。
+  - 监督器 **`PID 16368`** 于 **`14:30:54`** 启动 Pair 1 **`PID 16370`**，经授权的确认后再释放流程于 `14:31:15` 接管 GPU 1/2：
+    - **GPU 1 (`cuda:0`, `GPU-6e7bdb7c...`)**：**`Qwen3-4B`**（`PID 16370`，`13,537 MiB`，利用率 `48%`，正在运行真实森林采集）；
+    - **GPU 2 (`cuda:1`, `GPU-34c88f6b...`)**：**`Qwen3-32B`**（`PID 16370`，`69,019 MiB`）；
+    - **GPU 0 (`GPU-9e08ee9d...`)**：占位 **`PID 12651`**（`16,051 MiB`，截止 `2026-12-04 13:25`）；
+    - **GPU 3 (`GPU-ae212387...`)**：占位 **`PID 12652`**（`16,051 MiB`，截止 `2026-12-04 13:25`）；待 Pair 1 `probe.json` 写出 `PASS` 后自动交接启动 Pair 2 四卡并行。
+  - **实测 `behavior_audit.json` 全项 PASS（27 tokens）**：**`forced_cached_max = 0.0`**、**`grad_cached_max = 0.0`（`grad_cached_requires_grad = true`）**、**`causal.student = 0.0` / `causal.teacher = 0.0`**、`entry_argmax_match = true/true`、`cachefree_mean = 0.02128 <= 0.05`、`cachefree_p99 = 0.20387 <= 0.35`；`self_floor: kl_p99 = 0.0, grad_norm = 0.0`。`first_failure.json` 不存在。
+  - **预计完成时间（北京时间 `Asia/Shanghai`）**：当前正处于探针真实混合组校准中；整套 120 题 Stage 0 按单对宽包络暂估 **`2026-12-04 00:30` 至 `2026-12-08 04:30`**（`start_BJT + 10–110 h`；待探针写出 `PASS` 并扩展至 4 卡双对并行后依据实测吞吐刷新精确预计时间）。回执：`runs/agentic_v4_opd_20261130/v5_stage0_recovery_receipt_20261203.json`。
+
+## 新机 `:34591` 四卡全部锁定，V5 Stage 0（`Qwen3-32B → Qwen3-4B`）已正式上卡运行（2026-12-03 13:31，北京时间；后于 `13:33` 在旧 `behavior_audit` 触发 `STOP`）
+
+- **四卡全量接管与实时实况（`2026-12-03 13:31:25` 复核，4 张 A800 全部由我方内核 FLOCK 锁定、零外部进程）**：
+  - 不可变发布与运行目录：`/root/data2/w2s_mvp/releases/v5_stage0_32b4b_20261203_132852` 与 `/root/data2/w2s_mvp/runs/v5_stage0_32b4b_20261203_132852`（冻结协议 SHA `c16a7748...`、名单 SHA `db178a92...` 不变，`retry=false`、`auto_stage1=false`、`auto_extend=false`）。
+  - 监督器 **`PID 13223`** 于北京时间 **`13:29:47`** 启动第 1 对双卡 worker **`PID 13225`**（`13:30:01` 完成原子交接接管原 GPU 1/2 占位）：
+    - **GPU 1 (`cuda:0`, `GPU-6e7bdb7c...`)**：**`Qwen3-4B`**（BF16 + FP32 输出头 + q/v LoRA，`PID 13225`，显存 `10,414 MiB`）；
+    - **GPU 2 (`cuda:1`, `GPU-34c88f6b...`)**：**`Qwen3-32B`**（BF16 冻结纯前向，`PID 13225`，显存 `65,690 MiB`）；
+    - **GPU 0 (`GPU-9e08ee9d...`)**：安全占位 **`PID 12651`**（`16,042 MiB`，截止 `2026-12-04 13:25:36`）；
+    - **GPU 3 (`GPU-ae212387...`)**：安全占位 **`PID 12652`**（`16,042 MiB`，截止 `2026-12-04 13:25:36`）；待 Pair 1 写出 `probe.json (PASS)` 后，监督器自动以确认后再释放交接将 GPU 0 + GPU 3 启动为无重叠 Pair 2 四卡并行。
+  - **关键好消息（实测 8,192 长上下文显存稳过硬上限）**：`13:31:25` 探针已推进至 `maximum (8192)` 阶段，实测峰值 reserved **`4B = 10.40 GB` / `32B = 66.22 GB`**（NVML 峰值 `11.73 GB / 67.56 GB`），较单卡 `90%` 硬上限（`76.59 GB`）留有 **>10 GB 安全余量**。
+  - **历史 `worker 6446`（`11:37`）复盘确认**：系外部任务在 CPU 启动期抢占了此前未占住的 GPU 0，新版确认后再释放机制正确中止且未放掉 GPU 1 占位，runner 无 Bug；历史目录保留。
+  - **预计完成时间（北京时间 `Asia/Shanghai`）**：当前仍处探针校准阶段（热态目标数分钟）；整套 120 题 Stage 0 按单对宽包络暂估 **`2026-12-03 23:29` 至 `2026-12-08 03:29`**（`start_BJT + 10–110 h`；若探针 `PASS` 后扩至 4 卡双对并行且 `4B` 吞吐达标，实际耗时将显著收窄，待探针写出实测吞吐后刷新准确预计时间）。回执：`runs/agentic_v4_opd_20261130/v5_stage0_live_launch_receipt_20261203.json`。
+
+## V5 Stage 0 占位判定与交接热修完成并重部署（2026-12-03 11:26，北京时间）
+
+- **今早 `09:19:47` 丢卡根因定位与修复（`gpt-6.2-sol` `ultra` 实现验证）**：
+  - 原守候 `PID 11995` 于 `09:19` 已成功占住全部 4 张空卡（`PID 36456–36459`），但旧监督器 `PID 53467` 使用 `pynvml` 口径检查 `used_mib <= 256`（新机 A800 空卡在 `pynvml` 下固定含 `~767 MiB` ECC/驱动保留），导致空卡恒判为 `False`，且旧 `claim()` 先写 `RELEASE` 再 `sleep(5)`、下一轮又级联放掉 GPU 2/3，最终 4 卡全部释放并被外部任务接走。
+  - **两项根治修复**：① 守候、占位复查与监督器/worker 统一共享同一套 NVML 空卡判定（`compute_pids == 0`, `util == 0`, `free_mib >= 65536`, **`used_mib <= 4096`**）；② 改为 **确认实验可启动后再释放（Confirm-Before-Release）原子交接**——监督器先锁定专属 2 卡并在占位持续护卡状态下启动 `runner.py`，由 `runner.py` 完成全部 Python 导入、依赖、roster 校验与模型/词表磁盘检查确认可启动后，才对且仅对所属 2 张占位写 `RELEASE`、紧接抢锁并立即加载 CUDA；预检失败则绝不放卡；第 2 对严格等 `probe PASS` 后再交接，绝不级联触碰多余占位卡。
+- **极简验证与重部署实况（`2026-12-03 11:26:06` 复核）**：
+  - 定向测试：Windows **`6 passed (0.80s)`**、新机 Linux **`6 passed (1.56s)`**（`game_files_opened = 0`，协议与名单哈希 `db178a92...` 未变）。
+  - 优雅停止旧守候 `11995` 与旧监督器 `53467`（历史日志 SHA256 全保留不变），部署新不可变发布 `/root/data2/w2s_mvp/releases/v5_stage0_32b4b_20261203_112333`：
+    - 新守候 **`PID 18455`**（`/root/data2/w2s_mvp/runs/v5_stage0_watcher_fix_20261203_112333`，`waiting_busy`，截止 `2026-12-04 11:23:33` 北京时间）；
+    - 新监督器 **`PID 18557`**（`/root/data2/w2s_mvp/runs/v5_stage0_32b4b_20261203_112333`，`waiting_for_pair`，`retry=false`, `auto_stage1=false`, `auto_extend=false`）；
+    - 四卡当前仍被外部任务占用（未发任何外部信号）；排队等待时长未知，上卡后单对暂估 `10–110` 小时（待探针实测吞吐后校准）。回执：`runs/agentic_v4_opd_20261130/v5_stage0_handoff_fix_receipt_20261203.json`。
+
+## V5 Stage 0（`Qwen3-32B → Qwen3-4B` OPD + RL 封闭诊断）已冻结协议、实现并部署至新机 `:34591` 候卡（2026-12-03 01:34，北京时间）
+
+- **方向重对齐与用户授权（`2026-12-02 21:40` & `2026-12-03 00:23`）**：
+  - 回归导师 `OPD + RL` 主线：单次前向军师（零文本解码）在线因果选点 + OPD 密集监督 + GRPO 主干；Phase 1 先放开强师带弱生（`Qwen3-32B → Qwen3-4B`），后续收益验证后再特化小模型做 W2S；废除事后整轨打分，保持原输出格式不变，同前缀实测 `Action` vs `Full`，OPD 作用范围先以 `3B`（分叉后早期 2 步后缀，等权）为主候选（`3A` 全步与 `3C` `all-0` 适度加权留作 Stage 1 单因素消融）。
+  - 零卡时核查已确认：新机 `/public/huggingface-models/Qwen/` 本地已有 `Qwen3-32B / 14B / 8B / 4B / 1.7B`，`32B ↔ 4B` tokenizer/词表/chat_template SHA256 100% 一致（`vocab=151936`, `EOS=151645`, `PAD=151643`）；本地 127 棵森林离线诊断测得浅位置（`-d`）混合率 ROC-AUC 达 `0.775–0.879`（旧 `Causal-Self 8B→8B` KL 仅 `0.491`）。证据：`runs/agentic_v4_opd_20261130/{new34591_model_inventory_20261202.json,v41_offline_signal_audit_20261202.json,gpt_astra_v5_opd_rl_32b4b_design.md}`。
+- **冻结协议与极简工程部署（`gpt-6.2-astra` 冻结 + `gpt-6.2-sol` 实现部署）**：
+  - 冻结协议：`docs/AGENTIC_V5_STAGE0_PROTOCOL_20261203.md`（SHA `c16a7748...`）；独立新包 `w2s/agentic_v5_stage0/` + `scripts/agentic_v5_stage0_queue.py` + `tests/test_agentic_v5_stage0.py`（零改动 V4.1 源码；仅跑 3 项极简定向测试：本地 `0.69s`、Linux `3.34s`，零重扫游戏文件）。
+  - 名单校验全通（仅读 `train.jsonl`，零接触官方集）：排除 V4.1 45 题（`fa20c8a7...`）+ 36 场景 + 42 模板，锁定互不重叠的 `fit_48`（`c97a6504...`, 20 场景）与 `heldout_72`（`f9ef2416...`, 31 场景）、`greedy_36`、`shadow_12`；因远端环境无 `sklearn`，分析后端采用精确等价的 `SciPy L-BFGS-B` + `SVD Ridge`。
+- **新机 `:34591` 实况（`2026-12-03 01:34:40` 复核）**：
+  - 不可变发布：`/root/data2/w2s_mvp/releases/v5_stage0_32b4b_20261203_013313`；独立 run：`/root/data2/w2s_mvp/runs/v5_stage0_32b4b_20261203_013313`；
+  - 独立 4 卡资源守候 **`PID 11995`**（`v5_stage0_resource_watcher_20261203_004331`，`waiting_busy`，截止 `2026-12-04 00:43:31`）与 V5 Stage 0 监督器 **`PID 53467`**（`waiting_for_pair`，`retry=false`、`auto_stage1=false`、`auto_extend=false`）并行在岗；四卡当前仍由外部进程 `PID 46947–46950` 占用，均未触碰或发信号。
+  - **预计时间（北京时间）**：排队等待时长未知（取决于外部任务何时释放至少 2 张空卡）；一旦双卡接管启动，先过 ~2–5 分钟热态显存/数值/真实混合组校准探针，整套 120 题 Stage 0 暂估宽包络 **`10–110` 小时**（因 `4B` 解码与 `32B` 前向吞吐尚未实测；探针通过后若 4 卡全空可自动扩双对无重叠并行，待首批实测吞吐后再校准准确完成时间）。回执：`runs/agentic_v4_opd_20261130/{v5_stage0_watcher_receipt_20261203.json,v5_stage0_launch_receipt_20261203.json}`。
+
+## V4.1 Stage 1（`fullresp-stepmean-lam012`）全套 6 臂完工与结项裁定（2026-12-02 20:24，北京时间）
+
+- **全套 6 核心臂完工与收官（两机零报错、零自动重试、`auto_stage2=false`）**：
+  - 新机 `:34591` 四卡于今日傍晚陆续完工并释放：`B1`（`19:00`）、`B0m`（`19:04`）、`B2`（`19:22`）、迁移至 GPU 3 的 `M1` 官方评测（`19:42`）；连同已迁入并校验 SHA256 的 `init_eval`、`B0`、`M2`，全套 7 份原始 `eval.json` 与 6 臂 `metrics.jsonl` / `status.json` 已拉回本地 `runs/agentic_v4_opd_20261130/v41_stage1_6arm_results_20261202/`。
+- **官方独立评测结果（纯 `Qwen3-8B` Greedy `success@1`，`valid_unseen` 134 题 / `valid_seen` 140 题）**：
+  - `init_eval`：`32.09% (43/134)` / `34.29% (48/140)`；
+  - **`B0`（纯 GRPO，无 Scout）**：**`34.33% (46/134, +2.24pp)`** / **`34.29% (48/140, 0.00pp)`**（综合第一，全生成 `Mix/100K = 5.71`, `Var/100K = 1.173`, 已入批 `Var/100K = 0.968`）；
+  - `M1`（Rand-Tree + Causal-Self OPD）：`32.84% (44/134, +0.75pp)` / `34.29% (48/140, 0.00pp)`（`Mix/100K = 4.16`, 全生成/已入批 `Var/100K = 0.857 / 0.755`，U1/U2 为纯 OPD 无 RL 梯度）；
+  - `B1`（Rand-Tree GRPO）：`32.84% (44/134, +0.75pp)` / `32.14% (45/140, -2.14pp)`（`Mix/100K = 5.41`, 全生成/已入批 `Var/100K = 1.144 / 1.019`）；
+  - `B0m`（线性 GRPO + Scout）：`30.60% (41/134, -1.49pp)` / `32.14% (45/140, -2.14pp)`（`Mix/100K = 4.07`, `Var/100K = 0.789 / 0.850`）；
+  - `B2`（线性 Causal-Self OPD）：`30.60% (41/134, -1.49pp)` / `30.71% (43/140, -3.57pp)`（`Mix/100K = 4.19`, `Var/100K = 0.891 / 0.960`, `r=0.172`, `grad_cos=-0.063`）；
+  - `M2`（LG-Tree + Causal-Self OPD）：`29.10% (39/134, -2.99pp)` / `33.57% (47/140, -0.71pp)`（`Mix/100K = 4.12`, 全生成/已入批 `Var/100K = 0.849 / 0.951`, `r=0.239`, `grad_cos=+0.051`；6 题 `simple` 退化中 3 题同属 Scene 308 `Pencil→Shelf` 模板，剔除 Scene 308 后为 `31/107` vs `init 30/107`）。
+  - 4 项预注册配对 McNemar 检验在两划分上 **Holm `p` 全为 `1.000`**（每臂仅 6 次更新、覆盖 `0.93%–1.27%` 训练集、仅 4 个 unseen 场景）。
+- **核心机制结论与结项裁定（协调者 + `gpt-6.2-astra` `ultra` 联合审定）**：
+  - 确立三大机制瓶颈：① **Scout 税**（同前 33 题 33/33 题 `B0m` 比 `B0` 多耗 `+30.0%` token，任务覆盖 `44→33`）；② **深分叉死胡同悬崖**（控制 `scout=50` 下 `d≤10` vs `d≥11` 混合率：`B1` `6/12 vs 0/22`、`M1` `4/12 vs 1/22`、`M2` `3/15 vs 2/17`）；③ **`Causal-Self` 蒸馏效用未证成**（全响应成功激活梯度 `r ∈ [0.082, 0.412]`、`forced_cached = 0.0`，但 `91%–95%` 侦察步数来自满 50 步轨迹，梯度余弦近似正交或微负）。
+  - **正式结项 V4.1**：不晋级 `M2`、不启动 Stage 2、默认不跑全量双卡 `C1`（~17–31 GPU-h）；保留 `B0` 为基线。下一步建议经用户审阅授权后转向 **V5 零浪费因果浅树采样器 Frozen-Actor Pilot**（~3–5 GPU-h，单卡对比 `B0` vs 事前预承诺浅分叉且原轨迹作为 4 叶之一的无 Scout 税树采样）。
+  - 完整报告：`runs/agentic_v4_opd_20261130/V4_1_STAGE1_EXPERIMENTAL_REPORT_20261202.md`；`gpt-6.2-astra` 独立审定稿：`runs/agentic_v4_opd_20261130/gpt_astra_v41_6arm_analysis.md`。
+
+## `M1` 官方评测已迁至新机 `:34591` GPU 3 并上卡运行，旧机 `:32186` 可随时安全关停（2026-12-02 15:14，北京时间）
+
+- **`M1` 最终训练权重同步与 SHA256 校验（`15:04:09`）**：旧机 `:32186` GPU 1 上 `M1`（`Rand-Tree + Causal-Self OPD`, `λ=0.012`）于 `14:57` 完成 100% 训练（42 棵森林、`240,630` tokens、6 次更新）并落盘 `final_adapter/` 与完整 `metrics.jsonl`。已第一时间同步至新机 `/root/data2/w2s_mvp/migrated_from_old_32186_20261202/runs/v41_fullresp_lam012_old_20261202_010414/stage1_M1`，4/4 核心文件 100% SHA256 精确一致（`adapter_model.safetensors` `30,690,184 B` SHA `ae9565a4...`、`metrics.jsonl` `290,733 B` SHA `baef3cb5...`）。回执：`runs/agentic_v4_opd_20261130/m1_final_adapter_sync_receipt.json`。
+- **新机 `:34591` GPU 3 接管 `M1` 官方评测（`15:13:17` 上卡、`15:14:25` 复核通过，`gpt-6.2-sol` `ultra` 执行）**：
+  - 首次交接目录 `v41_m1_official_eval_new_20261202_151113` 因占位 `PID 42150` 退出前释放 flock 的毫秒级竞态未启动 worker（保留该目录与原回执 `v41_m1_eval_new34591_launch_receipt.json`，无自动重试）；经协调者单次显式授权后，在独立新目录 `/root/data2/w2s_mvp/runs/v41_m1_official_eval_new_20261202_151317` 复用不变 runner 与不可变发布 `/root/data2/w2s_mvp/releases/v41_fullresp_lam012_new_20261202_095036` 启动 **`PID 9793`**。
+  - **实测验证**：`PID 9793` 持有 GPU 3 UUID 锁（`GPU-ae212387-94cc-b493-b854-9d73b3d55476`），显存 **`18,614 MiB`**、GPU 利用率 **`54%`**；**全部 144 个 LoRA 张量校验 `max_abs_diff = 0.0`、72 个 LoRA-B 张量 L2 范数 `0.0473852145`**；已进入官方 **`valid_unseen`（134 题）** 评测，零报错，新机 GPU 0/1/2 的 `B2 (43373)` / `B1 (43374)` / `B0m (43375)` 与监督器 `43343` 完全无扰动，`retry=false`、`auto_stage2=false`。回执：`runs/agentic_v4_opd_20261130/v41_m1_eval_new34591_launch_receipt_v2.json`。
+  - **预计完成时间（北京时间）**：`M1` 官方评测按 `init_eval` 实测 `17,675.8s ± 10%`（`4.4–5.4h`）暂估 **`2026-12-02 19:38 – 20:37`** 完成，与新机 `B2 / B1 / B0m` 同期凑齐全部 6 核心臂终评（未含未知异常，非保证）。
+- **旧机关停就绪状态**：V4.1 全部 6 臂所需产出中，`init_eval` / `Stage 0` / `B0` / `M2` 与 `M1` 最终训练权重均已 100% 落地新机并通过 SHA256 校验，`M1` 官方评测已在新机 GPU 3 运行；未强杀旧机进程，用户可随时联系关停旧机 `:32186`，零数据损失。更早（7–11 月）旧项目目录按用户指令不再迁移保留。
+
+## 旧机 `:32186` 实验数据全量迁移至新机 `:34591` 完工 + `M2` 终评出分（2026-12-02 14:54，北京时间）
+
+- **全量安全迁移与双端 SHA256 校验通过（零占旧机磁盘、零干扰两机运行中任务）**：
+  - 源目录：旧机 `:32186` `/root/blockdata/w2s_mvp`（覆盖全部 36 个历史与近期 `runs/`、`releases/`、`deployment/`、`data/{math,audit}`、`data/alfworld/manifests*`、`docs/`、`config/`、`STATE.md`）。
+  - 目标目录：新机 `:34591` **`/root/data2/w2s_mvp/migrated_from_old_32186_20261202`**（落盘总计 **`834 MiB`**，新机 `/root/data2` 剩余 **`175 GiB`**，与新机现有 `runs/` 和实时 `deployment/locks/` 完全隔离）。
+  - **逐文件双端 SHA256 核验**：共 **`3,386 / 3,386`** 个文件全部迁齐，**`3,385 / 3,385`** 个不可变文件 **100% SHA256 精确一致**（`immutable_mismatched = 0`, `missing_in_dst = 0`）；唯一差异文件为旧机实时运行中 `M1` 的标准输出日志 `stage1_M1.log`（传输期间增长 `357 B`）。已核验全部 V4.1 关键产物（`stage1_M2` / `stage1_B0` 的 `eval.json`、`status.json`、`metrics.jsonl`、`final_adapter/adapter_model.safetensors`，及共享 `init_eval.json`）均 100% 匹配。回执同时存于新机 `/root/data2/w2s_mvp/migrated_from_old_32186_20261202/migration_receipt.json` 及本地 `runs/agentic_v4_opd_20261130/old32186_to_new34591_migration_receipt.json`。
+- **两机任务最新实况（`14:54` 实查）**：
+  - **旧机 `:32186`**：
+    - **`M2`（`LG-Tree-SelfOPD`, `λ=0.012`）已 100% 完工并已安全迁至新机**：`243,009` tokens / 40 forests / 6 updates / `forced_cached = 0.0`；官方终评 **`valid_unseen = 29.10%`（`39/134`）**、**`valid_seen = 33.57%`（`47/140`）**（对比 `init_eval` `32.09% / 34.29%` 与 `B0` `34.33% / 34.29%`）。
+    - **`M1`（`Rand-Tree + Causal-Self OPD`, `PID 593035`, GPU 1）仍在运行**：已推进至 `metrics.jsonl` 第 47 行（`> 221,812 / 262,144` tokens，约 85–90% 训练进度，预计还需 ~0.5–1h 结束训练 + ~4.9h 官方评测，若旧机可维持至今晚 ~20:30 完工则仅需数秒增量补迁 `stage1_M1`；若旧机即将立即关停，可用新机 GPU 3 现有占位 `PID 42150` 直接在新机重跑 `M1`）。
+  - **新机 `:34591`**：**`B2`（GPU 0, `PID 43373`, Update #6, `r=0.2769`, `forced_cached=0.0`）**、**`B1`（GPU 1, `PID 43374`, `240,424 / 262,144` ~92%）**、**`B0m`（GPU 2, `PID 43375`, `245,548 / 262,144` ~94%）** 全部运行极快，训练已近尾声即将转入官方评测（预计提前至今晚 **`~19:00–20:30`** 陆续完工）；GPU 3 占位 `PID 42150` 保持 `holding`。
+
+## V4.1 `fullresp-stepmean-lam012` 两机六卡全速并行中（2026-12-02 09:51，北京时间）
+
+- **最新两机并行实况（`2026-12-02 09:51:56` 复核，零重复派发、零干扰外部进程）**：
+  - **旧机 `:32186`（`/root/blockdata/w2s_mvp`）**：
+    - **`B0`（纯 GRPO 基线）已 100% 完工**：`245,163` tokens / 44 forests / 6 updates / `5.22h` 训练（`13.05 tok/s`，落盘仅 `30.8 MB`）；官方终评 **`valid_unseen = 34.33%`**（相对 `init_eval 32.09%` **`+2.24%`**）、**`valid_seen = 34.29%`**（持平 `34.29%`）。
+    - **`M2`（`LG-Tree-SelfOPD`, `λ=0.012`，GPU 0 `PID 463657`）**：已跑至 `243,009 / 262,144`（93%，6 updates，`first_u_ratio = 0.2550`、`Update #6 r = 0.2913`、`grad_cosine = +0.2016` 正向协同），即将完成终评（预计今日 `~14:00`）。
+    - **`M1`（`Rand-Tree + Causal-Self OPD`，GPU 1 `PID 593035`）**：接管 GPU 1 正常运行中。
+    - 原监督器 `PID 463599` 已收一次 `SIGTERM` 进入 `stopping_after_workers`，将在 `M2` 与 `M1` 自然完工后退出，绝不重复派发 `B2 / B1 / B0m`。
+  - **新机 `:34591`（`/root/data2/w2s_mvp`，磁盘余 `176 GiB`）**：
+    - 经用户授权立即利用四张空闲 A800：先抢占四卡再交接，复用只读固定 SHA 的 Stage 0 与 `init_eval` 证据及冻结全量 `3,553/140/134` 清单（零修改训练代码、零冗余测试），监督器 **`PID 43343`** 在 GPU 0 / 1 / 2 上三卡并行启动剩余三核心臂：**`B2`（`PID 43373`, GPU 0）**、**`B1`（`PID 43374`, GPU 1）**、**`B0m`（`PID 43375`, GPU 2）**，全部已加载显存无报错；**GPU 3** 保留安全占位 **`PID 42150`**（截止北京时间 `2026-12-03 09:43:21`，供后续双卡 `C1` 或四卡 Stage 2 接管），`auto_stage2=false`。
+    - **预计全套 6 核心臂完工时间（北京时间）**：`M2` 预计今日 `~14:00` 出终评；`M1 / B2 / B1 / B0m` 预计 **`2026-12-02 21:43 – 22:45`** 陆续完工（较单机双卡提前约 18 小时；待实际吞吐校准，非保证）。回执见 `runs/agentic_v4_opd_20261130/v41_new34591_launch_receipt.json`。
+
+## V4.1 `fullresp-stepmean-lam012` 双卡并行训练中（2026-12-02 01:06，北京时间）
+
+- **Stage 0 通过与共享 `init_eval` 基线落盘（`:32186`）**：
+  - `v41_dual_old_20261201_161754` 的 Stage 0 全部通过（17 棵森林、`74,072` tokens、2 次真实更新、零 OOM/零 logprob 崩盘、`forced_cached = 0.0`），但实测暴露旧 Action-only OPD 因学生已在 `Thought:` 定调动作导致 `mean_weighted_opd = 5.14e-8`（比 `mean_rl = 0.0175` 小 34 万倍，连 `Ext-14B` 都有 `90.3%` 步 KL 为 0）。
+  - 优雅排空拦停旧 Stage 1（`SIGTERM` 仅发监督器 `360352`），保住 `init_eval` 自然完工（总耗时 `17,675.8s ≈ 4.91h`），获得纯独立 `Qwen3-8B` 官方零样本基线（SHA `a5dfffe8...`）：
+    - **`valid_unseen`（134 题）**：**`32.09%`**（`43/134`，`simple 79.2% / light 38.9% / cool 28.6% / clean 25.8% / heat 8.7% / two 5.9%`）；
+    - **`valid_seen`（140 题）**：**`34.29%`**（`48/140`，`simple 77.1% / light 46.2% / cool 28.0% / clean 22.2% / two 8.3% / heat 0.0%`）。
+- **`fullresp-stepmean` 修订（`gpt-6.2-astra` 审定 + `gpt-6.2-sol` 实现，两端 5/5 定向验收通过）**：
+  - OPD 与分叉选点扩至**去末尾单个 EOS 的全响应（`Thought + Action`）**，步均值 `m_d` + 固定步分母 `/50`；新增裁剪前独立 FP32 梯度范数比 `r = λ‖g_O‖₂ / ‖g_R‖₂` 与 `[0.05, 2.0]` 硬尺度门禁；单臂预算收紧至 `262,144`（6 核心臂，禁单卡 `C1`）。
+  - 首轮 `v41_fullresp_old_20261201_203636`（`λ = 0.10`）实测证实全响应 OPD 成功激活真实梯度（`Thought` 规划区 KL 跃升至 `0.005–0.035`，较旧 Action-only 提升数个数量级！）；`M2` 首有信息批次实测 `rl_grad_norm = 0.002297`、`weighted_opd_grad_norm = 0.004753`、`r = 2.069` 在 `step()` 前被硬门禁干净拦停，并给出预注册解析最优 **`λ* = 0.01208`**；同轮 GPU 1 上 `B0`（不依赖 `λ`）未中断继续健康运行。
+- **当前 `:32186` 双卡并行实况（`2026-12-02 01:06:23` 复核，`/root/blockdata` 余 `6.10 GiB`）**：
+  - **GPU 1 (`GPU-5df0b4d6...`)**：`B0`（`PID 437134`，原监督器 `437117` 排空中，`63,770 MiB`）健康运行，已完成 **`Update #2`**，预计北京时间 `12-02 10:30–12:00` 完成训练与终评并自动释放 GPU 1 UUID 锁；
+  - **GPU 0 (`GPU-463c9e8f...`)**：按解析校准锁定 **`opd_lambda = 0.012`**（`r ≈ 0.25` 居中 `[0.10, 0.40]`），复用不可变发布 `v41_fullresp_lam012_old_20261202_005911`、在独立 run `v41_fullresp_lam012_old_20261202_010414` 于 `01:04:15` 启动新监督器 `PID 463599`（独立队列锁 `queue_v41_lam012.lock` + 共享全局每卡 UUID 锁，跑剩余 5 臂 `M2 → M1 → B2 → B1 → B0m`，`auto_stage2=false`）；**`M2`（`PID 463657`）已在 GPU 0 健康运行**（首步 `mean_abs = 0.0208 / max_abs = 0.4714 / forced_cached = 0.0`），待 `B0` 完工后自动接管 GPU 1 并行跑完剩余臂。
+  - **预计耗时（北京时间，基于实测 `9.82 tok/s` 与实测 `4.91h` 官方评测）**：`B0` 与 `M2` 两条头条对照臂预计 **`12-02 10:30–14:30`** 陆续完成终评；全部 6 臂双卡预计 **`12-03 12:00–16:00`** 完成（不含未知外部竞争，待 `M2` 首个 32K 更新核验尺度门禁与吞吐后再校准）。
+  - **`:34591`**：四卡仍被外部 `ray::WorkerDict` 占用，我方资源守候 `PID 8475` 正常 `waiting_busy`（磁盘余 `199 GiB`）。证据见 `runs/agentic_v4_opd_20261130/{gpt_astra_v4_fix_design.md,v41_fullresp_report.md,v41_fullresp_lam012_launch_receipt.json}`。
+
+## V4.1 旧机双卡重启（2026-12-01 16:21，北京时间）
+
+- 上一 run 在 14:08:30 因 M1 学生可求梯度 KV 重放 OOM 停止（12,019 训练生成 token），不是再次触发 logprob 门限。旧机 GPU1 holder 288415 经 RELEASE 标记正常退出；未重建占位。
+- 重放改为分段重算并保留前缀梯度。旧机 Linux 两项定向测试通过；历史 1508+49 token 样本的采用误差 0.0、最大 LoRA-B 梯度 0.168013、峰值预留 27,120 MiB，未更新参数。这不是本次 OOM 原样本。
+- 新 run：`/root/blockdata/w2s_mvp/runs/v41_dual_old_20261201_161754`。16:21:43 实测：监督器 328020、Stage 0 worker 328351 同时在 GPU0（8B 学生，18,686 MiB）与 GPU1（14B 冻结教师，31,656 MiB）工作；首条采样核对 mean 0.003843、max 0.063599、forced-cache 0。Stage 0 尚未验收。通过后接 InitEval、再双卡独立 Stage 1 臂；C1 仍须单卡显存达标；无自动重试或 Stage 2。
+
+## V4.1 旧机 Stage 0 启动（2026-12-01 13:51，北京时间）
+
+- 三轮均因单 token 最大 logprob 差超过 0.50 停止（0.504646、0.640363、1.226284）。第三轮真实事件在旧机重现；保留原始行为概率并丢弃超限整段评分，可求梯度 KV 重放覆盖全部 49 token，最大误差 0、最大 LoRA-B 梯度 0.129784；这不是参数更新。
+- 旧机 :32186 独立 run 为 /root/blockdata/w2s_mvp/runs/v41_cache_old_20261201_133859。两项 Linux 定向测试通过；监督器 289884，GPU0 上 Stage0 worker 290224，首条真实采样 mean 0.003843 / max 0.063599 / forced 0。GPU1 holder 288415 单独预留。Stage0 未验收；成功并完成 InitEval 后才允许双卡并行独立臂，失败不重试。预计 Stage0 2–4 小时、约 15:51–17:51，尚未按本轮完整吞吐校准。
+- 本地证据 runs/agentic_v4_opd_20261130/old_cache_recovery/：probe_result.json、cpu_acceptance.json、queue_at_launch.json、stage0_at_launch.log、holder_at_launch.json。未启动其他机器的重复实验。
+
+## 最新：资源规则执行纠偏、Stage0再次失败及独立预留（2026-12-01，北京时间）
+
+- 用户指出“还是只占用一个卡”，实查原因是前轮仅写规则，生产队列仍为单worker串行。11:09:54在GPU0/2/3启动独立UUID占位；11:12:28实测三holder PID5469/5470/5471均holding、各16,051MiB，GPU1正式worker38176占49,411MiB继续Stage0。占位不记为实验计算。
+- 11:11:07仅向已核验原supervisor32657发送一次SIGTERM，旧队列进入stopping_after_worker；未向worker发送信号，未写STOP或删除历史产物。新并行队列scripts/agentic_v4_opd_parallel_queue.py实现最多四卡独立Stage1臂，复用成功Stage0、先InitEval、保持每臂预算/config/seed及inherited-v1 FD锁。6个定向fake测试通过，独立代码复核通过。
+- 11:13:08原Stage0自然因FloatingPointError失败：mean=0.03081944、max=1.22628403>0.50、forced_cached=0；消耗11,044 train_gen_tokens/291生成事件，仅2棵完整forest，未到首个32,768-token参数更新；没有stage0_report。11:18并行部署被源状态断言拦截，未创建新并行release/run，未启动handoff/新队列，也未运行Linux验收；仅上传tmp源码包。不能声称已四卡训练或Stage0通过。
+- 原holder在11:13:14–15按owner_failed自动释放，这不符合“后续四卡需求仍在即保留”的最新含义；已在AGENTS.md补明实验失败不等于取消四卡预留。11:19:43四卡均由外部Ray计算PID21038–21041占用，其工作目录属于其他项目，未触碰、未抢占。新增独立资源watcher等待安全空卡、每UUID仅一次holder尝试、不启动或重试失败实验，按STOP/RELEASE/24h截止释放。资源watcher实际部署见本轮回执。
+- 已下载完整失败堆栈、status、metrics和behavior_audit_failure.json。CPU固定事件分析：prompt1508、response49，索引18单token误差1.226284、隐含概率比0.29338，9个Action token误差为0，但RL包括全部生成token，不能删掉非Action审计。缓存重放精确吻合记录，整段梯度评分偏离；FP32输出头未消除BF16主干/全序列路径误差，具体attention/GEMM/梯度检查点原因尚未单事件GPU验证，不放宽门槛。
+- 运行边界：失败实验无自动重试，原12:30–14:00 Stage0及全套完成估计失效；当前资源排队时长未知。资源watcher首次部署11:25:54；审查发现holder信号重入需RLock，因尚无holder attempt，核验后只替换本项目等待watcher。11:29:49最终唯一watcher PID8475，run=/root/data2/w2s_mvp/runs/v4_1_resource_reservation_20261201_112947_rlock，状态waiting_busy、attempts={}；四卡仍有外部计算进程，利用率0也不判空闲。旧watcher54969已退出且attempts={}，截止沿用2026-12-02 11:25:54北京时间，不顺延。3项CPU资源断言通过，RLock修正独立复核；占位加载通常约1分钟，真实接管仍须空卡与锁内复查。后续固定失败事件数值诊断和生产重启尚未执行。
+- 证据目录：runs/agentic_v4_opd_20261130/parallel_v41_20261201/，包括reservations.json、reservation_verification.json、source_after_prepare_rejection.json、failed_draw_inventory.json、source_failure/、resource_watcher_deployment_rlock.json。接触到的知识：资源预留与实验重试是两条独立状态链；6个CPU调度断言不能替代真实多GPU训练。未收到用户实操/复述，不记为独立掌握。普通任务完成不触发Word归档。
+
+## 最新：新增全部空卡利用与后续四卡占位约束（2026-12-01，北京时间）
+
+- 用户明确要求“有多少卡就用多少卡，不要让机器闲置；只要后续实验需要四卡，可以启用占位程序”。已写入AGENTS.md顶部：已授权且满足依赖的独立任务按可用空卡数并行，后续明确需要四卡时可提前占位，无需逐次确认；任务可运行时交接，需求取消或结束时释放占位。
+- 保留不触碰外部忙卡、UUID锁及启动复查、历史STOP/产物、失败不自动重试和冻结设计/预算/阶段依赖。旧无任务留空条款已限定为没有可运行任务且没有后续四卡预留需求。本轮只更新规则与状态记录，未连接服务器、启停进程或改变当前实验调度实现。
+
+## 最新：V4.1 数值修复后按用户指令重新执行 Stage0（2026-12-01 11:00，北京时间）
+
+- 用户报告疑似服务器重启并明确要求重启实验。10:48:12实查系统启动时间2026-11-02 14:50:57；旧部署轮次5实际因数值审计失败退出，mean 0.0271793064、max 0.640362978>0.50，消耗9,353生成Token/276生成事件。旧进程均已退出，全局队列锁空闲，四卡当时无计算进程；旧产物及全部历史STOP保留，失败开销单列。
+- 关闭BF16缩减精度归约不足以覆盖后续draw。本次对actor/teacher启用FP32输出头，主干仍BF16；生成、full评分和forced-cache使用同一输出投影，拒绝embedding/head共享存储。原behavior概率、三项门槛、研究配置和预算均保留；异常draw重放并保存原始Token/概率证据，生产失败不自动重试。
+- 仅6项本地定向断言（5.54s）和2项Linux直接受影响断言（19.61s），未跑全仓测试。真实8B+14B同卡短检2次生成/58Token通过：mean最大0.00615157、max最大0.0941894、forced-cache 0，LoRA梯度有限非零，峰值reserved 50,658,803,712 bytes。首次临时短检误读JSONL在生成前退出，修正后用独立脚本/日志完成短检，原失败日志保留；正式实验未因此重试。
+- 新发布/run均命名agentic_v4_1_opd_restart_20261201_105244，分别在新机/root/data2/w2s_mvp/releases/和runs/下。程序无完整checkpoint恢复支持，本次为新run重新执行Stage0，不能称断点续训。原config/数据/模型pins及STOP策略保留，旧run STOP路径仍受尊重；iteration_no_idle_wait=true、三秒复查、auto_stage2=false。
+- 10:58:09启动监督器32657；11:00:46实查worker38176存活，GPU1 UUID GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c使用48,809MiB/100%，queue/UUID锁持有，8B/14B已加载。首步mean 0.00384278/max 0.06359881/forced 0；尚无完整forest/Stage0或正式优化器更新验收。GPU0临时holder62361已于11:00:11按RELEASE标记退出，未触碰外部进程。
+- Stage0至多262,144、Stage1每臂393,216生成Token。暂估Stage0北京时间12月1日12:30–14:00，全套12月1日22:30–12月2日08:00（含加载/训练/评测，11.5–21h，尚未校准FP32头吞吐）。证据见 runs/agentic_v4_opd_20261130/restart_v41_20261201/RESTART.md。
+- 接触到的知识：主干dtype和输出投影dtype可不同，短检不能替代长路径验收；入口models.py::stabilize_output_projection与trainer.py::audit。暂无用户实操/复述，不记为独立掌握。普通任务完成不触发Word归档。
+
+## 最新：按用户指令启动 V4.1，新轮跳过十分钟等待（2026-12-01 10:26，北京时间）
+
+- 用户命名更正（2026-12-01）：当前实验为 **V4.1**；实验设计无重大改变时沿用该版本，修复和重启不升级实验版本。部署轮次另记，历史路径及冻结证据保留。
+- 补充独立只读实查（10:29:31）：监督器49309/worker53685存活，queue/UUID锁均持有，GPU1约54175MiB/100%；Stage0仍在首棵forest内，暂无完成指标。下载核对24步probe SHA与CPU acceptance一致，models/trainer/tests三份本地源码与远端部署轮次5一致。FP32输出头及异常取证备选已单独归档且未部署，未为备选中断或重复派发。核验回执 `runs/agentic_v4_opd_20261130/v5_recovery_verification_20261201/RECOVERY.md`。
+- 新机 `:34591` 新建不可变发布 `/root/data2/w2s_mvp/releases/agentic_v4_opd_20261201_v5` 和独立 run `/root/data2/w2s_mvp/runs/agentic_v4_opd_20261201_v5`；路径后缀 `v5` 仅为历史部署轮次，实验统一称为 **V4.1**。监督器 `PID 49309` 于 `10:23:11` 启动，`10:25:14` 实查 Stage0 worker `PID 53685` 在 GPU 1（UUID `GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c`）运行，已加载 8B/14B，显存约 `44,845 MiB`、利用率 `62%`，首个真实采样审计 mean `0.0096067` / max `0.176944` / forced-cache `0.0`。这只确认开始计算，完整 Stage0 尚未通过。
+- 本次冻结发布相对 release v3 仅在 `load_models()` 关闭 `torch.backends.cuda.matmul.allow_bf16_reduced_precision_reduction`；原始 behavior logprob 与所有误差门槛不变。此前 24 个真实连续动作短探针通过现有门槛，最大单步 max `0.234054` / mean `0.0155494`；探针不证明全部任务、梯度更新或学习收益。复用既有 Linux CPU 验收并注明范围，未重跑全仓测试。发布 trainer SHA-256：`26d0f0513bc6ad71cfc45596d4de56843545a576ef1596790ae3b1e70791aac6`；本地源码可能另有后续工作，不据此声称已部署。
+- 新计划 `iteration_no_idle_wait=true`、保留三秒空卡复查和 UUID 锁；`auto_stage2=false`。依旧单 worker 按 Stage0 → InitEval → Stage1（B0/M2/M1/B2/B1/B0m，C1 依 Stage0 显存门禁）接续，任何生产失败不自动重试；所有历史 STOP、旧发布和失败产物保留。GPU0 临时占位于 `10:25:15` 正常释放退出；`10:26:02` 实查仅 GPU1 有本实验计算进程（`47,371 MiB`、`95%` 利用率），GPU0/2/3 均空闲。Stage0 尚在首棵 forest 内，无完整森林/更新验收结论。
+- 预算：Stage0 上限 `262,144` 训练生成 Token，Stage1 每臂 `393,216`。暂估 Stage0 `1.5–3h`（约 `12月1日11:55–13:25`）；单卡全套 `11.5–21h`，含加载训练评测，暂估 `12月1日21:55–12月2日07:25`（北京时间，完整 Stage0 吞吐尚未校准）。
+- 证据：`runs/agentic_v4_opd_20261130/user_launch_v5_completed_20261201.json`、`user_v5_status_4_20261201.json`、`user_numeric_probe_20261201.json`；远端新 run 中另存 `user_start_verified.json`。部署准备阶段修正了新计划 `plan_file` 的旧路径引用，尚未启动 worker 时完成；未重跑历史生产失败。普通任务完成不触发 Word 收工归档。
+
+## 最新：V4 Stage 0 失败只读排查（2026-12-01 10:16，北京时间）
+
+- 核查新机 `:34591` 的 `agentic_v4_opd_20261201_v4` 四份原始文件：03:32:20 首个 M1 forest 的侦察第21次生成在 `trainer.py::audit` 终止，mean logprob误差 `0.0213384 < 0.05`，max `0.50464594 > 0.50`；03:32:25 队列记录 `failed/retry=false`。10:16:45 监督器5012与worker16532均无进程记录，Init Eval/Stage 1未派发，原完成时间估计失效。
+- 已消耗664个训练生成Token，21次生成、20环境步、teacher decode=0；首棵forest尚未完成，无AdamW更新。8B/14B均加载成功，本次堆栈不是此前OOM。冻结run v4复用release v3，与已有回执一致。
+- cache采样与full训练评分的BF16数值差异为首要待验证解释；首步forced-cache=0仅覆盖首个draw，未覆盖出错draw。失败原始Token未保存，现有证据不足以判为无害误差；不得直接抬高阈值或改写behavior logprob。最小后续方案为补异常draw取证、单例cache/eval/grad路径差分，本次未实现或运行。
+- 远端源码SHA核对：models/opd_loss与本地一致；本地trainer已有关闭BF16 reduced-precision reduction的设置，失败release v3没有。该设置非本次排查写入，尚无失败单例验证，不能视为远端已修复；已保留远端trainer与最小源码差分。
+- 本次只读取证与源码审查，未修改生产代码、部署、重跑或测试套件；保留全部旧产物及STOP。证据与排查报告：`runs/agentic_v4_opd_20261130/stage0_diagnosis_20261201_101407/DIAGNOSIS.md`。接触到cache/full数值路径与首步校验覆盖边界，尚无用户实操证据。普通任务完成不触发Word收工归档。
+
+## 最新：V4 `OPD for RL`（`LG-TreeOPD`）重构定稿、实现与 `:34591` 上线碰撞复盘（2026-12-01 01:52，北京时间）
+
+- **战略路线重构（2026-11-30 23:49 导师裁定）**：彻底废弃大模型文本空间实时做军师监督；主线全面转向 **`OPD for RL`**（单次前向 Logits 指导的树状采样 + 零特权因果自我蒸馏 `Causal-Self` / 同上下文冻结 `Ext-14B` 对照），直接使用 ALFWorld **全量训练集（`3,553` 题 / `108` 场景）**，在官方 **`valid_unseen`（`134` 题）与 `valid_seen`（`140` 题）** 上以纯独立 `Qwen3-8B` greedy 评测。完整协议见 `docs/AGENTIC_V4_OPD_FOR_RL_PROTOCOL_20261130.md`，GPT Ultra 红队审定稿见 `runs/agentic_v4_opd_20261130/gpt_ultra_v4_opd_design.md`。
+- **新增最高优先级执行约束（2026-12-01 01:37）**：已写入 `AGENTS.md` 顶部——严厉禁止 GPT 做过多、重复、冗长的检验与测试；实验设计获批后优先占卡/上卡，再做精简必要核验。
+- **V4 独立包实现与验收（GPT High `effort=high`）**：
+  - 新建独立包 `w2s/agentic_v4_opd/`（8 模块）+ `scripts/agentic_v4_opd_queue.py` + `tests/test_agentic_v4_opd.py`，零改动 V1/V2/V1.1 生产代码；
+  - 完整本地全仓 UTF-8 回归 **`896 passed / 12 skipped (Windows POSIX) / 0 failed`**（V4 专项 `74 passed`），新机 `:34591` 远端 Linux CPU **`74 passed / 0 failed / 0 skipped`**；微型真实 CPU Qwen3 流式单次前向梯度最大误差 **`5.46e-12`**，`teacher_decode_tokens=0`，初始 LoRA 零漂移 `0.0`，因果不变性与有界门控 Full-Vocab Reverse-KL 全通；
+  - `:34591` 冻结官方全量清单 `/root/data2/w2s_mvp/data/alfworld/manifests_v4_opd_20261201/manifest.json`（`3,553 / 140 / 134`，跨池路径与内容 SHA 排重通过），真实 `Qwen3-8B/14B` tokenizer 兼容与 6 类真实 PDDL replay 验收通过。
+- **`:34591` 上卡过程与当前状态（`01:52:03` 实查，均保留原始产物、未自动重试）**：
+  - `v1`（`01:32:46` GPU 0）：成功加载 8B+14B，首棵真实 BF16 侦察评分报 `Behavior sampled logprob audit 0.2984 > 0.05` 停机；经授权在 `v2` 升级为三条件校验（`forced_cached ≤ 1e-3` + BF16 `mean_abs ≤ 0.05` + `max_abs ≤ 0.50`，保留原始 behavior logprob 不改写）；
+  - `v2`（`01:43:19`）：因外部 VLLM 重启触发 3 秒准入复查变忙而退出（`jobs=[]`）；经授权在 `v3` 修复为准入见忙释放 UUID 锁回 `waiting` 轮询并消除 spawn 前重复哈希 45GB 权重空窗；
+  - `v3`（`01:48:11`，监督器 `PID 2754`）：在 `01:49` 外部 `VLLM::EngineCore` 重启的数秒假空窗内因 `iteration_no_idle_wait=true` 立刻准入 GPU 0（子进程 `PID 3086`），加载 8B（`14.34 GiB`）时外部 `VLLM`（`PID 3077/3459`）瞬间重启占回 `64.83 GiB` 导致 `torch.OutOfMemoryError` 安全退出（`retry=false`）。
+  - **`v4` 常驻稳态队列已挂起（`2026-12-01 01:57:13` 北京时间复核）**：经用户授权复用不可变发布 `/root/data2/w2s_mvp/releases/agentic_v4_opd_20261201_v3` 与 3,889 项冻结 pins、新建独立 run `/root/data2/w2s_mvp/runs/agentic_v4_opd_20261201_v4`，仅将 `iteration_no_idle_wait` 改为 `false`（启用 10 分钟连续空闲稳态门禁，免疫外部 VLLM 数秒重启假空窗），白名单覆盖 `:34591` 全部 4 张 A800，`confirm_delay_seconds=3`，`auto_stage2=false`，保留全部 `v1/v2/v3` 产物与历史 `STOP`。监督器 **`PID 5012`** 存活（`SID=5012`）、状态 `waiting / jobs=[]`，当前四卡均被外部 VLLM 占用，磁盘余量 `67.01 GiB`。排队等待时长未知；单卡预计纯运行 **`11.5–21` 小时**（含加载、Stage 0、Init Eval 与 Stage 1 六至七臂，待 Stage 0 实测吞吐校准）。回执见 `runs/agentic_v4_opd_20261130/{gpt_v4_task1_report.md,gpt_v4_task2_receipt.md,v4_launch_receipt.json,v4_launch_receipt_v4.json}`。
+
 ## 最新：GRPO 树状采样离线信息量 Pilot 单阶段验收通过并挂入新机队列（2026-11-30 16:06，北京时间）
 
 - **用户询问 V3 后的实时只读复查（2026-11-30 17:41，北京时间）**：新机监督器38644命令绑定本轮Pilot计划，真实存活且持有队列锁，状态仍为 `waiting`、`jobs=[]`，未派发worker或持有GPU UUID锁；四卡均存在外部计算进程，空闲显存约45,019–48,971MiB，未达到65,536MiB准入。发布源码/权限与历史STOP复核未变。旧机未发现 `agentic_grpo_info*` run目录或对应runner进程，两卡均忙。本轮只检查状态，未启动/停止实验；新证据 `runs/agentic_grpo_info_20261130/v3_status_user_check_20261130_b.json` 与 `v3_old_status_user_check_20261130_b.json`。

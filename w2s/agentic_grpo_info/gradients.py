@@ -66,14 +66,14 @@ def ht_coefficients(forest,constant=1.0):
     rewards=[l.final_reward for l in forest.leaves]; total=sum(rewards)
     # A complete first decision response includes Thought, Action and EOS.
     # Subsequent responses are excluded, avoiding repeated suffix credit.
-    return {e:(y-(total-y)/3)/(4*q*constant) for e,y in zip(suffix,rewards)}
+    return {e:.75*(y-(total-y)/3)/(4*q*constant) for e,y in zip(suffix,rewards)}
 
-def ht_estimate(rewards,first_action_scores,q):
+def ht_estimate(rewards,first_action_scores,q,constant=1.0):
     import numpy as np
-    if not 0<q<=1 or len(rewards)<2 or len(rewards)!=len(first_action_scores): raise ValueError("HT positivity/shape")
+    if not 0<q<=1 or len(rewards)!=4 or len(rewards)!=len(first_action_scores) or constant<=0: raise ValueError("HT positivity/shape")
     y=np.asarray(rewards); s=np.asarray(first_action_scores); n=len(y)
     advantages=y-(y.sum()-y)/(n-1)
-    return (advantages[:,None]*s.reshape(n,-1)).mean(0)/q
+    return .75*(advantages[:,None]*s.reshape(n,-1)).mean(0)/(q*constant)
 
 class GradientEvaluator:
     def __init__(self,model,constant=1.0,temperature=.8,costs=None):

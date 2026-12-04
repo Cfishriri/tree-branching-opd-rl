@@ -1,0 +1,267 @@
+{
+  "k0_diff_cmd_tol0": {
+    "Action:student": {
+      "forests": 6,
+      "scenes": 6,
+      "diff_cmd_pairs": 8,
+      "ties": 3,
+      "macro_auc": 0.4722
+    },
+    "Action:teacher": {
+      "forests": 6,
+      "scenes": 6,
+      "diff_cmd_pairs": 8,
+      "ties": 0,
+      "macro_auc": 0.9444
+    },
+    "Action:direction": {
+      "forests": 6,
+      "scenes": 6,
+      "diff_cmd_pairs": 8,
+      "ties": 0,
+      "macro_auc": 0.9444
+    },
+    "Thought:student": {
+      "forests": 15,
+      "scenes": 13,
+      "diff_cmd_pairs": 27,
+      "ties": 0,
+      "macro_auc": 0.5889
+    },
+    "Thought:teacher": {
+      "forests": 15,
+      "scenes": 13,
+      "diff_cmd_pairs": 27,
+      "ties": 0,
+      "macro_auc": 0.4556
+    },
+    "Thought:direction": {
+      "forests": 15,
+      "scenes": 13,
+      "diff_cmd_pairs": 27,
+      "ties": 0,
+      "macro_auc": 0.4556
+    },
+    "Full:student": {
+      "forests": 15,
+      "scenes": 13,
+      "diff_cmd_pairs": 27,
+      "ties": 0,
+      "macro_auc": 0.5778
+    },
+    "Full:teacher": {
+      "forests": 15,
+      "scenes": 13,
+      "diff_cmd_pairs": 27,
+      "ties": 0,
+      "macro_auc": 0.5222
+    },
+    "Full:direction": {
+      "forests": 15,
+      "scenes": 13,
+      "diff_cmd_pairs": 27,
+      "ties": 0,
+      "macro_auc": 0.4222
+    }
+  },
+  "k0_diff_cmd_tol1e3": {
+    "Action:student": {
+      "forests": 6,
+      "scenes": 6,
+      "diff_cmd_pairs": 8,
+      "ties": 7,
+      "macro_auc": 0.4167
+    },
+    "Action:teacher": {
+      "forests": 6,
+      "scenes": 6,
+      "diff_cmd_pairs": 8,
+      "ties": 3,
+      "macro_auc": 0.8056
+    },
+    "Action:direction": {
+      "forests": 6,
+      "scenes": 6,
+      "diff_cmd_pairs": 8,
+      "ties": 3,
+      "macro_auc": 0.8056
+    },
+    "Thought:student": {
+      "forests": 15,
+      "scenes": 13,
+      "diff_cmd_pairs": 27,
+      "ties": 2,
+      "macro_auc": 0.5444
+    },
+    "Thought:teacher": {
+      "forests": 15,
+      "scenes": 13,
+      "diff_cmd_pairs": 27,
+      "ties": 0,
+      "macro_auc": 0.4556
+    },
+    "Thought:direction": {
+      "forests": 15,
+      "scenes": 13,
+      "diff_cmd_pairs": 27,
+      "ties": 0,
+      "macro_auc": 0.4556
+    },
+    "Full:student": {
+      "forests": 15,
+      "scenes": 13,
+      "diff_cmd_pairs": 27,
+      "ties": 0,
+      "macro_auc": 0.5778
+    },
+    "Full:teacher": {
+      "forests": 15,
+      "scenes": 13,
+      "diff_cmd_pairs": 27,
+      "ties": 0,
+      "macro_auc": 0.5222
+    },
+    "Full:direction": {
+      "forests": 15,
+      "scenes": 13,
+      "diff_cmd_pairs": 27,
+      "ties": 0,
+      "macro_auc": 0.4222
+    }
+  },
+  "kdiv_env_diff_cmd_tol0": {
+    "Action:student": {
+      "forests": 21,
+      "scenes": 15,
+      "diff_cmd_pairs": 39,
+      "ties": 12,
+      "macro_auc": 0.5714
+    },
+    "Action:teacher": {
+      "forests": 21,
+      "scenes": 15,
+      "diff_cmd_pairs": 39,
+      "ties": 2,
+      "macro_auc": 0.7857
+    },
+    "Action:direction": {
+      "forests": 21,
+      "scenes": 15,
+      "diff_cmd_pairs": 39,
+      "ties": 2,
+      "macro_auc": 0.7857
+    },
+    "Thought:student": {
+      "forests": 31,
+      "scenes": 23,
+      "diff_cmd_pairs": 62,
+      "ties": 0,
+      "macro_auc": 0.4785
+    },
+    "Thought:teacher": {
+      "forests": 31,
+      "scenes": 23,
+      "diff_cmd_pairs": 62,
+      "ties": 0,
+      "macro_auc": 0.4839
+    },
+    "Thought:direction": {
+      "forests": 31,
+      "scenes": 23,
+      "diff_cmd_pairs": 62,
+      "ties": 0,
+      "macro_auc": 0.5376
+    },
+    "Full:student": {
+      "forests": 31,
+      "scenes": 23,
+      "diff_cmd_pairs": 62,
+      "ties": 0,
+      "macro_auc": 0.4731
+    },
+    "Full:teacher": {
+      "forests": 31,
+      "scenes": 23,
+      "diff_cmd_pairs": 62,
+      "ties": 0,
+      "macro_auc": 0.5591
+    },
+    "Full:direction": {
+      "forests": 31,
+      "scenes": 23,
+      "diff_cmd_pairs": 62,
+      "ties": 0,
+      "macro_auc": 0.5538
+    }
+  },
+  "kdiv_env_diff_cmd_tol1e3": {
+    "Action:student": {
+      "forests": 21,
+      "scenes": 15,
+      "diff_cmd_pairs": 39,
+      "ties": 30,
+      "macro_auc": 0.5159
+    },
+    "Action:teacher": {
+      "forests": 21,
+      "scenes": 15,
+      "diff_cmd_pairs": 39,
+      "ties": 16,
+      "macro_auc": 0.627
+    },
+    "Action:direction": {
+      "forests": 21,
+      "scenes": 15,
+      "diff_cmd_pairs": 39,
+      "ties": 19,
+      "macro_auc": 0.6032
+    },
+    "Thought:student": {
+      "forests": 31,
+      "scenes": 23,
+      "diff_cmd_pairs": 62,
+      "ties": 2,
+      "macro_auc": 0.457
+    },
+    "Thought:teacher": {
+      "forests": 31,
+      "scenes": 23,
+      "diff_cmd_pairs": 62,
+      "ties": 0,
+      "macro_auc": 0.4839
+    },
+    "Thought:direction": {
+      "forests": 31,
+      "scenes": 23,
+      "diff_cmd_pairs": 62,
+      "ties": 0,
+      "macro_auc": 0.5376
+    },
+    "Full:student": {
+      "forests": 31,
+      "scenes": 23,
+      "diff_cmd_pairs": 62,
+      "ties": 0,
+      "macro_auc": 0.4731
+    },
+    "Full:teacher": {
+      "forests": 31,
+      "scenes": 23,
+      "diff_cmd_pairs": 62,
+      "ties": 0,
+      "macro_auc": 0.5591
+    },
+    "Full:direction": {
+      "forests": 31,
+      "scenes": 23,
+      "diff_cmd_pairs": 62,
+      "ties": 0,
+      "macro_auc": 0.5538
+    }
+  },
+  "missing_action_mask_on_valid_commands": {
+    "inventory": 308,
+    "look": 299,
+    "help": 203
+  }
+}

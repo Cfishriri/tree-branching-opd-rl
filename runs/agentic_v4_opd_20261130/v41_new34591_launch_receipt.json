@@ -1,0 +1,340 @@
+{
+  "launch": {
+    "run": "/root/data2/w2s_mvp/runs/v41_fullresp_lam012_new_20261202_095036",
+    "release": "/root/data2/w2s_mvp/releases/v41_fullresp_lam012_new_20261202_095036",
+    "supervisor_pid": 43343,
+    "plan_sha256": "6d0279683eef6e663e96c608cda0b996d014f8fc3953f1afde2fee741f0712de",
+    "old_drain_status_sha256": "9e709923bb369ffbf4b6f0f19aa89661e89844bbb45ce6402c318ecb420d0a51",
+    "holders": [
+      {
+        "uuid": "GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7",
+        "pid": 42147,
+        "run_dir": "/root/data2/w2s_mvp/runs/v41_fullresp_hold_new_20261202_094321/gpu_0",
+        "release_marker": "/root/data2/w2s_mvp/runs/v41_fullresp_hold_new_20261202_094321/gpu_0/RELEASE"
+      },
+      {
+        "uuid": "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c",
+        "pid": 42148,
+        "run_dir": "/root/data2/w2s_mvp/runs/v41_fullresp_hold_new_20261202_094321/gpu_1",
+        "release_marker": "/root/data2/w2s_mvp/runs/v41_fullresp_hold_new_20261202_094321/gpu_1/RELEASE"
+      },
+      {
+        "uuid": "GPU-34c88f6b-c903-1130-23d0-91735daf479c",
+        "pid": 42149,
+        "run_dir": "/root/data2/w2s_mvp/runs/v41_fullresp_hold_new_20261202_094321/gpu_2",
+        "release_marker": "/root/data2/w2s_mvp/runs/v41_fullresp_hold_new_20261202_094321/gpu_2/RELEASE"
+      }
+    ],
+    "stage1_arms": [
+      "B2",
+      "B1",
+      "B0m"
+    ],
+    "source_init_eval_sha256": "a5dfffe8a2a1763346b72452199fae6d8bfff3319aa2d8fca06db03ab6f1e23c",
+    "disk_free_bytes": 188042207232,
+    "destination_asset_plan": "/root/data2/w2s_mvp/runs/agentic_v4_opd_20261201_v4/frozen_plan.json",
+    "source_ref": "/root/data2/w2s_mvp/runs/v41_fullresp_lam012_new_20261202_095036/source_ref",
+    "launch_beijing": "2026-12-02T09:50:36.933026+08:00",
+    "targeted_admission_assertions": 1,
+    "training_code_unchanged": true
+  },
+  "observed_at_beijing": "2026-12-02T09:51:56.244232+08:00",
+  "new_server": {
+    "hostname": "cs-c58a3-afbe0-server",
+    "ssh_port": 34591
+  },
+  "gpu_inventory": "0, GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7, 18693, 62460, 56\n1, GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c, 18685, 62468, 58\n2, GPU-34c88f6b-c903-1130-23d0-91735daf479c, 18685, 62468, 58\n3, GPU-ae212387-94cc-b493-b854-9d73b3d55476, 16051, 65102, 0",
+  "gpu_processes": "GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7, 43373, 18684\nGPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c, 43374, 18676\nGPU-34c88f6b-c903-1130-23d0-91735daf479c, 43375, 18676\nGPU-ae212387-94cc-b493-b854-9d73b3d55476, 42150, 16042",
+  "supervisor_argv": [
+    "/root/data2/w2s_mvp/.venv-agentic/bin/python-agentic-v4-opd",
+    "-Bu",
+    "-m",
+    "scripts.agentic_v4_opd_parallel_queue",
+    "--plan",
+    "/root/data2/w2s_mvp/runs/v41_fullresp_lam012_new_20261202_095036/launch_plan.json"
+  ],
+  "queue_state": {
+    "status": "running",
+    "jobs": [
+      {
+        "stage": "stage1_arm",
+        "arm": "B2",
+        "pid": 43373,
+        "gpu_uuid": "GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7",
+        "admitted_free_bytes": 188041056256,
+        "status": "running"
+      },
+      {
+        "stage": "stage1_arm",
+        "arm": "B1",
+        "pid": 43374,
+        "gpu_uuid": "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c",
+        "admitted_free_bytes": 188041056256,
+        "status": "running"
+      },
+      {
+        "stage": "stage1_arm",
+        "arm": "B0m",
+        "pid": 43375,
+        "gpu_uuid": "GPU-34c88f6b-c903-1130-23d0-91735daf479c",
+        "admitted_free_bytes": 188041056256,
+        "status": "running"
+      }
+    ],
+    "auto_stage2": false,
+    "plan_sha256": "44c3a0eb912411da5f1d54bcb0ffe2b190fa89dbb7cdaf257661617b5939e4a8",
+    "source_run": "/root/data2/w2s_mvp/runs/v41_fullresp_lam012_new_20261202_095036/source_ref/v41_dual_old_20261201_161754",
+    "gpu_workers_up_to": 3,
+    "init_eval_reused": true,
+    "timing": {
+      "experiment": "V4.1 fullresp-stepmean-lam012",
+      "timezone": "Asia/Shanghai",
+      "started_at_beijing": "2026-12-02T09:50:55.903323+08:00",
+      "gpu_workers_up_to": 3,
+      "actor_budget_per_arm": 262144,
+      "stage0_reused": true,
+      "init_eval_reused": true,
+      "measured_train_tokens_per_second": 9.821165531888953,
+      "measured_init_eval_seconds": 17675.809471461922,
+      "scenarios": {
+        "1_gpu": {
+          "estimated_runtime_seconds": [
+            128159.9065277804,
+            139305.39221065756
+          ],
+          "expected_finish_beijing": [
+            "2026-12-03T21:26:55.809851+08:00",
+            "2026-12-04T00:32:41.295534+08:00"
+          ]
+        },
+        "2_gpu": {
+          "estimated_runtime_seconds": [
+            85439.93768518693,
+            92870.26147377171
+          ],
+          "expected_finish_beijing": [
+            "2026-12-03T09:34:55.841008+08:00",
+            "2026-12-03T11:38:46.164797+08:00"
+          ]
+        },
+        "3_gpu": {
+          "estimated_runtime_seconds": [
+            42719.968842593466,
+            46435.130736885854
+          ],
+          "expected_finish_beijing": [
+            "2026-12-02T21:42:55.872166+08:00",
+            "2026-12-02T22:44:51.034060+08:00"
+          ]
+        }
+      },
+      "queue_wait": "unknown; excluded",
+      "basis": "Stage 0 actor throughput, measured official InitEval \u00b110%, 2\u20135 min load/arm; rebase at actual first dispatch"
+    },
+    "released_holders": [
+      {
+        "uuid": "GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7",
+        "pid": 42147,
+        "marker": "/root/data2/w2s_mvp/runs/v41_fullresp_hold_new_20261202_094321/gpu_0/RELEASE"
+      },
+      {
+        "uuid": "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c",
+        "pid": 42148,
+        "marker": "/root/data2/w2s_mvp/runs/v41_fullresp_hold_new_20261202_094321/gpu_1/RELEASE"
+      },
+      {
+        "uuid": "GPU-34c88f6b-c903-1130-23d0-91735daf479c",
+        "pid": 42149,
+        "marker": "/root/data2/w2s_mvp/runs/v41_fullresp_hold_new_20261202_094321/gpu_2/RELEASE"
+      }
+    ]
+  },
+  "workers": [
+    {
+      "stage": "stage1_arm",
+      "arm": "B2",
+      "pid": 43373,
+      "gpu_uuid": "GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7",
+      "admitted_free_bytes": 188041056256,
+      "status": "running",
+      "argv": [
+        "/root/data2/w2s_mvp/.venv-agentic/bin/python-agentic-v4-opd",
+        "-m",
+        "w2s.agentic_v4_opd.trainer",
+        "--plan",
+        "/root/data2/w2s_mvp/runs/v41_fullresp_lam012_new_20261202_095036/frozen_plan.json",
+        "--stage",
+        "stage1_arm",
+        "--output",
+        "/root/data2/w2s_mvp/runs/v41_fullresp_lam012_new_20261202_095036/stage1_B2",
+        "--arm",
+        "B2"
+      ],
+      "gpu_index": 0,
+      "used_memory_mib": 18684,
+      "log_tail": "/root/data2/zhangminyu/miniconda3/envs/zmy-oprd/lib/python3.12/site-packages/torch/cuda/__init__.py:63: FutureWarning: The pynvml package is deprecated. Please install nvidia-ml-py instead. If you did not install pynvml directly, please report this to the maintainers of the package that installed pynvml for you.\n  import pynvml  # type: ignore[import]\n/root/data2/zhangminyu/miniconda3/envs/zmy-oprd/lib/python3.12/site-packages/transformers/utils/hub.py:110: FutureWarning: Using `TRANSFORMERS_CACHE` is deprecated and will be removed in v5 of Transformers. Use `HF_HOME` instead.\n  warnings.warn(\n`torch_dtype` is deprecated! Use `dtype` instead!\n\nLoading checkpoint shards:   0%|          | 0/5 [00:00<?, ?it/s]\nLoading checkpoint shards:  20%|\u2588\u2588        | 1/5 [00:01<00:07,  1.92s/it]\nLoading checkpoint shards:  40%|\u2588\u2588\u2588\u2588      | 2/5 [00:03<00:05,  1.95s/it]\nLoading checkpoint shards:  60%|\u2588\u2588\u2588\u2588\u2588\u2588    | 3/5 [00:05<00:03,  1.92s/it]\nLoading checkpoint shards:  80%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588  | 4/5 [00:07<00:01,  1.74s/it]\nLoading checkpoint shards: 100%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588| 5/5 [00:07<00:00,  1.32s/it]\nLoading checkpoint shards: 100%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588| 5/5 [00:07<00:00,  1.56s/it]\n{\"event\": \"first_behavior_diagnostic\", \"mean_abs\": 0.020826511085033417, \"p50\": 2.3841835172788706e-07, \"max_abs\": 0.47139543294906616, \"forced_cached_max_abs\": 0.0, \"replay_error\": null}\n",
+      "worker_status": null,
+      "process_identity_verified": true,
+      "traceback": false
+    },
+    {
+      "stage": "stage1_arm",
+      "arm": "B1",
+      "pid": 43374,
+      "gpu_uuid": "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c",
+      "admitted_free_bytes": 188041056256,
+      "status": "running",
+      "argv": [
+        "/root/data2/w2s_mvp/.venv-agentic/bin/python-agentic-v4-opd",
+        "-m",
+        "w2s.agentic_v4_opd.trainer",
+        "--plan",
+        "/root/data2/w2s_mvp/runs/v41_fullresp_lam012_new_20261202_095036/frozen_plan.json",
+        "--stage",
+        "stage1_arm",
+        "--output",
+        "/root/data2/w2s_mvp/runs/v41_fullresp_lam012_new_20261202_095036/stage1_B1",
+        "--arm",
+        "B1"
+      ],
+      "gpu_index": 1,
+      "used_memory_mib": 18676,
+      "log_tail": "/root/data2/zhangminyu/miniconda3/envs/zmy-oprd/lib/python3.12/site-packages/torch/cuda/__init__.py:63: FutureWarning: The pynvml package is deprecated. Please install nvidia-ml-py instead. If you did not install pynvml directly, please report this to the maintainers of the package that installed pynvml for you.\n  import pynvml  # type: ignore[import]\n/root/data2/zhangminyu/miniconda3/envs/zmy-oprd/lib/python3.12/site-packages/transformers/utils/hub.py:110: FutureWarning: Using `TRANSFORMERS_CACHE` is deprecated and will be removed in v5 of Transformers. Use `HF_HOME` instead.\n  warnings.warn(\n`torch_dtype` is deprecated! Use `dtype` instead!\n\nLoading checkpoint shards:   0%|          | 0/5 [00:00<?, ?it/s]\nLoading checkpoint shards:  20%|\u2588\u2588        | 1/5 [00:01<00:07,  1.95s/it]\nLoading checkpoint shards:  40%|\u2588\u2588\u2588\u2588      | 2/5 [00:03<00:05,  1.96s/it]\nLoading checkpoint shards:  60%|\u2588\u2588\u2588\u2588\u2588\u2588    | 3/5 [00:05<00:03,  1.95s/it]\nLoading checkpoint shards:  80%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588  | 4/5 [00:07<00:01,  1.78s/it]\nLoading checkpoint shards: 100%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588| 5/5 [00:07<00:00,  1.35s/it]\nLoading checkpoint shards: 100%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588| 5/5 [00:07<00:00,  1.59s/it]\n",
+      "worker_status": null,
+      "process_identity_verified": true,
+      "traceback": false
+    },
+    {
+      "stage": "stage1_arm",
+      "arm": "B0m",
+      "pid": 43375,
+      "gpu_uuid": "GPU-34c88f6b-c903-1130-23d0-91735daf479c",
+      "admitted_free_bytes": 188041056256,
+      "status": "running",
+      "argv": [
+        "/root/data2/w2s_mvp/.venv-agentic/bin/python-agentic-v4-opd",
+        "-m",
+        "w2s.agentic_v4_opd.trainer",
+        "--plan",
+        "/root/data2/w2s_mvp/runs/v41_fullresp_lam012_new_20261202_095036/frozen_plan.json",
+        "--stage",
+        "stage1_arm",
+        "--output",
+        "/root/data2/w2s_mvp/runs/v41_fullresp_lam012_new_20261202_095036/stage1_B0m",
+        "--arm",
+        "B0m"
+      ],
+      "gpu_index": 2,
+      "used_memory_mib": 18676,
+      "log_tail": "/root/data2/zhangminyu/miniconda3/envs/zmy-oprd/lib/python3.12/site-packages/torch/cuda/__init__.py:63: FutureWarning: The pynvml package is deprecated. Please install nvidia-ml-py instead. If you did not install pynvml directly, please report this to the maintainers of the package that installed pynvml for you.\n  import pynvml  # type: ignore[import]\n/root/data2/zhangminyu/miniconda3/envs/zmy-oprd/lib/python3.12/site-packages/transformers/utils/hub.py:110: FutureWarning: Using `TRANSFORMERS_CACHE` is deprecated and will be removed in v5 of Transformers. Use `HF_HOME` instead.\n  warnings.warn(\n`torch_dtype` is deprecated! Use `dtype` instead!\n\nLoading checkpoint shards:   0%|          | 0/5 [00:00<?, ?it/s]\nLoading checkpoint shards:  20%|\u2588\u2588        | 1/5 [00:01<00:07,  1.97s/it]\nLoading checkpoint shards:  40%|\u2588\u2588\u2588\u2588      | 2/5 [00:03<00:05,  1.98s/it]\nLoading checkpoint shards:  60%|\u2588\u2588\u2588\u2588\u2588\u2588    | 3/5 [00:05<00:03,  1.96s/it]\nLoading checkpoint shards:  80%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588  | 4/5 [00:07<00:01,  1.78s/it]\nLoading checkpoint shards: 100%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588| 5/5 [00:07<00:00,  1.35s/it]\nLoading checkpoint shards: 100%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588| 5/5 [00:07<00:00,  1.60s/it]\n",
+      "worker_status": null,
+      "process_identity_verified": true,
+      "traceback": false
+    }
+  ],
+  "gpu3_reservation": {
+    "pid": 42150,
+    "gpu_uuid": "GPU-ae212387-94cc-b493-b854-9d73b3d55476",
+    "run_dir": "/root/data2/w2s_mvp/runs/v41_fullresp_hold_new_20261202_094321/gpu_3",
+    "release_marker": "/root/data2/w2s_mvp/runs/v41_fullresp_hold_new_20261202_094321/gpu_3/RELEASE",
+    "deadline_epoch": 1796262201.277691,
+    "deadline_beijing": "2026-12-03T09:43:21.277691+08:00",
+    "retry": false,
+    "owner_failure_ignored": true,
+    "status": "holding",
+    "lock_path": "/root/data2/w2s_mvp/deployment/locks/GPU-ae212387-94cc-b493-b854-9d73b3d55476.lock",
+    "allocated_mib": 15624.6,
+    "complete_argv": [
+      "/root/data2/w2s_mvp/.venv-agentic/bin/python-agentic-v4-opd",
+      "-u",
+      "/root/data2/w2s_mvp/releases/v4_1_resource_reservation_20261201_112947_rlock/gpu_reservation.py",
+      "--mode",
+      "holder",
+      "--config",
+      "/root/data2/w2s_mvp/runs/v41_fullresp_hold_new_20261202_094321/reservation_config.json",
+      "--run",
+      "/root/data2/w2s_mvp/runs/v41_fullresp_hold_new_20261202_094321/gpu_3",
+      "--gpu",
+      "GPU-ae212387-94cc-b493-b854-9d73b3d55476"
+    ],
+    "release_marker_exists": false
+  },
+  "live_GPU_load_verified": true,
+  "source_stage0_report_sha256": "01d8b1ca0ad0fd9bd2a7d745aabb911c63ad237e06e91e3c199cb1e78a01e9a3",
+  "source_stage0_status_sha256": "a2308fcb5484df9a2e245dec3877572d1f69866ff75805950fcb9f375e21614d",
+  "source_init_eval_status_sha256": "0cb87b61f0afab118ac222a0af92bc06c579959aeea208461294d16becf11b39",
+  "manifest": "/root/data2/w2s_mvp/data/alfworld/manifests_v4_opd_20261201/manifest.json",
+  "config": {
+    "protocol_revision": "fullresp-stepmean-lam012",
+    "opd_lambda": 0.012,
+    "budget_per_arm": 262144
+  },
+  "expected_finish_beijing": [
+    "2026-12-02T21:42:55.872166+08:00",
+    "2026-12-02T22:44:51.034060+08:00"
+  ],
+  "lease_marks": [
+    {
+      "uuid": "GPU-9e08ee9d-2b89-e226-f49a-f6bd96dd7cb7",
+      "pid": 42147,
+      "release_marker": "/root/data2/w2s_mvp/runs/v41_fullresp_hold_new_20261202_094321/gpu_0/RELEASE",
+      "written": true
+    },
+    {
+      "uuid": "GPU-6e7bdb7c-f0c1-d0b3-44f0-66304ca60f1c",
+      "pid": 42148,
+      "release_marker": "/root/data2/w2s_mvp/runs/v41_fullresp_hold_new_20261202_094321/gpu_1/RELEASE",
+      "written": true
+    },
+    {
+      "uuid": "GPU-34c88f6b-c903-1130-23d0-91735daf479c",
+      "pid": 42149,
+      "release_marker": "/root/data2/w2s_mvp/runs/v41_fullresp_hold_new_20261202_094321/gpu_2/RELEASE",
+      "written": true
+    }
+  ],
+  "old_server": {
+    "hostname": "cs-d225a-8d1f2-server",
+    "ssh_port": 32186,
+    "observed_at_beijing": "2026-12-02T09:51:55.924222+08:00",
+    "run": "/root/blockdata/w2s_mvp/runs/v41_fullresp_lam012_old_20261202_010414",
+    "supervisor_pid": 463599,
+    "supervisor_signal_sent_once": "SIGTERM",
+    "status": "stopping_after_workers",
+    "jobs": [
+      {
+        "stage": "stage1_arm",
+        "arm": "M2",
+        "pid": 463657,
+        "gpu_uuid": "GPU-463c9e8f-323a-23c8-74ac-e3f5000396b1",
+        "admitted_free_bytes": 6586499072,
+        "status": "running"
+      },
+      {
+        "stage": "stage1_arm",
+        "arm": "M1",
+        "pid": 593035,
+        "gpu_uuid": "GPU-5df0b4d6-8e4f-8aa6-0d06-a3e52f3e4f62",
+        "admitted_free_bytes": 6555226112,
+        "status": "running"
+      }
+    ],
+    "process_snapshot": "    PID    PPID STAT     ELAPSED COMMAND\n 463599       1 Ss      08:47:41 /root/blockdata/w2s_mvp/.venv-agentic/bin/python-agentic-v41-old -Bu -m scripts.agentic_v4_opd_parallel_queue --plan /root/blockdata/w2s_mvp/runs/v41_fullresp_lam012_old_20261202_010414/launch_plan.json\n 463657  463599 Rsl     08:47:31 /root/blockdata/w2s_mvp/.venv-agentic/bin/python-agentic-v41-old -m w2s.agentic_v4_opd.trainer --plan /root/blockdata/w2s_mvp/runs/v41_fullresp_lam012_old_20261202_010414/frozen_plan.json --stage stage1_arm --output /root/blockdata/w2s_mvp/runs/v41_fullresp_lam012_old_20261202_010414/stage1_M2 --arm M2\n 593035  463599 Rsl        26:25 /root/blockdata/w2s_mvp/.venv-agentic/bin/python-agentic-v41-old -m w2s.agentic_v4_opd.trainer --plan /root/blockdata/w2s_mvp/runs/v41_fullresp_lam012_old_20261202_010414/frozen_plan.json --stage stage1_arm --output /root/blockdata/w2s_mvp/runs/v41_fullresp_lam012_old_20261202_010414/stage1_M1 --arm M1\n",
+    "no_overlap": true,
+    "stop_written": false
+  },
+  "attempt_history": {
+    "rejected_before_supervisor_spawn": "/root/data2/w2s_mvp/runs/v41_fullresp_lam012_new_20261202_094959",
+    "reason": "Missing predecessor_pid provenance field; no worker launched, no holder released",
+    "production_retries": 0
+  },
+  "checks": {
+    "stage0_and_init_eval_rerun": false,
+    "additional_test_suite_runs": 0,
+    "manual_train_game_rescans": 0,
+    "historical_stops_preserved": true,
+    "external_signals_sent": false,
+    "cross_host_comparisons_deferred": true,
+    "estimate_bound": "Prior Stage 0 speed and InitEval duration; same-config new-worker throughput not yet measured."
+  }
+}
