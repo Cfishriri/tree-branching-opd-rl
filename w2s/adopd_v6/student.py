@@ -187,8 +187,8 @@ def rollout(run, policy, lanes, budget=None, *, greedy=False):
     return tails
 
 
-def remote_teacher(run, contract, name, *, privileged=True):
-    client = Client(run / 'ipc' / 't.sock', contract, name)
+def remote_teacher(run, contract, name, *, privileged=True, teacher_run=None):
+    client = Client((teacher_run or run) / 'ipc' / 't.sock', contract, name)
 
     def query(turn, temperature):
         if not privileged:
@@ -451,7 +451,7 @@ def train(run, policy, bench, output, named, teacher, *, privileged=True, fork_m
 
 
 def run_student(root, run, name, contract, *, privileged=True, arms=ARMS, initial_from=None,
-                teacher_mode='remote', fork_mode='disagreement', notify_teacher_done=True):
+                teacher_mode='remote', fork_mode='disagreement', notify_teacher_done=True, teacher_run=None):
     if not arms or len(set(arms)) != len(arms) or not set(arms).issubset(ARMS):
         raise ValueError(f'Invalid student arms: {arms}')
     if teacher_mode not in ('remote', 'self_frozen'):
@@ -461,7 +461,7 @@ def run_student(root, run, name, contract, *, privileged=True, arms=ARMS, initia
     torch.set_float32_matmul_precision('highest')
     client = None
     if teacher_mode == 'remote':
-        client, teacher = remote_teacher(run, contract, name, privileged=privileged)
+        client, teacher = remote_teacher(run, contract, name, privileged=privileged, teacher_run=teacher_run)
     out = run / name
     out.mkdir(exist_ok=False)
     try:
@@ -482,7 +482,7 @@ def run_student(root, run, name, contract, *, privileged=True, arms=ARMS, initia
             if read(initial_from / 'panels.json') != panels:
                 raise RuntimeError('Task panels differ from initial evaluation source')
             copyfile(initial_from / 'initial.jsonl', out / 'initial.jsonl')
-        while client is not None and not (run / 'teacher.healthy').exists():
+        while client is not None and not ((teacher_run or run) / 'teacher.healthy').exists():
             stop(run)
             time.sleep(.05)
         task_counts = {}

@@ -10,6 +10,7 @@ import time
 
 VERSION, VOCAB, ROWS, CONTEXT = 1, 151_936, 8, 6_144
 BENCHMARKS = ('alfworld', 'scienceworld', 'musique')
+SUPERVISOR = 'supervisor'
 MAX_FRAME = 256 * 1024
 
 
@@ -130,12 +131,12 @@ def validate(request, contract, vocab):
     info = metadata(request)
     if info['version'] != VERSION or any(info.get(key) != value for key, value in contract.items()):
         raise ValueError('Teacher protocol or fingerprint mismatch')
-    if (info['benchmark'] not in (*BENCHMARKS, 'health') or type(info['forest']) is not int
+    if (info['benchmark'] not in (*BENCHMARKS, 'health', SUPERVISOR) or type(info['forest']) is not int
             or type(info['turn']) is not int or not isinstance(info['request_id'], str)):
         raise ValueError('Invalid teacher request identity')
-    if request.get('op') == 'done' and info['benchmark'] in BENCHMARKS:
+    if request.get('op') == 'done' and info['benchmark'] in (*BENCHMARKS, SUPERVISOR):
         return info
-    if request.get('op') != 'forward':
+    if request.get('op') != 'forward' or info['benchmark'] == SUPERVISOR:
         raise ValueError('Unknown teacher request operation')
     prompt, raw, rows = (request[key] for key in ('prompt', 'raw', 'rows'))
     if (not all(isinstance(x, list) for x in (prompt, raw, rows)) or not all((prompt, raw, rows))
@@ -149,7 +150,8 @@ def validate(request, contract, vocab):
 def serve(path, contract, forward, *, vocab=VOCAB, ready=lambda: None, record=lambda row: None,
           expected_clients=BENCHMARKS):
     expected = set(expected_clients)
-    if not expected or not expected <= set(BENCHMARKS):
+    supervisor_owned = expected == {SUPERVISOR}
+    if not supervisor_owned and (not expected or not expected <= set(BENCHMARKS)):
         raise ValueError('Invalid teacher client set')
     done = set()
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
@@ -169,9 +171,11 @@ def serve(path, contract, forward, *, vocab=VOCAB, ready=lambda: None, record=la
                         req, _ = receive(conn)
                         info = validate(req, contract, vocab)
                         bench = info['benchmark']
-                        if bench != 'health' and bench not in expected:
+                        if bench != 'health' and bench not in expected and not (supervisor_owned and bench in BENCHMARKS):
                             raise ValueError('Unexpected teacher client')
                         if req['op'] == 'done':
+                            if bench not in expected:
+                                raise ValueError('DONE from a non-owner')
                             done.add(bench)
                             send(conn, dict(info, op='done'))
                             continue
