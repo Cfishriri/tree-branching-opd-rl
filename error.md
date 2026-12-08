@@ -4,6 +4,12 @@
 
 ---
 
+## MuSiQue V2 dynamic queue stopped after a clean delivery gate (2026-12-08)
+
+- Fact: G3_B exited 0 after its Update-8 delivery gate (21/114 K=0 PI samples, below 50%). The queue wrote first_failure.json and stranded G1_PR, G3_A and G3_C.
+- Cause: Polling treated every missing evaluation as a failure, and dispatch and recovery treated every arm failure as a queue-wide stop.
+- Prevention: Record clean delivery gates as terminal per-arm outcomes, preserve legacy failure evidence, and continue independent arms without retrying any started arm. Test both live dispatch and recovery from the legacy marker.
+
 ## ADOPD-V6 fused action fixture row index (2026-12-08)
 
 - Fact: The first focused Windows run failed both simulator-mask cases because the assertion expected row 3 for the payload token that occupies row 2.

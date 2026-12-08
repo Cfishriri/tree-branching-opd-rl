@@ -187,21 +187,44 @@ def hard_candidates(public, main, seed):
 def restore(run, cfg):
 
     done_slots = {slot for slot in range(4) if (run / f'hard_slot_{slot}.json').is_file()}
+    panel_path = run / 'hard_panel.json'
     completed_arms = [arm for arm in ARM_ORDER if (run / f'{arm}_eval.json').is_file()]
+    gated_arms = [arm for arm in ARM_ORDER if arm not in completed_arms
+                  and (run / f'{arm}_delivery_gate_failed.json').is_file()]
+    status_path = run / 'dynamic_status.json'
+    failures = read(status_path).get('failed', []) if status_path.is_file() else []
+    first_failure = run / 'first_failure.json'
+    if first_failure.is_file():
+        failures.append(read(first_failure))
+    failed = []
+    for err in failures:
+        if err['label'] in gated_arms and err['exit_code'] == 0:
+            continue
+        if err not in failed:
+            failed.append(err)
+    require(panel_path.is_file() or not any(err['phase'] == 'hard' for err in failed),
+            'prior hard shard failure, retry=false')
+
     pending_hard = [slot for slot in range(4) if slot not in done_slots]
-    pending_arms = [arm for arm in ARM_ORDER if arm not in completed_arms]
-    require(not (run / 'first_failure.json').exists(), 'prior queue failure, retry=false')
     for slot in pending_hard:
         require(not any((run / pattern.format(slot)).exists() for pattern in
                         ('hard_{}.log', 'hard_raw_{}.jsonl', 'hard_progress_{}.jsonl')),
                 f'hard shard {slot} already started, retry=false')
-    for arm in pending_arms:
-        require(not any((run / pattern.format(arm)).exists() for pattern in
-                        ('train_{}.log', '{}_init.json', '{}_latest.pt', '{}_train.json')),
-                f'arm {arm} already started, retry=false')
-    state = dict(done_slots=done_slots)
-    if (run / 'hard_panel.json').is_file():
-        state['panel'] = read(run / 'hard_panel.json')
+    failed_arms = {err['label'] for err in failed if err['phase'] == 'train'}
+    gated_arms = [arm for arm in gated_arms if arm not in failed_arms]
+    pending_arms = []
+    for arm in ARM_ORDER:
+        if arm in completed_arms or arm in gated_arms or arm in failed_arms:
+            continue
+        if any((run / pattern.format(arm)).exists() for pattern in
+               ('train_{}.log', '{}_init.json', '{}_latest.pt', '{}_train.json')):
+            failed.append(dict(phase='train', label=arm, exit_code=None,
+                               missing_completion=True, at=now(), retry=False))
+        else:
+            pending_arms.append(arm)
+    state = dict(done_slots=done_slots, gated_arms=gated_arms, failed=failed)
+    if panel_path.is_file():
+        state['panel'] = read(panel_path)
         require(not pending_hard, 'frozen hard panel is missing shard completion markers')
         return pending_hard, pending_arms, completed_arms, state
 
@@ -282,7 +305,8 @@ def dispatch(run):
             'run slots do not match worker aliases')
     pending_hard, pending_arms, completed_arms, freeze_state = restore(run, cfg)
     active = {}  # gpu_index -> dict(phase, label, slot_index, proc, uuid, started)
-    failed, draining = [], False
+    gated_arms, failed = freeze_state['gated_arms'], freeze_state['failed']
+    draining = False
 
     def drain(_signum, _frame):
         nonlocal draining
@@ -300,6 +324,7 @@ def dispatch(run):
             active={str(g): dict(phase=v['phase'], label=v['label'], pid=v['proc'].pid, started=v['started'])
                     for g, v in active.items()},
             completed_arms=completed_arms,
+            gated_arms=gated_arms,
             failed=failed,
             retry=False,
             at=now(),
@@ -315,6 +340,10 @@ def dispatch(run):
             hard = item['phase'] == 'hard'
             label = item['label']
             marker = run / (f'hard_slot_{label}.json' if hard else f'{label}_eval.json')
+            if (rc == 0 and not hard and not marker.is_file()
+                    and (run / f'{label}_delivery_gate_failed.json').is_file()):
+                gated_arms.append(label)
+                continue
             if rc != 0 or not marker.is_file():
                 err = dict(phase=item['phase'], label=label, gpu=g, pid=item['proc'].pid,
                            exit_code=rc, missing_completion=not marker.is_file(), at=now(), retry=False)
@@ -342,7 +371,8 @@ def dispatch(run):
             if not (run / 'STOP').exists():
                 release_initialized_workers()
             hard_ready = update_hard_freeze(run, cfg, freeze_state)
-            if draining or (run / 'STOP').exists() or failed:
+            hard_failed = not hard_ready and any(err['phase'] == 'hard' for err in failed)
+            if draining or (run / 'STOP').exists() or hard_failed:
                 if not active:
                     break
                 write_status('draining')
@@ -375,12 +405,14 @@ def dispatch(run):
 
         if draining or (run / 'STOP').exists():
             write_status('stopped')
-        elif not failed and len(completed_arms) == 4:
+        elif not failed and len(completed_arms) == len(ARM_ORDER):
             from w2s.musique_frontier_pi.v2_summary import summarize
             summarize(run, cfg)
             write_status('completed')
-        else:
+        elif failed:
             write_status('completed_with_failures')
+        else:
+            write_status('completed_with_gated_arms')
     except InterruptedError:
         while active:
             poll_workers()

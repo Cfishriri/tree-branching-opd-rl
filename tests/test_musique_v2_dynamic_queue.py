@@ -4,16 +4,65 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import Mock, patch
+import sys
 
 
 SCRIPT = Path(os.environ.get('MSQV2_QUEUE_SCRIPT',
                             Path(__file__).resolve().parents[1] / 'scripts/musique_v2_dynamic_queue.py'))
 SPEC = importlib.util.spec_from_file_location('dynamic_queue', SCRIPT)
 queue = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(queue)
+with patch.dict(sys.modules, {'fcntl': Mock()} if os.name == 'nt' else {}):
+    SPEC.loader.exec_module(queue)
 
 
 class QueueResume(unittest.TestCase):
+    def test_gated_arm_dispatch_and_legacy_restore(self):
+        with tempfile.TemporaryDirectory() as path:
+            run = Path(path)
+            cfg = dict(slots=[dict(slot_id=arm) for arm in ('G1_PR', 'G3_A', 'G3_B', 'G3_C')],
+                       gpu_uuids=['gpu3'])
+            queue.dump(run / 'config.json', cfg)
+            queue.dump(run / 'hard_panel.json', {})
+            for slot in range(4):
+                queue.dump(run / f'hard_slot_{slot}.json', {})
+
+            launched = []
+
+            def launch(_run, phase, _slot, label, _uuid):
+                launched.append(label)
+                (run / f'{phase}_{label}.log').touch()
+                marker = 'delivery_gate_failed' if label == 'G3_B' else 'eval'
+                queue.dump(run / f'{label}_{marker}.json', {})
+                return Mock(pid=len(launched), **{'poll.return_value': 0})
+
+            gpu = dict(index=3, uuid='gpu3', foreign=[], util=0, free_mib=80000, total_mib=80000)
+            with (patch.object(queue, 'gpu_snapshot', return_value=[gpu]),
+                  patch.object(queue, 'launch_child', side_effect=launch),
+                  patch.object(queue.signal, 'signal'), patch.object(queue.time, 'sleep')):
+                queue.dispatch(run)
+
+            remaining = ['G1_PR', 'G3_A', 'G3_C']
+            self.assertEqual(launched, ['G3_B', *remaining])
+            status = queue.read(run / 'dynamic_status.json')
+            self.assertEqual(status['gated_arms'], ['G3_B'])
+            self.assertEqual(status['completed_arms'], remaining)
+            self.assertEqual(status['phase'], 'completed_with_gated_arms')
+            self.assertEqual(status['failed'], [])
+            self.assertFalse((run / 'first_failure.json').exists())
+
+            for arm in remaining:
+                (run / f'{arm}_eval.json').unlink()
+                (run / f'train_{arm}.log').unlink()
+            legacy = dict(phase='train', label='G3_B', exit_code=0, retry=False)
+            queue.dump(run / 'first_failure.json', legacy)
+            queue.dump(run / 'dynamic_status.json', dict(failed=[legacy]))
+            hard, arms, done, state = queue.restore(run, cfg)
+            self.assertEqual((hard, arms, done), ([], remaining, []))
+            self.assertEqual(state['gated_arms'], ['G3_B'])
+            self.assertEqual(state['failed'], [])
+            self.assertEqual(queue.read(run / 'first_failure.json'), legacy)
+
     def test_resume_and_aliases(self):
         with tempfile.TemporaryDirectory() as path:
             run = Path(path)
