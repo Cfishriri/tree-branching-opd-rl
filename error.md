@@ -4,6 +4,12 @@
 
 ---
 
+## OPSD-8B-Priv staging assumed a standalone Run06 contract (2026-12-08)
+
+- Fact: The first launcher exited during staging because Run06 stores its tokenizer contract inside config.json. The predecessor and its STOP file were untouched.
+- Cause: The launcher assumed the stated contract path existed and compared a serialized start tick directly against an integer.
+- Prevention: Read the frozen contract from either layout and normalize PID start ticks before verifying identity. Require the real launcher to confirm its armed state before writing STOP.
+
 ## MuSiQue V2 dynamic queue stopped after a clean delivery gate (2026-12-08)
 
 - Fact: G3_B exited 0 after its Update-8 delivery gate (21/114 K=0 PI samples, below 50%). The queue wrote first_failure.json and stranded G1_PR, G3_A and G3_C.
@@ -289,3 +295,19 @@
 - **事实**：`ADOPD-V6` 仅跑了“特权 32B 教师 ADOPD+GRPO”对比“8B 纯 Root GRPO”，缺少“无特权信息（Public-Only）32B 教师 ADOPD+GRPO”对照臂，无法因果拆清增益究竟来自 32B 更强模型容量还是来自 reset 阶段注入的特权信息。
 - **根因**：此前受限于压缩臂数，只做了端到端两臂对比，漏掉了对核心创新假设（特权信息净增益）最关键的“同教师去特权”消融验证。
 - **防复发**：凡涉及“强教师 + 特权信息”的实验，必须在主实验同一架构/同种子/同题序下同步规划“同教师无特权信息（Public-Only）”消融臂，否则不得宣称增益来自特权信息本身。
+
+## 过度防御地细化实验设计导致 ALFWorld 分叉与师生分歧主线长期误判、迟迟未出结果（2026-12-08 复盘）
+
+- **严重程度**：最高（战略级方向误判与多日卡时损耗）
+- **事实**：
+  - 导师最初明确提出的核心方向——**在 ALFWorld 等 agentic 任务上利用师生分歧（teacher-student disagreement）选点分叉 + OPD 密集监督**——本身完全可行。
+  - 当 `ADOPD-V6`（`run06`）去掉繁琐的防御性阉割、回归直给的师生分歧选点（`mean log(1+JSD)`）+ 1:1 梯度平衡 Action-only OPD 后，**ALFWorld `valid_unseen` 134 题盲评立即从 `Root-GRPO` 的 `41/134 (30.60%)` 提升至 `48/134 (35.82%)`（`+5.22 pp` / `+7` 题）**。
+  - 反观此前多轮（V2 / V4 / V5.1 Stage 1），协调者与 GPT 在方案讨论中不断叠加过度防御的细碎约束、弱限幅（如 `lambda_init=0.0041`、仅 `k=0,1`、仅混合组触发、全轮仅 3 次更新、层层保守门禁与冗余前置校验），不仅把真正有效的核心信号人为掐死（V5.1 ALFWorld 仅 `42/134`），还反过来把“实验设计过度防御导致没出结果”误判成“ALFWorld 赛道与分叉方向不行”，走了大量弯路。
+- **根因剖析**：
+  1. **把“工程严谨”错当成“机制阉割”**：与 `gpt-6.2-astra` 讨论时过度顺从保守红队意见，为防范各种假想风险不断给核心方法打补丁、加限制、缩权重、切碎片，最终测试的是“被阉割后的残缺变体”，根本没有忠实验证导师提出的核心直觉；
+  2. **把残缺变体的失败错误归因于研究方向本身**：看到退化版本没涨点，没有先反思机制是否被防御性细化窒息，而是过早否定赛道与核心机制。
+- **硬性防复发条款**：
+  1. **核心机制必须先跑“完整、直接、不阉割”的锐利版本**：验证一个研究直觉（如师生分歧选点 + OPD）时，第一轮实验必须给足核心信号强度与覆盖面（例如全覆盖监督、`1:1` 级别有效梯度贡献、清晰的分叉准则），**严禁为了迎合红队顾虑而提前把核心机制细碎化、微弱化、层层设卡**；
+  2. **区分野生红队顾虑与真实工程底线**：只保留真正防数据泄漏、防 OOM、防预算不公的极简底线；凡是会削弱核心监督强度、缩小触发面、增加复杂启发式特例的“防御性细化”，一律拒绝；
+  3. **出现分歧立即启用第三方仲裁**：今后若协调者认为方案核心假设成立、但 GPT 持续主张过度防御的细化或保守退让，立刻按 `AGENTS.md` 调用 **`claude`（`opus 5.5`）** 做独立第三方裁决，绝不因妥协拖慢或毁掉主线；
+  4. **负结果先查“机制是否被阉割”，再判方向**：只要处理组的有效更新步数、梯度贡献占比或触发覆盖率显著偏低，该轮负结果一律记为“实现/设计退化”，严禁据此否定原始研究方向。

@@ -103,7 +103,8 @@ def main():
     require(os.environ.get('CUDA_VISIBLE_DEVICES') == GPU, 'GPU 3 UUID must be the only visible CUDA device')
     config = read(run / 'launch.json')
     require(pid == config['wait_pid'] and pid > 1, 'Unexpected predecessor PID')
-    contract = read(REFERENCE / 'contract.json')
+    contract_path = REFERENCE / 'contract.json'
+    contract = read(contract_path) if contract_path.is_file() else read(REFERENCE / 'config.json')['contract']
     stop(run)
     with (run / 'worker.pid').open('x') as stream:
         print(os.getpid(), file=stream)
@@ -119,7 +120,7 @@ def main():
         import pynvml as nv
         from w2s.adopd_v6.student import run_student
 
-        expected = (config['wait_start'], (b'msqv2-g1pr',))
+        expected = (int(config['wait_start']), (b'msqv2-g1pr',))
         wait_for_exit(run, pid, expected, lambda: status('waiting'))
         exited = time.monotonic()
         with idle_gpu(run, nv) as row:
