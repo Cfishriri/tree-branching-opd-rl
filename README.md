@@ -1,4 +1,4 @@
-# Agentic ALFWorld：GRPO 树状采样实验
+# Agentic ALFWorld：GRPO 树状采样实验（该实验推进到V5发现ALFworld短程agnetic任务存在严重前缀依赖，选点分叉收益已达边界，接下来放弃并且转向multihop）
 
 当前目标是在相同执行器生成 Token 预算下，验证树状采样与教师指导能否提供更有效的 GRPO 学习信号。当前路线为 V5.1：Qwen3-32B 指导 Qwen3-8B，在浅层分叉上比较纯 GRPO 与 GRPO + Action-only OPD；每臂训练生成预算为 150,000 tokens，并在官方 valid_unseen / valid_seen 上独立贪心评测。
 
