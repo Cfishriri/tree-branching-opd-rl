@@ -1,9 +1,4 @@
-"""Dynamic per-GPU queue for MuSiQue V2 (G3_B, G1_PR, G3_A, G3_C) on :34591.
-
-Dispatches each V2 hard-panel shard and training/eval arm onto whichever A800
-GPU becomes free (coexisting only with verified hold_gpus.py holders), without
-waiting for all 4 GPUs at once or disturbing active Stage 1 workers.
-"""
+"""Dispatch MuSiQue V2 work onto strictly idle A800 GPUs on :34591."""
 import argparse
 import ctypes
 import fcntl
@@ -21,69 +16,46 @@ BIN = ROOT / '.venv-agentic/bin'
 sys.path.insert(0, str(RELEASE))
 
 from w2s.musique_frontier_pi.data import append, digest, dump, read, score
-from w2s.musique_frontier_pi.supervisor import now, require, start_barrier, stop
+from w2s.musique_frontier_pi.supervisor import inventory as gpu_snapshot, now, require, start_barrier, stop
 from w2s.musique_frontier_pi.v2_handoff import ALIASES, set_worker_title
 
-ARM_ORDER = ('G3_B', 'G1_PR', 'G3_A', 'G3_C')
+ARM_ORDER = ('G1_PR', 'G3_A', 'G3_B', 'G3_C')
 POLL_SECONDS = 15
-HOLDER = b'/root/data-y/zhangminyu/OPRD/jspace/merge/hold_gpus.py'
+WATCH_SECONDS = 0.25
+HANDOFF_SECONDS = 10
+IDLE_SECONDS = 30
 
 
-def query(fields, deadline):
-    out = subprocess.check_output(
-        ['nvidia-smi', fields, '--format=csv,noheader,nounits'],
-        text=True, timeout=max(1.0, deadline - time.monotonic()),
-    )
-    rows = []
-    for line in out.splitlines():
-        if line.strip():
-            rows.append([part.strip() for part in line.split(',')])
-    return rows
-
-
-def identity(pid):
-    proc = Path(f'/proc/{pid}')
+def pid_start(pid):
     try:
-        stat = (proc / 'stat').read_bytes().rsplit(b')', 1)[1].split()
-        cmd = (proc / 'cmdline').read_bytes().split(b'\0')
-        while cmd and not cmd[-1]:
-            cmd.pop()
-        current = (proc / 'stat').read_bytes().rsplit(b')', 1)[1].split()
-        if current[0] not in (b'Z', b'X') and stat[19] == current[19]:
-            return (pid, int(stat[19]), cmd)
-    except (OSError, IndexError, ValueError):
+        stat = Path(f'/proc/{pid}/stat').read_bytes().rsplit(b')', 1)[1].split()
+    except (FileNotFoundError, ProcessLookupError):
         return None
+    return None if stat[0] in (b'Z', b'X') else int(stat[19])
 
 
-def is_holder(ident):
-    if not ident:
-        return False
-    argv = ident[2]
-    return (len(argv) in (2, 3) and os.path.basename(argv[0]) == b'python3'
-            and (len(argv) == 2 or argv[1] == b'-u') and os.path.normpath(argv[-1]) == HOLDER)
+def parse_watch_pids(value):
+    result = {}
+    try:
+        for item in value.split(','):
+            gpu, pid = map(int, item.split(':'))
+            if gpu < 0 or pid <= 0 or gpu in result or pid in result.values():
+                raise ValueError
+            result[gpu] = pid
+    except ValueError:
+        raise argparse.ArgumentTypeError('expected unique GPU indices and positive PIDs as gpu:pid,...') from None
+    return result
 
 
-def gpu_snapshot():
-    until = time.monotonic() + 8
-    rows = {}
-    for i, uuid, name, util, used, free, total in query(
-            '--query-gpu=index,uuid,name,utilization.gpu,memory.used,memory.free,memory.total', until):
-        rows[uuid] = dict(index=int(i), uuid=uuid, name=name, util=int(util), used_mib=int(used),
-                          free_mib=int(free), total_mib=int(total), pids=[], holders=[], foreign=[])
-    for uuid, pid, name, mib in query('--query-compute-apps=gpu_uuid,pid,process_name,used_memory', until):
-        pid, mib = int(pid), int(mib) if mib.isdecimal() else None
-        row = rows[uuid]
-        row['pids'].append(pid)
-        ident = identity(pid)
-        if mib is not None and mib <= 8192 and is_holder(ident):
-            row['holders'].append(pid)
-        else:
-            row['foreign'].append(dict(pid=pid, name=name, mib=mib))
-    return sorted(rows.values(), key=lambda r: r['index'])
+def parse_arms(value):
+    arms = tuple(value.split(','))
+    if not set(arms) <= set(ARM_ORDER) or len(set(arms)) != len(arms):
+        raise argparse.ArgumentTypeError('expected a comma-separated subset of ' + ','.join(ARM_ORDER))
+    return arms
 
 
 def gpu_is_free(row):
-    return (not row['foreign'] and row['util'] < 3
+    return (not row['pids'] and row['util'] < 3
             and row['free_mib'] >= 65_536 and row['total_mib'] >= 78_000)
 
 
@@ -184,12 +156,12 @@ def hard_candidates(public, main, seed):
                         key=lambda qid: (digest(seed, 'hard', qid), qid)) for hop in (3, 4)}
 
 
-def restore(run, cfg):
+def restore(run, cfg, arms=ARM_ORDER):
 
     done_slots = {slot for slot in range(4) if (run / f'hard_slot_{slot}.json').is_file()}
     panel_path = run / 'hard_panel.json'
-    completed_arms = [arm for arm in ARM_ORDER if (run / f'{arm}_eval.json').is_file()]
-    gated_arms = [arm for arm in ARM_ORDER if arm not in completed_arms
+    completed_arms = [arm for arm in arms if (run / f'{arm}_eval.json').is_file()]
+    gated_arms = [arm for arm in arms if arm not in completed_arms
                   and (run / f'{arm}_delivery_gate_failed.json').is_file()]
     status_path = run / 'dynamic_status.json'
     failures = read(status_path).get('failed', []) if status_path.is_file() else []
@@ -198,6 +170,8 @@ def restore(run, cfg):
         failures.append(read(first_failure))
     failed = []
     for err in failures:
+        if err['phase'] == 'train' and err['label'] not in arms:
+            continue
         if err['label'] in gated_arms and err['exit_code'] == 0:
             continue
         if err not in failed:
@@ -213,7 +187,7 @@ def restore(run, cfg):
     failed_arms = {err['label'] for err in failed if err['phase'] == 'train'}
     gated_arms = [arm for arm in gated_arms if arm not in failed_arms]
     pending_arms = []
-    for arm in ARM_ORDER:
+    for arm in arms:
         if arm in completed_arms or arm in gated_arms or arm in failed_arms:
             continue
         if any((run / pattern.format(arm)).exists() for pattern in
@@ -224,7 +198,12 @@ def restore(run, cfg):
             pending_arms.append(arm)
     state = dict(done_slots=done_slots, gated_arms=gated_arms, failed=failed)
     if panel_path.is_file():
-        state['panel'] = read(panel_path)
+        panel = read(panel_path)
+        ids = panel['ids']
+        require(len(set(ids)) == len(ids) == 80 and all(q.startswith('3hop') for q in ids[:40])
+                and all(q.startswith('4hop') for q in ids[40:]) and panel['sha256'] == digest(*ids)
+                and panel['seed'] == cfg['panel_seed'], 'invalid frozen hard panel')
+        state['panel'] = panel
         require(not pending_hard, 'frozen hard panel is missing shard completion markers')
         return pending_hard, pending_arms, completed_arms, state
 
@@ -291,22 +270,28 @@ def update_hard_freeze(run, cfg, state):
     return False
 
 
-def supervise(run):
+def supervise(run, watch_pids=None, arms=ARM_ORDER):
     stop(run)
     with (run / 'dynamic_supervisor.lock').open('ab') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        dispatch(run)
+        dispatch(run, watch_pids, arms)
 
 
-def dispatch(run):
+def dispatch(run, watch_pids=None, arms=ARM_ORDER):
     cfg = read(run / 'config.json')
     slot_by_arm = {s['slot_id']: i for i, s in enumerate(cfg['slots'])}
     require(all(ALIASES[slot_by_arm[a]] == 'msqv2-' + a.lower().replace('_', '') for a in ARM_ORDER),
             'run slots do not match worker aliases')
-    pending_hard, pending_arms, completed_arms, freeze_state = restore(run, cfg)
+    pending_hard, pending_arms, completed_arms, freeze_state = restore(run, cfg, arms)
+    watch_pids = watch_pids or {}
+    require(all(g < len(cfg['gpu_uuids']) for g in watch_pids), 'watched GPU index is outside frozen topology')
+    watched = {g: (pid, start) for g, pid in watch_pids.items() if (start := pid_start(pid)) is not None}
+    handoff_until, clean_since = {}, {}
+    next_sample = 0
     active = {}  # gpu_index -> dict(phase, label, slot_index, proc, uuid, started)
     gated_arms, failed = freeze_state['gated_arms'], freeze_state['failed']
     draining = False
+    last_status = None
 
     def drain(_signum, _frame):
         nonlocal draining
@@ -315,7 +300,8 @@ def dispatch(run):
     signal.signal(signal.SIGTERM, drain)
 
     def write_status(phase):
-        dump(run / 'dynamic_status.json', dict(
+        nonlocal last_status
+        status = dict(
             phase=phase,
             pid=os.getpid(),
             completed_hard=sorted(freeze_state['done_slots']),
@@ -326,9 +312,13 @@ def dispatch(run):
             completed_arms=completed_arms,
             gated_arms=gated_arms,
             failed=failed,
+            watch_pids=watch_pids,
             retry=False,
-            at=now(),
-        ))
+        )
+        serialized = json.dumps(status, sort_keys=True)
+        if serialized != last_status:
+            dump(run / 'dynamic_status.json', dict(status, at=now()))
+            last_status = serialized
 
     def poll_workers():
         for g in list(active):
@@ -337,6 +327,8 @@ def dispatch(run):
             if rc is None:
                 continue
             active.pop(g)
+            if watch_pids:
+                handoff_until[g] = time.monotonic() + HANDOFF_SECONDS
             hard = item['phase'] == 'hard'
             label = item['label']
             marker = run / (f'hard_slot_{label}.json' if hard else f'{label}_eval.json')
@@ -381,33 +373,54 @@ def dispatch(run):
             require(hard_ready or pending_hard or active, 'four hard shards ended without a feasible panel')
 
             dispatchable = pending_arms if hard_ready else pending_hard
-            rows = gpu_snapshot() if dispatchable else []
+            tick = time.monotonic()
+            if dispatchable:
+                for g, (pid, start) in list(watched.items()):
+                    if pid_start(pid) != start:
+                        del watched[g]
+                        handoff_until[g] = tick + HANDOFF_SECONDS
+            handoff_until = {g: until for g, until in handoff_until.items() if tick <= until}
+            sample = tick >= next_sample
+            rows = gpu_snapshot() if dispatchable and (sample or handoff_until) else []
             if rows:
                 require(tuple(row['uuid'] for row in rows) == tuple(cfg['gpu_uuids']), 'GPU topology changed')
+                if sample:
+                    next_sample = tick + POLL_SECONDS
+                rows.sort(key=lambda row: handoff_until.get(row['index'], float('inf')))
             for row in rows:
                 g = row['index']
                 if draining or not dispatchable:
                     break
-                if g in active or not gpu_is_free(row):
+                if g in active or g in watched or not gpu_is_free(row):
+                    clean_since.pop(g, None)
+                    continue
+                if sample:
+                    clean_since.setdefault(g, tick)
+                fast = g in handoff_until and time.monotonic() <= handoff_until[g]
+                if not fast and (not sample or tick - clean_since[g] < IDLE_SECONDS):
                     continue
                 item = dispatchable[0]
                 phase, slot = ('train', slot_by_arm[item]) if hard_ready else ('hard', item)
                 proc = launch_child(run, phase, slot, str(item), row['uuid'])
                 if proc is None:
+                    clean_since.pop(g, None)
                     continue
+                handoff_until.pop(g, None)
+                clean_since.pop(g, None)
                 dispatchable.pop(0)
                 active[g] = dict(phase=phase, label=str(item), slot_index=slot,
                                  proc=proc, uuid=row['uuid'], started=now())
 
             write_status('running' if active else ('waiting_gpu' if (pending_hard or pending_arms) else 'done'))
             if pending_hard or pending_arms or active:
-                time.sleep(POLL_SECONDS)
+                time.sleep(WATCH_SECONDS if watch_pids and (pending_hard or pending_arms) else POLL_SECONDS)
 
         if draining or (run / 'STOP').exists():
             write_status('stopped')
-        elif not failed and len(completed_arms) == len(ARM_ORDER):
-            from w2s.musique_frontier_pi.v2_summary import summarize
-            summarize(run, cfg)
+        elif not failed and len(completed_arms) == len(arms):
+            if len(arms) == len(ARM_ORDER):
+                from w2s.musique_frontier_pi.v2_summary import summarize
+                summarize(run, cfg)
             write_status('completed')
         elif failed:
             write_status('completed_with_failures')
@@ -425,9 +438,11 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('run', type=Path)
     parser.add_argument('--worker', nargs=2, metavar=('PHASE', 'SLOT'))
+    parser.add_argument('--watch-pids', type=parse_watch_pids)
+    parser.add_argument('--arms', type=parse_arms, default=ARM_ORDER)
     args = parser.parse_args()
     if args.worker:
         run_worker(args.run.resolve(), args.worker[0], int(args.worker[1]))
     else:
         set_title('msqv2-queue', 'msqv2-queue')
-        supervise(args.run.resolve())
+        supervise(args.run.resolve(), args.watch_pids, args.arms)
