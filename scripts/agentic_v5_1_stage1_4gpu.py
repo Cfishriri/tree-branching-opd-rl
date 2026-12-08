@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
+import shutil
 import signal
 import socket
 import subprocess
@@ -15,19 +16,30 @@ import traceback
 
 from w2s.agentic.data_manifest import digest as file_sha
 from w2s.agentic_v5_stage0.handoff import command, idle, inventory, process_identity
-from w2s.agentic_v5_1.protocol import (CAP, PROTOCOL_SHA, ROOT, SEED, STAGE1_DEPTHS, STAGE1_ROSTER,
-                                     STAGE1_ROSTER_SHA, require, stage1_roster, write_json)
+from w2s.agentic_v5_1.protocol import (CAP, PROTOCOL_SHA, ROOT, SEED, STAGE1_DEPTHS,
+                                     STAGE1_ROSTER_SHA, STAGE1_STREAM_SHA, require, write_json)
 from w2s.gpu_queue import lock_file
 
 RELEASE = Path(__file__).resolve().parents[1]
 PYTHON = ROOT / '.venv-agentic/bin/python-agentic-v4-opd'
-HOLDERS = (53782, 53783, 53784, 53785)
+HOLDERS = (1542, 1682, 1748, 1814)
 HOLDER_SCRIPT = '/root/data-y/zhangminyu/OPRD/jspace/merge/hold_gpus.py'
 M, B, R = 'M_action_OPD', 'B_shallow_GRPO', 'B_root_GRPO'
 U, S = 'valid_unseen', 'valid_seen'
 TRAIN = {M: (0, 1), B: (2,), R: (3,)}
-EVAL_ORDER = {0: ((M, U),), 1: ((M, S),), 2: ((B, U), (B, S), (R, U), (R, S)),
-              3: ((B, S), (R, U), (R, S))}
+SPLITS = (U, S)
+OPERATIONS = {M: 'train', B: 'eval_only', R: 'train'}
+REUSE_SOURCE = ROOT / 'runs/v5_1_stage1_4gpu_20261204_132801'
+CALIBRATION_LAMBDA = 0.004129167622252351
+REUSE_SHA256 = {
+    'calibration.json': 'db2e84e38170c5ab2e9162c5371634d8d4ceba30e3793ef0516397737cb5d1cb',
+    'roster.json': STAGE1_ROSTER_SHA,
+    f'{B}_done.json': 'c9fa40ab98d8610e1d85ac460cbed8d1e2033fe64206b2978d4eb6e4fa36ea3d',
+    f'{B}/final_adapter/adapter_config.json': '34355e471b34177a6dc3255c769d54e9c23910516df3ee2a50c62483355715d0',
+    f'{B}/final_adapter/adapter_model.safetensors': 'd9abb2d58c4c50efd4d57ec0f68dd3029910329af700f383394c5c67dedb064a',
+    f'{B}/final_adapter/README.md': '160cddb76684d0d77e141ed0f7b08079fcbcfc055979004fc02fb19b0adaf8a3',
+    'STOP': '8c3846dd495e3213c703158b29fa9c4f1be2c4bcaf8c55fcad1be4164053fc86',
+}
 STOP_SIGNAL = False
 BEIJING = timezone(timedelta(hours=8))
 
@@ -70,12 +82,39 @@ def check_stop(run):
         raise InterruptedError('V5.1 Stage 1 STOP requested')
 
 
-def eval_jobs(free_slots, trained, started):
-    for slot in sorted(free_slots):
-        for job in EVAL_ORDER[slot]:
-            if job[0] in trained and job not in started:
-                yield slot, job
-                break
+def intake_reuse(run, source, hashes):
+    require(source == source.resolve(strict=True) and source != run, 'historical source path')
+    adapter = Path(B) / 'final_adapter'
+    done = f'{B}_done.json'
+    for relative, expected in hashes.items():
+        src = source / relative
+        require(src.is_file() and src == src.resolve(strict=True), f'historical file path: {relative}')
+        target = run / relative
+        if relative != 'STOP':
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with src.open('rb') as reader, target.open('xb') as output:
+                shutil.copyfileobj(reader, output)
+        else:
+            target = src
+        require(file_sha(target) == expected, f'historical SHA-256 mismatch: {relative}')
+
+    roster = read(run / 'roster.json')
+    cal = read(run / 'calibration.json')
+    record = read(run / done)
+    require(cal['lambda_init'] == CALIBRATION_LAMBDA and cal['self_floor'] == 0.0
+            and cal['causal_tail'] == {'student': 0.0, 'teacher': 0.0} and cal['pristine_lora_B'] is True
+            and cal['adapter_sha256_before'] == cal['adapter_sha256_after']
+            and not cal['fallback'] and cal['teacher_decode_tokens'] == 0, 'historical calibration')
+    adapter_hashes = {Path(p).name: sha for p, sha in hashes.items() if Path(p).parent == adapter}
+    require(roster['stream_sha'] == record['stream_sha'] == STAGE1_STREAM_SHA
+            and record['arm'] == B and record['train_gen_tokens'] == CAP and record['remaining'] == 0
+            and record['complete_forests'] == 26 and record['updates'] == 6
+            and Path(record['adapter']) == source / adapter and record['adapter_sha256'] == adapter_hashes,
+            'historical shallow training ledger')
+    write_json(run / done, dict(record, adapter=str(run / adapter)))
+    write_json(run / 'reused_artifacts.json', dict(source=str(source), historical_sha256=hashes,
+               rebased_done_sha256=file_sha(run / done)))
+    return roster
 
 
 def verify_holders(rows, identities):
@@ -86,10 +125,7 @@ def verify_holders(rows, identities):
 
 
 def pidfd_api():
-    if hasattr(os, 'pidfd_open') and hasattr(signal, 'pidfd_send_signal'):
-        return os.pidfd_open, signal.pidfd_send_signal
-
-    # Some production Python builds omit these wrappers even on pidfd-capable hosts.
+    # The production interpreter can omit wrappers on a pidfd-capable host.
     import ctypes as c
 
     libc = c.CDLL(None, use_errno=True)
@@ -124,7 +160,8 @@ def release_holders(run, uuids, stack):
     before = a800_inventory(uuids)
     identities = {pid: process_identity(pid) for pid in HOLDERS}
     verify_holders(before, identities)
-    require(identities == originals, 'holder identity changed before SIGTERM')
+    require(identities == originals and all(HOLDER_SCRIPT in command(pid) for pid in HOLDERS),
+            'holder identity changed before SIGTERM')
     check_stop(run)
     term_at = now()
     start = time.monotonic()
@@ -142,23 +179,23 @@ def release_holders(run, uuids, stack):
         time.sleep(.02)
 
 
-def launch_worker(run, operation, arm, split, uuids, locks):
+def launch_worker(run, arm, uuids, locks):
     check_stop(run)
-    require(all(map(idle, a800_inventory(uuids))), f'GPU no longer idle: {uuids}')
+    operation = OPERATIONS[arm]
     fds = [locks[uuid].fileno() for uuid in uuids]
     env = dict(os.environ, CUDA_VISIBLE_DEVICES=','.join(uuids), V51_PARENT=str(os.getpid()),
                V51_LOCK_FDS=json.dumps(dict(zip(uuids, fds))))
-    log = run / f'{operation}_{arm}{"_" + split if split else ""}.log'
-    args = [sys.executable, __file__, str(run), '--worker', operation, arm] + ([split] if split else [])
+    log = run / f'{operation}_{arm}.log'
+    args = [sys.executable, __file__, str(run), '--worker', operation, arm]
     with log.open('xb') as output:
         proc = subprocess.Popen(args, cwd=RELEASE, env=env, stdout=output, stderr=subprocess.STDOUT,
                                 pass_fds=fds, start_new_session=True)
-    return proc, dict(pid=proc.pid, operation=operation, arm=arm, split=split, gpu_uuids=uuids,
+    return proc, dict(pid=proc.pid, operation=operation, arm=arm, splits=SPLITS, gpu_uuids=uuids,
                       log=str(log), spawned_beijing=now())
 
 
 def supervise(run):
-    children, workers, trained, started, completed, released_pids = {}, [], set(), set(), set(), set()
+    children, workers, trained, completed = {}, [], set(), set()
     status_path = run / 'stage1_status.json'
     stage = 'admission'
 
@@ -166,10 +203,12 @@ def supervise(run):
         write_json(status_path, dict(pid=os.getpid(), state=state, time_beijing=now(), retry=False,
                    workers=workers, trained=sorted(trained), completed_evals=sorted(completed), **extra))
 
-    def spawn(operation, arm, split, slots):
-        proc, item = launch_worker(run, operation, arm, split, [uuids[i] for i in slots], locks)
-        children[proc] = (operation, arm, split, slots, item)
-        workers.append(item)
+    def failure(exc):
+        detail = dict(stage=stage, error=repr(exc), traceback=traceback.format_exc(), retry=False,
+                      time_beijing=now())
+        if not isinstance(exc, InterruptedError) and not (run / 'first_failure.json').exists():
+            write_json(run / 'first_failure.json', detail)
+        return detail
 
     try:
         check_stop(run)
@@ -179,17 +218,15 @@ def supervise(run):
                 and staging['release_manifest_sha'] == file_sha(RELEASE / 'SHA256.json')
                 and file_sha(RELEASE / 'docs/AGENTIC_V5_1_PROTOCOL_20261204.md') == PROTOCOL_SHA,
                 'immutable stage and test gate')
-        roster, raw = stage1_roster()
-        with (run / 'roster.json').open('xb') as handle:
-            handle.write(raw)
+        roster = intake_reuse(run, REUSE_SOURCE, REUSE_SHA256)
+        trained.add(B)
         uuids = [row['uuid'] for row in a800_inventory()]
-        launched = datetime.now(BEIJING)
         write_json(run / 'config.json', dict(experiment='V5.1', phase='Stage 1', release=str(RELEASE),
-                   run=str(run), protocol_sha=PROTOCOL_SHA, roster_source=str(STAGE1_ROSTER),
+                   run=str(run), protocol_sha=PROTOCOL_SHA, roster_source=str(REUSE_SOURCE / 'roster.json'),
                    roster_sha256=STAGE1_ROSTER_SHA, stream_sha=roster['stream_sha'], seed=SEED,
-                   started_beijing=launched.isoformat(timespec='seconds'), gpu_uuids=uuids, arms=TRAIN,
+                   started_beijing=now(), gpu_uuids=uuids, arms=TRAIN, operations=OPERATIONS,
                    depths={M: STAGE1_DEPTHS, B: STAGE1_DEPTHS, R: [0]}, train_gen_tokens_per_arm=CAP,
-                   eval_batch_size=1, teacher='Qwen3-32B', student='Qwen3-8B', retry=False,
+                   eval_splits=SPLITS, eval_batch_size=1, teacher='Qwen3-32B', student='Qwen3-8B', retry=False,
                    stage0_gate_override_by_user=True, online_teacher_node_gate=False))
         with ExitStack() as stack:
             locks = {}
@@ -204,47 +241,49 @@ def supervise(run):
                 before, empty, term_at, ready_at, release_seconds = release_holders(run, uuids, stack)
                 stage = 'training_and_eval'
                 for arm, slots in TRAIN.items():
-                    spawn('train', arm, None, slots)
+                    proc, item = launch_worker(run, arm, [uuids[i] for i in slots], locks)
+                    children[proc] = item
+                    workers.append(item)
                 write_json(run / 'gpu_handoff.json', dict(before=before, idle=empty, SIGTERM_pids=HOLDERS,
                            term_at_beijing=term_at, seconds_to_idle=release_seconds,
                            seconds_from_idle_to_all_workers=time.monotonic() - ready_at, workers=workers))
                 status('running')
-                teardown_deadline = {}
-                while len(completed) < 6:
+                auxiliary_failure = None
+                while children:
                     check_stop(run)
                     changed = False
-                    for proc, (operation, arm, split, slots, item) in list(children.items()):
+                    for proc, item in list(children.items()):
                         rc = proc.poll()
                         if rc is None:
                             continue
-                        item['exit_code'] = rc
-                        require(rc == 0, f'worker {proc.pid} exited {rc}: {item["log"]}')
-                        artifact = run / (f'{arm}_done.json' if operation == 'train' else f'{arm}_{split}.json')
-                        require(artifact.is_file(), f'worker result missing: {artifact}')
-                        (trained if operation == 'train' else completed).add(arm if operation == 'train' else (arm, split))
-                        for slot in slots:
-                            teardown_deadline[slot] = time.monotonic() + 5
-                        released_pids.add(proc.pid)
                         del children[proc]
-                        changed = True
-                    busy = {slot for _, _, _, slots, _ in children.values() for slot in slots}
-                    for slot, (arm, split) in eval_jobs(set(range(4)) - busy, trained, started):
-                        row, = a800_inventory([uuids[slot]])
-                        require(not set(row['compute_pids']) - released_pids, f'external GPU job before eval: {row}')
-                        if not idle(row):
-                            require(time.monotonic() < teardown_deadline[slot], f'GPU teardown timeout: {row}')
-                            continue
-                        spawn('eval', arm, split, (slot,))
-                        started.add((arm, split))
+                        item['exit_code'] = rc
+                        arm = item['arm']
+                        try:
+                            require(rc == 0, f'worker {proc.pid} exited {rc}: {item["log"]}')
+                            require((run / f'{arm}_done.json').is_file(), f'worker training ledger missing: {arm}')
+                            trained.add(arm)
+                            for split in SPLITS:
+                                record = read(run / f'{arm}_{split}.json')
+                                require(record['pid'] == proc.pid, f'worker eval PID mismatch: {arm} {split}')
+                                completed.add((arm, split))
+                        except Exception as exc:
+                            if arm != R:
+                                raise
+                            auxiliary_failure = exc
+                            failure(exc)
                         changed = True
                     if changed:
-                        status('running')
-                    if len(completed) < 6:
+                        status('running', auxiliary_failed=auxiliary_failure is not None)
+                    if children:
                         time.sleep(.2)
                 stage = 'summary'
                 check_stop(run)
                 from w2s.agentic_v5_1.phases import summarize
-                summarize(run, auxiliary=True)
+                summarize(run, auxiliary=auxiliary_failure is None)
+                if auxiliary_failure is not None:
+                    stage = 'training_and_eval'
+                    raise auxiliary_failure
             finally:
                 for proc in children:
                     if proc.poll() is None:
@@ -258,10 +297,7 @@ def supervise(run):
         status('complete', locks_released=True)
     except Exception as exc:
         interrupted = isinstance(exc, InterruptedError)
-        detail = dict(stage=stage, error=repr(exc), traceback=traceback.format_exc(), retry=False,
-                      time_beijing=now())
-        if not interrupted:
-            write_json(run / 'first_failure.json', detail)
+        detail = failure(exc)
         try:
             with (run / 'STOP').open('x', encoding='ascii') as marker:
                 marker.write(f'{now()} {stage} {ascii(str(exc))}\n')
@@ -272,50 +308,45 @@ def supervise(run):
             raise
 
 
-def worker(run, operation, arm, split=None):
+def worker(run, operation, arm):
     import fcntl
     import torch
     from w2s.agentic_v5_1 import phases
 
     uuids = os.environ['CUDA_VISIBLE_DEVICES'].split(',')
     fds = json.loads(os.environ['V51_LOCK_FDS'])
-    require(arm in TRAIN and set(fds) == set(uuids) and os.getppid() == int(os.environ['V51_PARENT'])
-            and len(uuids) == (len(TRAIN[arm]) if operation == 'train' else 1), 'worker UUID lock ownership')
-    rows = a800_inventory(uuids)
-    slots = tuple(row['index'] for row in rows)
-    require((operation == 'train' and split is None and slots == TRAIN[arm])
-            or (operation == 'eval' and len(slots) == 1 and (arm, split) in EVAL_ORDER[slots[0]]),
-            'invalid worker GPU assignment')
+    config = read(run / 'config.json')
+    require(OPERATIONS.get(arm) == operation and set(fds) == set(uuids)
+            and uuids == [config['gpu_uuids'][i] for i in TRAIN[arm]]
+            and os.getppid() == int(os.environ['V51_PARENT']), 'worker UUID lock ownership and assignment')
     for uuid, fd in fds.items():
         actual = os.fstat(fd)
         expected = (ROOT / 'deployment/locks' / f'{uuid}.lock').stat()
         require((actual.st_dev, actual.st_ino) == (expected.st_dev, expected.st_ino), 'worker UUID lock inode')
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     check_stop(run)
-    require(all(map(idle, a800_inventory(uuids))), 'worker startup GPU no longer idle')
     torch.cuda.init()
     require(torch.cuda.device_count() == len(uuids), 'worker CUDA isolation/device count')
     if operation == 'train':
         roster_path = run / 'roster.json'
         require(file_sha(roster_path) == STAGE1_ROSTER_SHA, 'worker roster integrity')
-        roster = read(roster_path)
         if arm == M:
-            phases.train_m(run, roster)
-        else:
-            phases.train(run, arm, roster)
+            require(file_sha(run / 'calibration.json') == REUSE_SHA256['calibration.json'],
+                    'worker calibration integrity')
+        phases.train(run, arm, read(roster_path), eval_splits=SPLITS)
     else:
-        phases.eval_split(run, arm, (split,))
+        phases.eval_split(run, arm, SPLITS)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('run', type=Path)
-    parser.add_argument('--worker', nargs='+')
+    parser.add_argument('--worker', nargs=2)
     args = parser.parse_args()
     run = args.run.resolve(strict=True)
     require(socket.gethostname() == 'cs-c58a3-afbe0-server' and run == args.run
             and run.parent == ROOT / 'runs' and RELEASE == ROOT / 'releases' / run.name
-            and run.name.startswith('v5_1_stage1_4gpu_') and Path(sys.executable) == PYTHON, 'Stage 1 path/host')
+            and run.name.startswith('v5_1_stage1_4gpu_resident_') and Path(sys.executable) == PYTHON, 'Stage 1 path/host')
     if args.worker:
         worker(run, *args.worker)
     else:

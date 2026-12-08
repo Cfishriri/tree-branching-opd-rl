@@ -1,0 +1,401 @@
+"""Dynamic per-GPU queue for MuSiQue V2 (G3_B, G1_PR, G3_A, G3_C) on :34591.
+
+Dispatches each V2 hard-panel shard and training/eval arm onto whichever A800
+GPU becomes free (coexisting only with verified hold_gpus.py holders), without
+waiting for all 4 GPUs at once or disturbing active Stage 1 workers.
+"""
+import argparse
+import ctypes
+import fcntl
+import json
+import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+import time
+
+ROOT = Path('/root/data2/w2s_mvp')
+RELEASE = ROOT / 'releases/musique_v2_qwen3_20261208_switch01'
+BIN = ROOT / '.venv-agentic/bin'
+sys.path.insert(0, str(RELEASE))
+
+from w2s.musique_frontier_pi.data import append, digest, dump, read, score
+from w2s.musique_frontier_pi.supervisor import now, require, start_barrier, stop
+from w2s.musique_frontier_pi.v2_handoff import ALIASES, set_worker_title
+
+ARM_ORDER = ('G3_B', 'G1_PR', 'G3_A', 'G3_C')
+POLL_SECONDS = 15
+HOLDER = b'/root/data-y/zhangminyu/OPRD/jspace/merge/hold_gpus.py'
+
+
+def query(fields, deadline):
+    out = subprocess.check_output(
+        ['nvidia-smi', fields, '--format=csv,noheader,nounits'],
+        text=True, timeout=max(1.0, deadline - time.monotonic()),
+    )
+    rows = []
+    for line in out.splitlines():
+        if line.strip():
+            rows.append([part.strip() for part in line.split(',')])
+    return rows
+
+
+def identity(pid):
+    proc = Path(f'/proc/{pid}')
+    try:
+        stat = (proc / 'stat').read_bytes().rsplit(b')', 1)[1].split()
+        cmd = (proc / 'cmdline').read_bytes().split(b'\0')
+        while cmd and not cmd[-1]:
+            cmd.pop()
+        current = (proc / 'stat').read_bytes().rsplit(b')', 1)[1].split()
+        if current[0] not in (b'Z', b'X') and stat[19] == current[19]:
+            return (pid, int(stat[19]), cmd)
+    except (OSError, IndexError, ValueError):
+        return None
+
+
+def is_holder(ident):
+    if not ident:
+        return False
+    argv = ident[2]
+    return (len(argv) in (2, 3) and os.path.basename(argv[0]) == b'python3'
+            and (len(argv) == 2 or argv[1] == b'-u') and os.path.normpath(argv[-1]) == HOLDER)
+
+
+def gpu_snapshot():
+    until = time.monotonic() + 8
+    rows = {}
+    for i, uuid, name, util, used, free, total in query(
+            '--query-gpu=index,uuid,name,utilization.gpu,memory.used,memory.free,memory.total', until):
+        rows[uuid] = dict(index=int(i), uuid=uuid, name=name, util=int(util), used_mib=int(used),
+                          free_mib=int(free), total_mib=int(total), pids=[], holders=[], foreign=[])
+    for uuid, pid, name, mib in query('--query-compute-apps=gpu_uuid,pid,process_name,used_memory', until):
+        pid, mib = int(pid), int(mib) if mib.isdecimal() else None
+        row = rows[uuid]
+        row['pids'].append(pid)
+        ident = identity(pid)
+        if mib is not None and mib <= 8192 and is_holder(ident):
+            row['holders'].append(pid)
+        else:
+            row['foreign'].append(dict(pid=pid, name=name, mib=mib))
+    return sorted(rows.values(), key=lambda r: r['index'])
+
+
+def gpu_is_free(row):
+    return (not row['foreign'] and row['util'] < 3
+            and row['free_mib'] >= 65_536 and row['total_mib'] >= 78_000)
+
+
+def worker_names(phase, slot):
+    if phase == 'hard':
+        return 'msqv2-hard', f'musique_v2_hard_{slot}'
+    return ALIASES[slot], ALIASES[slot]
+
+
+def set_title(alias, title, train_slot=None):
+    try:
+        from setproctitle import setproctitle
+    except ImportError:
+        pass
+    else:
+        setproctitle(title)
+    if train_slot is not None:
+        set_worker_title(train_slot)
+    elif ctypes.CDLL(None, use_errno=True).prctl(15, alias.encode(), 0, 0, 0) != 0:
+        raise OSError(ctypes.get_errno(), 'PR_SET_NAME')
+
+
+def run_worker(run, phase, slot_index):
+    alias, title = worker_names(phase, slot_index)
+    set_title(alias, title, slot_index if phase == 'train' else None)
+    cfg = read(run / 'config.json')
+    uuid = os.environ['CUDA_VISIBLE_DEVICES']
+    fd = int(os.environ['MSQV2_GPU_LOCK_FD'])
+    held = os.fstat(fd)
+    expected = (run / 'locks' / f'{uuid}.lock').stat()
+    require((held.st_dev, held.st_ino) == (expected.st_dev, expected.st_ino), 'wrong GPU lock')
+    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    stop(run)
+    if phase == 'train':
+        from w2s.musique_frontier_pi import v2
+
+        slot = cfg['slots'][slot_index]
+        original_check = v2.stop_if
+        gate = run / 'train_start.json'
+
+        def check_start(path):
+            original_check(path)
+            if gate.is_file():
+                baseline, ready = read(gate), read(run / f'{slot["slot_id"]}_init.json')
+                identity = dict(ready['identity'])
+                adapter = identity.pop('adapter')
+                require(identity == baseline['identity'] and adapter == baseline['initial_adapter_sha256']
+                        and ready['schedule_sha256'] == baseline['schedule_sha256'],
+                        f'{slot["slot_id"]} initialization differs from the first V2 arm')
+                v2.stop_if = original_check
+
+        v2.stop_if = check_start
+        v2.train(run, cfg, **slot)
+    else:
+        from w2s.musique_frontier_pi.hard_panel import panel_worker
+        panel_worker(run, cfg, slot_index)
+
+
+def launch_child(run, phase, slot_index, label, uuid):
+    alias, title = worker_names(phase, slot_index)
+    executable = str(BIN / alias)
+    lock_dir = run / 'locks'
+    lock_dir.mkdir(exist_ok=True)
+    with (lock_dir / f'{uuid}.lock').open('ab') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return None
+        if not any(row['uuid'] == uuid and gpu_is_free(row) for row in gpu_snapshot()):
+            return None
+        stop(run)
+        env = dict(os.environ, CUDA_VISIBLE_DEVICES=uuid, PYTHONUNBUFFERED='1',
+                   ADOPD_PROCESS_ALIAS=alias, __PYVENV_LAUNCHER__=executable,
+                   MSQV2_GPU_LOCK_FD=str(lock.fileno()))
+        with (run / f'{phase}_{label}.log').open('xb') as log:
+            return subprocess.Popen(
+                [title, '-B', '-u', str(Path(__file__).resolve()), str(run), '--worker', phase, str(slot_index)],
+                executable=executable, pass_fds=(lock.fileno(),), stdout=log,
+                stderr=subprocess.STDOUT, env=env, start_new_session=True,
+            )
+
+
+def load_pending(path, offset):
+    if not path.exists():
+        return offset, []
+    with path.open('rb') as stream:
+        stream.seek(offset)
+        rows = []
+        while (line := stream.readline()).endswith(b'\n'):
+            rows.append(json.loads(line))
+            offset = stream.tell()
+    return offset, rows
+
+
+def hard_candidates(public, main, seed):
+    remaining = set(public) - set(main)
+    return {hop: sorted((qid for qid in remaining if int(qid[0]) == hop),
+                        key=lambda qid: (digest(seed, 'hard', qid), qid)) for hop in (3, 4)}
+
+
+def restore(run, cfg):
+
+    done_slots = {slot for slot in range(4) if (run / f'hard_slot_{slot}.json').is_file()}
+    completed_arms = [arm for arm in ARM_ORDER if (run / f'{arm}_eval.json').is_file()]
+    pending_hard = [slot for slot in range(4) if slot not in done_slots]
+    pending_arms = [arm for arm in ARM_ORDER if arm not in completed_arms]
+    require(not (run / 'first_failure.json').exists(), 'prior queue failure, retry=false')
+    for slot in pending_hard:
+        require(not any((run / pattern.format(slot)).exists() for pattern in
+                        ('hard_{}.log', 'hard_raw_{}.jsonl', 'hard_progress_{}.jsonl')),
+                f'hard shard {slot} already started, retry=false')
+    for arm in pending_arms:
+        require(not any((run / pattern.format(arm)).exists() for pattern in
+                        ('train_{}.log', '{}_init.json', '{}_latest.pt', '{}_train.json')),
+                f'arm {arm} already started, retry=false')
+    state = dict(done_slots=done_slots)
+    if (run / 'hard_panel.json').is_file():
+        state['panel'] = read(run / 'hard_panel.json')
+        require(not pending_hard, 'frozen hard panel is missing shard completion markers')
+        return pending_hard, pending_arms, completed_arms, state
+
+    root = Path(cfg['index'])
+    scored_path = run / 'hard_preselection_scored.jsonl'
+    end, existing = load_pending(scored_path, 0)
+    if scored_path.exists() and end < scored_path.stat().st_size:
+        with scored_path.open('r+b') as stream:
+            stream.truncate(end)
+    scored = {(row['hop'], row['ordinal']): row for row in existing}
+    require(len(scored) == len(existing), 'duplicate existing hard preselection records')
+    state.update(
+        by_hop=hard_candidates(read(root / 'dev_public.json'), read(root / 'main_panel.json'), cfg['panel_seed']),
+        sealed=read(root / 'dev_sealed.json'), offsets=[0] * 4,
+        chosen={3: [], 4: []}, cursor={3: 0, 4: 0}, records={3: {}, 4: {}}, scored=scored,
+    )
+    update_hard_freeze(run, cfg, state)
+    return pending_hard, pending_arms, completed_arms, state
+
+
+def update_hard_freeze(run, cfg, state):
+    if 'panel' in state:
+        return True
+    by_hop = state['by_hop']
+    sealed = state['sealed']
+    offsets, chosen, cursor, records = state['offsets'], state['chosen'], state['cursor'], state['records']
+    for slot in range(4):
+        offsets[slot], batch = load_pending(run / f'hard_raw_{slot}.jsonl', offsets[slot])
+        for row in batch:
+            hop, qid, ordinal = row['hop'], row['id'], row['ordinal']
+            if ordinal % 4 != slot or by_hop[hop][ordinal] != qid or ordinal in records[hop]:
+                raise RuntimeError('hard panel shard ordering violation')
+            saved = state['scored'].pop((hop, ordinal), None)
+            if saved is None:
+                k = sum(score(r['answer'], sealed[qid])[0] for r in row['responses'])
+                append(run / 'hard_preselection_scored.jsonl', dict(hop=hop, id=qid, ordinal=ordinal, k_pre=k))
+            else:
+                require(saved['id'] == qid and 0 <= saved['k_pre'] <= 4, 'invalid saved hard score')
+                k = saved['k_pre']
+            records[hop][ordinal] = k
+    require(not state['scored'], 'saved hard scores without matching raw rows')
+    for hop, ids in by_hop.items():
+        while len(chosen[hop]) < 40 and cursor[hop] in records[hop]:
+            i = cursor[hop]
+            cursor[hop] += 1
+            if records[hop][i] == 0:
+                chosen[hop].append(ids[i])
+            if len(chosen[hop]) == 40:
+                path = run / f'hard_{hop}_ready.json'
+                ready = dict(hop=hop, ids=chosen[hop], prefix=cursor[hop])
+                if path.exists():
+                    require(read(path) == ready, f'hard {hop}-hop ready marker differs from raw rows')
+                else:
+                    dump(path, ready)
+    if len(state['done_slots']) == 4 and all(len(x) == 40 for x in chosen.values()):
+        ids = chosen[3] + chosen[4]
+        panel = dict(
+            ids=ids, sha256=digest(*ids), stratified={3: 40, 4: 40},
+            prefixes=cursor, examined={k: len(v) for k, v in records.items()}, seed=cfg['panel_seed'],
+        )
+        dump(run / 'hard_panel.json', panel)
+        state['panel'] = panel
+        return True
+    return False
+
+
+def supervise(run):
+    stop(run)
+    with (run / 'dynamic_supervisor.lock').open('ab') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        dispatch(run)
+
+
+def dispatch(run):
+    cfg = read(run / 'config.json')
+    slot_by_arm = {s['slot_id']: i for i, s in enumerate(cfg['slots'])}
+    require(all(ALIASES[slot_by_arm[a]] == 'msqv2-' + a.lower().replace('_', '') for a in ARM_ORDER),
+            'run slots do not match worker aliases')
+    pending_hard, pending_arms, completed_arms, freeze_state = restore(run, cfg)
+    active = {}  # gpu_index -> dict(phase, label, slot_index, proc, uuid, started)
+    failed, draining = [], False
+
+    def drain(_signum, _frame):
+        nonlocal draining
+        draining = True
+
+    signal.signal(signal.SIGTERM, drain)
+
+    def write_status(phase):
+        dump(run / 'dynamic_status.json', dict(
+            phase=phase,
+            pid=os.getpid(),
+            completed_hard=sorted(freeze_state['done_slots']),
+            pending_hard=pending_hard,
+            pending_arms=pending_arms,
+            active={str(g): dict(phase=v['phase'], label=v['label'], pid=v['proc'].pid, started=v['started'])
+                    for g, v in active.items()},
+            completed_arms=completed_arms,
+            failed=failed,
+            retry=False,
+            at=now(),
+        ))
+
+    def poll_workers():
+        for g in list(active):
+            item = active[g]
+            rc = item['proc'].poll()
+            if rc is None:
+                continue
+            active.pop(g)
+            hard = item['phase'] == 'hard'
+            label = item['label']
+            marker = run / (f'hard_slot_{label}.json' if hard else f'{label}_eval.json')
+            if rc != 0 or not marker.is_file():
+                err = dict(phase=item['phase'], label=label, gpu=g, pid=item['proc'].pid,
+                           exit_code=rc, missing_completion=not marker.is_file(), at=now(), retry=False)
+                failed.append(err)
+                if not (run / 'first_failure.json').exists():
+                    dump(run / 'first_failure.json', err)
+            elif hard:
+                freeze_state['done_slots'].add(item['slot_index'])
+            else:
+                completed_arms.append(label)
+
+    def release_initialized_workers():
+        gate = run / 'train_start.json'
+        if gate.exists():
+            return
+        for item in active.values():
+            if item['phase'] != 'train' or not (run / f'{item["label"]}_init.json').is_file():
+                continue
+            start_barrier(run, [item['proc']], [cfg['slots'][item['slot_index']]], v2=True)
+            break
+
+    try:
+        while pending_hard or pending_arms or active:
+            poll_workers()
+            if not (run / 'STOP').exists():
+                release_initialized_workers()
+            hard_ready = update_hard_freeze(run, cfg, freeze_state)
+            if draining or (run / 'STOP').exists() or failed:
+                if not active:
+                    break
+                write_status('draining')
+                time.sleep(POLL_SECONDS)
+                continue
+            require(hard_ready or pending_hard or active, 'four hard shards ended without a feasible panel')
+
+            dispatchable = pending_arms if hard_ready else pending_hard
+            rows = gpu_snapshot() if dispatchable else []
+            if rows:
+                require(tuple(row['uuid'] for row in rows) == tuple(cfg['gpu_uuids']), 'GPU topology changed')
+            for row in rows:
+                g = row['index']
+                if draining or not dispatchable:
+                    break
+                if g in active or not gpu_is_free(row):
+                    continue
+                item = dispatchable[0]
+                phase, slot = ('train', slot_by_arm[item]) if hard_ready else ('hard', item)
+                proc = launch_child(run, phase, slot, str(item), row['uuid'])
+                if proc is None:
+                    continue
+                dispatchable.pop(0)
+                active[g] = dict(phase=phase, label=str(item), slot_index=slot,
+                                 proc=proc, uuid=row['uuid'], started=now())
+
+            write_status('running' if active else ('waiting_gpu' if (pending_hard or pending_arms) else 'done'))
+            if pending_hard or pending_arms or active:
+                time.sleep(POLL_SECONDS)
+
+        if draining or (run / 'STOP').exists():
+            write_status('stopped')
+        elif not failed and len(completed_arms) == 4:
+            from w2s.musique_frontier_pi.v2_summary import summarize
+            summarize(run, cfg)
+            write_status('completed')
+        else:
+            write_status('completed_with_failures')
+    except InterruptedError:
+        while active:
+            poll_workers()
+            if active:
+                time.sleep(POLL_SECONDS)
+        write_status('stopped')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('run', type=Path)
+    parser.add_argument('--worker', nargs=2, metavar=('PHASE', 'SLOT'))
+    args = parser.parse_args()
+    if args.worker:
+        run_worker(args.run.resolve(), args.worker[0], int(args.worker[1]))
+    else:
+        set_title('msqv2-queue', 'msqv2-queue')
+        supervise(args.run.resolve())

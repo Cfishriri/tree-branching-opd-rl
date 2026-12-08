@@ -1,0 +1,411 @@
+"""Resident two-arm student with one update per complete four-leaf forest."""
+from contextlib import ExitStack
+from dataclasses import dataclass, replace
+import math
+from statistics import pvariance
+import time
+
+import torch
+import torch.nn.functional as F
+
+from colab import alfworld_disagreement_opd as base
+from scripts.scienceworld_rented_a800_2arm import SYSTEM as SCIENCE_SYSTEM, legal_text
+from w2s.unified_disagreement_opd.train import SEARCH_SYSTEM, reset_lane
+
+from .action import parse_action
+from .benchmarks import load
+from .ipc import CONTEXT, Client, ROWS
+from .model import STUDENT, token_contract
+from .optimization import gate_error, optimize
+
+SEED, BUDGET = 20261207, 160_000
+ARMS = ('adopd_grpo', 'root_grpo')
+DEPTH = {'alfworld': 8, 'scienceworld': 12, 'musique': 7}
+EVAL_BATCH_SIZE = 16
+TRAIN_BATCH_SIZE = {'alfworld': 2, 'scienceworld': 2, 'musique': 8}
+REPLAY_MISMATCHES = ('Non-deterministic prefix', 'Non-deterministic reset', 'Blind prompt changed')
+
+
+class Student(base.Policy):
+    def __init__(self, name, contract):
+        from peft import LoraConfig, get_peft_model
+        from transformers import AutoModelForCausalLM
+
+        if torch.cuda.device_count() != 1:
+            raise RuntimeError('Student must see exactly one GPU')
+        self.tokenizer, fingerprint = token_contract(STUDENT)
+        if fingerprint != contract['tokenizer_sha']:
+            raise ValueError('Student tokenizer differs from staging')
+        self.base = AutoModelForCausalLM.from_pretrained(STUDENT, dtype=torch.bfloat16,
+            attn_implementation='sdpa', device_map={'': 0}, local_files_only=True)
+        self.base.requires_grad_(False)
+        torch.manual_seed(SEED)
+        self.model = get_peft_model(self.base, LoraConfig(task_type='CAUSAL_LM', r=16,
+            lora_alpha=32, lora_dropout=0., target_modules=['q_proj', 'v_proj']))
+        self.model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={'use_reentrant': False})
+        self.model.eval()
+        self.weight = self.base.get_output_embeddings().weight.detach().float()
+        eos = self.base.generation_config.eos_token_id
+        self.eos = set(eos if isinstance(eos, list) else [eos])
+        self.pad = self.tokenizer.pad_token_id
+        self.name = name
+        self.temperature = 1.0 if name == 'musique' else .8
+        self.system = {'scienceworld': SCIENCE_SYSTEM, 'musique': SEARCH_SYSTEM}.get(name, base.SYSTEM)
+
+    def project(self, hidden):
+        if len(hidden) > ROWS:
+            return torch.cat([F.linear(block.float(), self.weight) for block in hidden.split(ROWS)])
+        return F.linear(hidden.float(), self.weight)
+
+    def hidden_batch(self, turns):
+        sequences = [t.blind + t.raw[:t.rows[-1]] for t in turns]
+        width = max(map(len, sequences))
+        device = self.weight.device
+        ids = torch.tensor([s + [self.pad] * (width - len(s)) for s in sequences], device=device)
+        mask = torch.arange(width, device=device)[None, :] < torch.tensor(
+            [len(s) for s in sequences], device=device)[:, None]
+        positions = mask.long().cumsum(-1).sub(1).clamp_min(0).masked_fill(~mask, 0)
+        hidden = self.base.model(input_ids=ids, attention_mask=mask, position_ids=positions,
+                                 use_cache=False).last_hidden_state
+        return [hidden[i, [len(t.blind) - 1 + row for row in t.rows]] for i, t in enumerate(turns)]
+
+    @torch.inference_mode()
+    def decode(self, *args):
+        return super().decode(*args)
+
+    def contexts(self, lane, facts):
+        root = lane.initial.observation
+        current = ''
+        if not lane.search:
+            heading = 'Current observation: ' + lane.current.observation + '\nLegal commands:\n'
+            commands = legal_text(lane.current.legal)
+            current = heading + commands
+
+        def public_turn(turn):
+            command = turn.command
+            if lane.search:
+                tag, payload = command
+                command = f'<{tag}>{payload}</{tag}>'
+            return f'{command}\n{turn.following.observation}'
+
+        history = [public_turn(t) for t in lane.turns]
+        # The latest search observation and the root question stay in both contexts.
+        if lane.search and history:
+            current = history.pop()
+
+        def render(text):
+            return self.tokenizer.apply_chat_template([dict(role='system', content=self.system),
+                dict(role='user', content=text)], tokenize=True, return_dict=False,
+                add_generation_prompt=True, enable_thinking=False)
+
+        def pack(public, cut, legal_truncated=False):
+            blind = render(public)
+            if len(blind) + lane.token_limit + 768 > CONTEXT:
+                return None
+            privileged = render(public + '\n\nTraining-only initial evidence:\n' + '\n'.join(facts)) if facts else blind
+            if len(privileged) + lane.token_limit > CONTEXT:
+                raise RuntimeError('Privileged evidence exceeds context after public history cropping')
+            return blind, privileged, cut, legal_truncated
+
+        for cut in range(len(history) + 1):
+            packed = pack('\n\n'.join([root, *history[cut:], current]), cut)
+            if packed is not None:
+                return packed
+        if self.name == 'scienceworld' and not lane.search:
+            lines = commands.splitlines()
+            prefix = root + '\n\n' + heading
+            packed = pack(prefix, len(history), legal_truncated=True)
+            if packed is not None:
+                lo, hi = 1, len(lines) - 1
+                while lo <= hi:
+                    mid = (lo + hi) // 2
+                    candidate = pack(prefix + '\n'.join(lines[:mid]), len(history), legal_truncated=True)
+                    if candidate is None:
+                        hi = mid - 1
+                    else:
+                        packed = candidate
+                        lo = mid + 1
+                return packed
+        raise RuntimeError(f'Required public context exceeds the shared {CONTEXT}-token limit')
+
+
+@dataclass
+class Turn:
+    blind: list
+    privileged: list
+    raw: list
+    old: list
+    rows: tuple
+    valid: bool
+    command: object
+    following: object
+    forest: int
+    identifier: int
+    cropped: int
+    legal_truncated: bool
+
+
+def stop(run):
+    if (run / 'STOP').exists():
+        raise InterruptedError('STOP')
+
+
+def lane_for(bench, stack, task, index, leaf, *, privilege=False, trunk=None, fork=0, greedy=False):
+    game = bench.game()
+    stack.callback(game.close)
+    lane, facts = reset_lane(game, task, SEED, None if greedy else base.keyed_seed(SEED, index, leaf),
+                             bench.search, privilege=privilege, trunk=trunk, fork=fork)
+    lane.leaf = leaf
+    lane.forest = index
+    lane.facts = trunk.facts if trunk is not None else facts
+    return lane
+
+
+def rollout(run, policy, lanes, budget=None, *, greedy=False):
+    tails = {}
+    while lanes and (budget is None or budget.remaining):
+        stop(run)
+        contexts = [policy.contexts(lane, lane.facts) for lane in lanes]
+        for lane, (blind, privileged, cropped, legal_truncated), (raw, old, complete) in zip(
+                lanes, contexts, policy.decode([c[0] for c in contexts], lanes, budget, greedy)):
+            if not complete:
+                if raw:
+                    tails.setdefault(lane.forest, []).append(dict(leaf=lane.leaf, turn=len(lane.turns), raw=raw))
+                continue
+            action = parse_action(policy.tokenizer, raw, policy.eos, benchmark=policy.name,
+                                  legal=lane.current.legal, calls=getattr(lane.game, 'calls', 0))
+            lane.current = lane.game.step(action.command)
+            lane.tokens += len(raw)
+            lane.turns.append(Turn(blind, privileged, raw, old, action.rows, action.valid, action.command,
+                                   lane.current, lane.forest, lane.leaf * 50 + len(lane.turns), cropped, legal_truncated))
+        lanes = [lane for lane in lanes if not lane.complete]
+    return tails
+
+
+def remote_teacher(run, contract, name):
+    client = Client(run / 'ipc' / 't.sock', contract, name)
+
+    def query(turn, temperature):
+        for rows, q, metrics in client.request('forward', turn.forest, turn.identifier,
+                prompt=turn.privileged, raw=turn.raw, rows=list(turn.rows), temperature=temperature):
+            started = time.monotonic()
+            target = torch.from_numpy(q).to('cuda')
+            base.append_log(run / name / 'teacher_ipc.jsonl', dict(forest=turn.forest, turn=turn.identifier,
+                temperature=temperature, rows=len(rows), h2d_s=time.monotonic() - started, **metrics))
+            yield rows, target
+
+    return client, query
+
+
+@torch.inference_mode()
+def score_turn(policy, teacher, turn):
+    hidden = policy.hidden(turn.blind, turn.raw, list(turn.rows))
+    kl, jsd, llr = [], [], []
+    off = 0
+    for rows, q in teacher(turn, .8):
+        p = (policy.project(hidden[off:off + len(rows)]) / .8).log_softmax(-1)
+        m = torch.logaddexp(p, q) - math.log(2)
+        j = .5 * ((p.exp() * (p - m)).sum(-1) + (q.exp() * (q - m)).sum(-1))
+        jsd.extend(j.clamp_min(0).tolist())
+        kl.extend((p.exp() * (p - q)).sum(-1).clamp_min(0).tolist())
+        llr.extend((p - q)[range(len(rows)), [turn.raw[row] for row in rows]].tolist())
+        off += len(rows)
+    average = lambda xs: sum(xs) / len(xs)
+    result = dict(disagreement=average(list(map(math.log1p, jsd))), raw_jsd=average(jsd),
+                  log1p_kl=average(list(map(math.log1p, kl))), action_seq_llr=abs(average(llr)))
+    if not all(map(math.isfinite, result.values())):
+        raise RuntimeError('Nonfinite fork score')
+    mask = [turn.raw[i] for i in turn.rows]
+    return dict(**result, turn=turn.identifier, executed=turn.command, mask_ids=mask,
+                mask_pieces=policy.tokenizer.convert_ids_to_tokens(mask))
+
+
+def forests(run, policy, bench, tasks, start, budget, teacher):
+    with ExitStack() as stack:
+        trunks = [lane_for(bench, stack, task, index, 0, privilege=bool(teacher))
+                  for index, task in enumerate(tasks, start)]
+        tails = {}
+        if teacher:
+            tails = rollout(run, policy, trunks, budget)
+            if not budget.remaining:
+                return [(0, [], [trunk], tails.get(trunk.forest, []), None) for trunk in trunks]
+        groups, active = [], []
+        for task, trunk in zip(tasks, trunks):
+            candidates = []
+            if teacher:
+                candidates = [score_turn(policy, teacher, t) for t in trunk.turns[:DEPTH[bench.name]] if t.rows]
+            fork = base.select_turn(candidates)
+            mismatch_reason = None
+            try:
+                with ExitStack() as replay:
+                    siblings = [lane_for(bench, replay, task, trunk.forest, leaf, trunk=trunk if teacher else None,
+                                         fork=fork) for leaf in range(1, 4)]
+                    if teacher:
+                        for lane in siblings:
+                            if not lane.complete and policy.contexts(lane, lane.facts)[0] != trunk.turns[fork].blind:
+                                raise RuntimeError('Blind prompt changed at replay fork')
+                            for i in range(fork):
+                                prefix = lane.turns[:i]
+                                before = replace(lane, turns=prefix, current=prefix[-1].following if prefix else lane.initial,
+                                                 tokens=sum(len(t.raw) for t in prefix))
+                                if policy.contexts(before, lane.facts)[0] != lane.turns[i].blind:
+                                    raise RuntimeError('Blind prompt changed in replay prefix')
+                    stack.enter_context(replay.pop_all())
+            except RuntimeError as exc:
+                if not teacher or bench.name != 'scienceworld' or not str(exc).startswith(REPLAY_MISMATCHES):
+                    raise
+                fork, mismatch_reason = 0, str(exc)
+                siblings = [lane_for(bench, stack, task, trunk.forest, leaf, privilege=True) for leaf in range(1, 4)]
+            leaves = [trunk, *siblings]
+            groups.append((fork, candidates, leaves, mismatch_reason))
+            active.extend(lane for lane in (siblings if teacher else leaves) if not lane.complete)
+        tails = rollout(run, policy, active, budget)
+        return [(fork, candidates, leaves, tails.get(leaves[0].forest, []), mismatch_reason)
+                for fork, candidates, leaves, mismatch_reason in groups]
+
+
+@torch.inference_mode()
+def evaluate(run, policy, bench, path, tasks, mark, observed):
+    for start in range(0, len(tasks), EVAL_BATCH_SIZE):
+        batch = tasks[start:start + EVAL_BATCH_SIZE]
+        with ExitStack() as stack:
+            lanes = [lane_for(bench, stack, task, i, 0, greedy=True) for i, task in enumerate(batch, start)]
+            rollout(run, policy, lanes, greedy=True)
+            for task, lane in zip(batch, lanes):
+                result = dict(task_id=task.task_id, family=task.kind, split=task.split, tokens=lane.tokens,
+                    reward=lane.current.reward, won=lane.current.won, mark=mark, observed_tokens=observed)
+                if bench.search:
+                    command = lane.turns[-1].command
+                    result['f1'] = lane.game.result(command[1] if command[0] == 'answer' else None)[1]
+                if bench.name == 'scienceworld':
+                    result['raw_score'] = lane.current.raw_score
+                    result['legal_truncated'] = any(t.legal_truncated for t in lane.turns)
+                base.append_log(path, result)
+
+
+def train(run, policy, bench, output, named, teacher):
+    optimizer = torch.optim.AdamW([p for _, p in named], lr=1e-5, weight_decay=0)
+    marks = [80_000] if bench.name == 'scienceworld' else [40_000, 80_000, 120_000]
+    budget, previous, full, updates, tasks = base.Budget(BUDGET, BUDGET), None, 0, 0, []
+    treatment = teacher is not None
+    batch_size = TRAIN_BATCH_SIZE[bench.name]
+    complete_batches = 0
+    gate_cases = dict(k_zero=0, equal_reward=0, dual_signal=0)
+    updated_at = 0
+    while budget.remaining:
+        index, start = len(tasks), budget.used
+        batch = [bench.train[i % len(bench.train)] for i in range(index, index + batch_size)]
+        tasks.extend(task.task_id for task in batch)
+        groups = forests(run, policy, bench, batch, index, budget, teacher)
+        rows, inputs = [], []
+        accounted = 0
+        for task, (fork, candidates, leaves, tails, mismatch_reason) in zip(batch, groups):
+            unique = [(turn, i, i == 0 and j < fork) for i, lane in enumerate(leaves)
+                      for j, turn in enumerate(lane.turns) if not i or j >= fork]
+            used = sum(len(t.raw) for t, _, _ in unique) + sum(len(t['raw']) for t in tails)
+            accounted += used
+            complete = len(leaves) == 4 and all(leaf.complete for leaf in leaves)
+            row = dict(task=task.task_id, tokens=budget.used, forest_tokens=used, complete=complete, fork=fork,
+                       replay_mismatch_root_fallback=mismatch_reason is not None, mismatch_reason=mismatch_reason)
+            rows.append(row)
+            if not complete:
+                row.update(tail_tokens=used, tail_chunks=tails, response_ids=[t.raw for t, _, _ in unique])
+                continue
+            full += 1
+            rewards = [leaf.current.reward for leaf in leaves]
+            row.update(forest=full, valid_turns=sum(t.valid for t, _, _ in unique), all_turns=len(unique),
+                       legal_empty_masks=sum(t.valid and not t.rows for t, _, _ in unique),
+                       cropped_rounds=sum(t.cropped for t, _, _ in unique), candidates=candidates,
+                       root_fallback=treatment and (not candidates or mismatch_reason is not None), rewards=rewards,
+                       K=rewards.count(1.0), reward_variance=pvariance(rewards))
+            if bench.name == 'scienceworld':
+                row['legal_truncated'] = any(t.legal_truncated for t, _, _ in unique)
+            inputs.append((unique, rewards))
+        if budget.used - start != accounted:
+            raise RuntimeError('Incorrect unique generated token accounting')
+        if len(inputs) != batch_size:
+            if budget.remaining:
+                raise RuntimeError('Incomplete forest batch left unspent tokens')
+            for row in rows:
+                base.append_log(output / 'forests.jsonl', dict(row, updated=False, changed=False,
+                    skipped_incomplete_batch=True, updated_at=updated_at))
+            break
+        complete_batches += 1
+        torch.cuda.empty_cache()
+        try:
+            step = optimize(policy, teacher, inputs, named, optimizer, previous)
+        except Exception as exc:
+            for row in rows:
+                base.append_log(output / 'forests.jsonl', dict(row, batch=complete_batches, update_error=repr(exc)))
+            raise
+        previous = step['weight'] if step['g_R'] and treatment else previous
+        gate_pending = treatment and updates < 8
+        updates += int(step['updated'])
+        if step['updated']:
+            updated_at = budget.used
+        for row in rows:
+            base.append_log(output / 'forests.jsonl', dict(row, **step, batch=complete_batches, updated_at=updated_at))
+        if gate_pending:
+            if step['updated']:
+                gate_cases['k_zero'] += int(all(row['K'] == 0 for row in rows))
+                gate_cases['equal_reward'] += int(all(row['reward_variance'] == 0 for row in rows))
+                gate_cases['dual_signal'] += int(step['g_R'] > 0)
+            error = gate_error(dict(step, tokens=budget.used, forest=full, batch=complete_batches), updates,
+                               benchmark=bench.name)
+            if error or updates == 8:
+                base.atomic_write(output / 'update8.json', base.json_line(dict(pass_gate=not error,
+                    forest=full, batches=complete_batches, updates=updates, tokens=budget.used, error=error, cases=gate_cases)))
+            if error:
+                raise RuntimeError(error)
+        while marks and budget.used >= marks[0]:
+            evaluate(run, policy, bench, output / 'curve.jsonl', bench.curve, marks.pop(0), updated_at)
+    if treatment and updates < 8:
+        raise RuntimeError('Budget ended before Update-8 gate')
+    state = dict(train_gen_tokens=budget.used, updates=updates, full_forests=full, task_ids=tasks, updated_at=updated_at)
+    base.save_checkpoint(output / 'checkpoint.pt', state, named, optimizer)
+    evaluate(run, policy, bench, output / 'final.jsonl', bench.final, BUDGET, updated_at)
+    base.atomic_write(output / 'summary.json', base.json_line(dict(state, final_count=len(bench.final), retry=False)))
+    return tasks
+
+
+def run_student(root, run, name, contract):
+    torch.set_float32_matmul_precision('highest')
+    client, teacher = remote_teacher(run, contract, name)
+    out = run / name
+    out.mkdir(exist_ok=False)
+    try:
+        policy = Student(name, contract)
+        bench = load(name, root, run, policy.tokenizer, SEED)
+        named = [(name, p) for name, p in policy.model.named_parameters() if p.requires_grad]
+        if not named or any(p.dtype != torch.float32 for _, p in named):
+            raise RuntimeError('Expected FP32 LoRA trainable parameters')
+        initial = [p.detach().clone() for _, p in named]
+        base.atomic_write(out / 'panels.json', base.json_line(dict(train=[t.task_id for t in bench.train],
+            curve=[t.task_id for t in bench.curve], final=[t.task_id for t in bench.final])))
+        evaluate(run, policy, bench, out / 'initial.jsonl', bench.curve, 0, 0)
+        while not (run / 'teacher.healthy').exists():
+            stop(run)
+            time.sleep(.05)
+        for arm in ARMS:
+            with torch.no_grad():
+                for (_, p), original in zip(named, initial):
+                    p.copy_(original)
+            torch.manual_seed(SEED)
+            output = out / arm
+            output.mkdir()
+            tasks = train(run, policy, bench, output, named, teacher if arm == ARMS[0] else None)
+            if arm == ARMS[0]:
+                treatment_tasks = tasks
+                client.done()
+                client = None
+        paired = min(len(treatment_tasks), len(tasks))
+        if treatment_tasks[:paired] != tasks[:paired]:
+            raise RuntimeError('Training task sequence diverged')
+        base.atomic_write(out / 'complete.json', base.json_line(dict(common_task_prefix=paired,
+            treatment_tasks=len(treatment_tasks), root_tasks=len(tasks), retry=False)))
+    finally:
+        if client is not None:
+            try:
+                client.done()
+            except OSError:
+                pass

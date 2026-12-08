@@ -1,5 +1,148 @@
 # 实验状态
 
+## 凌晨 `03:01–03:12` 三基准排队与启动中断复盘：非程序报错/非 OOM，系遭外部强杀并被对方守护进程秒级重占（2026-12-07 14:54，北京时间）
+
+- **时间线核查（`/root/data2/w2s_mvp/runs/unified_3bench_opd_20261207_004701`，当前零残留进程、无自动重试）**：
+  - `03:01:50`：四卡满 10 分钟 `<3%` 准入，`PID 59817` 清退 `hold_gpus.py` 并在 **GPU 1** 成功启动 `alfworld_disagreement_opd_grpo`（`PID 25763`，`03:02:13` 顺利加载完 `Qwen3-8B` 全部 `5/5` 分片）；但 GPU 0/2/3 因对方守护进程 `reserve_auto_queue_gpus.py` 秒级重生新 `hold_gpus.py` 触发安全门禁回退重等 10 分钟；
+  - `03:12:13`：GPU 0/2/3 再次清退仍被 `PID 26463`（`03:07:07` 启动的 `reserve_auto_queue_gpus.py`）于 `03:12:25` 秒级重生 `27911/27912/27913`；
+  - `03:12:29–03:12:55`：我方 `0 MiB` 候卡 `PID 59817` 与 GPU 1 正常运行的 `PID 25763` 均在无报错、无 OOM（`dmesg` 空）、无 `STOP`、无 `first_failure.json` 的情况下突然消失，随后 `03:12:55` GPU 1 被对方 `PID 28280`（`hold_gpus.py`）接管，目前四卡正运行对方 4 卡 Ray（`PID 11923–11926`，`70%` / `77 GiB`）。结论：**被外部直接 `SIGKILL` 强杀**。
+
+## 三基准统一套件（`ALFWorld` + `ScienceWorld` + `MuSiQue`，`Teacher-Disagreement + Action-OPD 0.25 + GRPO` vs `Root GRPO`）已封包过测并挂起 0 显存动态四卡队列（2026-12-07 00:51，北京时间）
+
+- **环境补齐与双端验收全通**：
+  - 冻结协议：[UNIFIED_3BENCH_DISAGREEMENT_OPD_GRPO_PROTOCOL_20261207.md](file:///C:/Users/23008/orca/workspaces/orca-workspace/实验/docs/UNIFIED_3BENCH_DISAGREEMENT_OPD_GRPO_PROTOCOL_20261207.md)（SHA `86126307...`）；
+  - 在 `:34591` `/root/data2/w2s_mvp/` 内便携安装 **OpenJDK `17.0.21.1`**（`tools/jdk`）与 **`ScienceWorld 1.2.3`**（`.venv-agentic`），不改动系统目录；
+  - 不可变发布：`/root/data2/w2s_mvp/releases/unified_3bench_opd_20261207_004701`，核心测试 [test_unified_3bench_opd.py](file:///C:/Users/23008/orca/workspaces/orca-workspace/实验/tests/test_unified_3bench_opd.py) 双端全通（本地 `6 passed, 1 skipped / 含 notebook 校验 7 passed in 2.11s`；远端 `:34591` 含真实 ScienceWorld 加载回放 **`7 passed in 4.79s`**）。
+- **纯 CPU `0 MiB` 显存动态四卡排队进程运行实况（`00:49:28` 复核，零干扰他人任务）**：
+  - 脱壳候卡进程 **`PID 59817`** 运行于 `/root/data2/w2s_mvp/runs/unified_3bench_opd_20261207_004701`（`0 MiB` 显存、`watcher_has_device_fds=false`、`watcher_holds_gpu_locks=false`、`retry=false`、`first_failure.json` 不存在，停止屏障同目录 `STOP`）；
+  - 全部 6 臂按序待命：`alfworld_disagreement_opd_grpo`、`alfworld_root_grpo`、`scienceworld_disagreement_opd_grpo`、`scienceworld_root_grpo`、`musique_disagreement_opd_grpo`、`musique_root_grpo`（统一 `Qwen3-8B` LoRA + 冻结 `Qwen3-14B` 特权教师、`160,000` 生成 token/臂、`L = L_GRPO + 0.25 × L_OPD_action`、100% mask `Thought` & `Observation`/`<information>`）；
+  - 准入规则：逐卡独立监测（每 `15 s` 轮询），**屏蔽且仅屏蔽**经核验的 `hold_gpus.py`（兼容 `4,308 MiB`，上限 `8,192 MiB`），严禁触碰外部 `ray::WorkerDict`（`PID 4898–4901` 当前完整未动，47 处历史 `STOP` 完整未动）；任一卡在无非占位计算进程且 **`utilization.gpu < 3%` 持续满 `10 分钟（600 s）`** 后，立即锁 UUID、通过 `pidfd` 清退该卡 `hold_gpus.py` 并秒启队列下一臂，最长待机至 **`2026-12-09 00:49:27`** 北京时间。
+- **预计耗时说明（北京时间 `Asia/Shanghai`）**：
+  - **排队等待时间**：取决于外部四卡 Ray 何时退出 + 10 分钟 `<3%` 观察窗，目前无法预估；
+  - **上卡后运行耗时**：单臂 `160k` 训练 + 阶段曲线 + 盲评规划包络约 `4–7 h`（`root_grpo`）与 `7–13 h`（`disagreement_opd_grpo`），6 臂在 4×A800 动态调度下预计总上卡窗口约 **`14–26 小时`**（待首批更新实测吞吐与显存后刷新）。回执：[unified_3bench_queue_receipt_20261207.json](file:///C:/Users/23008/orca/workspaces/orca-workspace/实验/runs/agentic_v4_opd_20261130/unified_3bench_queue_receipt_20261207.json)。
+
+## Google Colab 双 A100 80GB ALFWorld 严格蒸馏实验包（`Action-Disagreement 分叉 + Action-OPD 0.25 + GRPO` vs `Root GRPO`）已打包过测，待用户导入 Colab 启动（2026-12-06 12:22，北京时间）
+
+- **交付物（零本地依赖、单文件上传即点 `Run all`）**：
+  - Tab 1 处理臂：[Tab1_ALFWorld_Disagreement_OPD_025_GRPO_A100_80G.ipynb](file:///C:/Users/23008/orca/workspaces/orca-workspace/实验/colab/Tab1_ALFWorld_Disagreement_OPD_025_GRPO_A100_80G.ipynb)（`Qwen3-8B` LoRA 学生 + 冻结 `Qwen3-14B` 特权教师仅看开局初始 PDDL 物品位置表；严格 mask 掉全部 `Thought` 与 `Observation` 仅在 Action token 算轮次分歧选点与 `L = L_GRPO + 0.25 × L_OPD_action`，覆盖全部完整森林含 `K=0/4`）；
+  - Tab 2 对照臂：[Tab2_ALFWorld_Root_GRPO_A100_80G.ipynb](file:///C:/Users/23008/orca/workspaces/orca-workspace/实验/colab/Tab2_ALFWorld_Root_GRPO_A100_80G.ipynb)（同初始 LoRA `seed=20261206`、同 6 类分层题序、同 `160,000` 生成 token 预算、纯 `Root GRPO`）；
+  - 独立运行脚本与单测：[alfworld_disagreement_opd.py](file:///C:/Users/23008/orca/workspaces/orca-workspace/实验/colab/alfworld_disagreement_opd.py)、[test_colab_alfworld_disagreement_opd.py](file:///C:/Users/23008/orca/workspaces/orca-workspace/实验/tests/test_colab_alfworld_disagreement_opd.py)（`4/4 passed in 1.69s`，并在真实 ALFWorld PDDL 归档上核验开局 step-0 事实提取成功；调试记录已记入 [error.md](file:///C:/Users/23008/orca/workspaces/orca-workspace/实验/error.md)）。
+- **未触碰 `:34591` 与任何远端 GPU**；待用户将两份 `.ipynb` 分别导入两个 Colab A100 80GB 标签页运行。
+
+## V2 50 题 `Qwen3-8B` 预检已完工留档；转向“Turn-level OPD Disagreement vs Entropy 分叉”极简三臂对照方案（待确认 diff）（2026-12-06 00:25，北京时间）
+
+- **V2 `Qwen3-8B` 50 题前向预检完工留档（零残留进程，已按用户指令封存）**：
+  - 预检于 `2026-12-05 19:24:15` 在 GPU 0 自动完工并释卡退出（耗时 `64.8 s`，候卡 `PID 27735` 已退出，完整报告拉回本地 [musique_v2_qwen3_preflight_50q_20261205.json](file:///C:/Users/23008/orca/workspaces/orca-workspace/实验/runs/agentic_v4_opd_20261130/musique_v2_qwen3_preflight_50q_20261205.json)）；
+  - 关键诊断留档：`Qwen3-8B` 在 `enable_thinking=False` 叠加含 `<think>` 要求的新提示词下发生格式冲突，导致 `mean_search_calls=0.42`、`blind_trunk_em=0.0`、`mean_step_tokens=23.1`（`0%` 达 256 截断），`50` 题仅产出 `7` 个合格 miss 池（`Oracle Hit@4 = 1/7 = 14.3%`，`U(c)` 与 `U_title(c)` 均在唯一可命中池选准 `Teacher Precision = 1.0`，但 `flat_target_rate` 高达 `71.4% / 85.7%`）。该诊断提示后续 `Qwen3-8B` + `enable_thinking=False` 提示词**严禁再要求模型重复输出 `<think>`**。
+- **新主线极简对照（当前零改码、零占卡，待用户确认修改计划与核心 diff）**：
+  - 在现有 `w2s/musique_frontier_pi/` Tree-GRPO 代码库上做最小侵入式三臂对照：`Root GRPO` vs `Tree + Turn-level Entropy` vs `Tree + Turn-level OPD Disagreement (JSD)`（纯 RL 学习，A+B 结构，同 Token 预算与更新步数）。
+
+## MuSiQue V2 已升级至 `Qwen3-8B`（`enable_thinking=False` + 单步 `≤256`）并挂起 4 选 1 单卡 50 题极速前向预检队列，全量训练严格暂缓（2026-12-05 15:02，北京时间）
+
+- **底座升级与极简单测全通**：
+  - 冻结协议 [MUSIQUE_V2_DEDAG_LAZY_MISS_PROTOCOL_20261205.md](file:///C:/Users/23008/orca/workspaces/orca-workspace/实验/docs/MUSIQUE_V2_DEDAG_LAZY_MISS_PROTOCOL_20261205.md)（SHA `c7f95461...`）已将底座升级至 `/public/huggingface-models/Qwen/Qwen3-8B`（学生侧与冻结教师侧双强制 `enable_thinking=False`，学生单步硬限 `max_tokens ≤ 256`，原封复用 `bm25_index_v1`）；
+  - 不可变发布：`/root/data2/w2s_mvp/releases/musique_v2_qwen3_20261205_150013`（SHA `c2e34c86...`）；
+  - 双端极简定向单测全通：`tests/test_musique_v2_dedag_core.py` + `tests/test_musique_v2_preflight_watcher.py`（Windows **`11 passed in 3.08s`** / Linux **`11 passed in 4.62s`**）。
+- **纯 CPU `0 MiB` 显存 4 选 1 单卡预检候卡已上线（`15:01:37` 复核，零干扰他人任务、严禁自启训练）**：
+  - 脱壳候卡进程 **`PID 27735`** 运行于 `/root/data2/w2s_mvp/runs/musique_v2_qwen3_preflight_20261205_150013`（`0 MiB` 显存、`full_training=false`、`retry=false`、`poll=10s`、最长待机 `12 h` 至 **`2026-12-06 03:01`** 北京时间）；
+  - `first_failure.json` 不存在，外部 4 卡 Ray 任务（`PID 25479–25482`）与全部 `47` 处 `STOP` 完整未动；
+  - 一旦任意 1 张卡连续 2 次（间隔 `≥10 s`）确认无外部真实计算且 `0%` 利用率，仅对该 1 张卡清退经校验的 `0%` `hold_gpus.py` 并运行 **50 题 `<3 分钟` 纯前向预检**（产出 `preflight_50q_report.json` 并复制至 `/root/data2/w2s_mvp/runs/agentic_v4_opd_20261130/musique_v2_qwen3_preflight_50q_20261205.json`），跑完即释放显存退出、等待用户审阅拍板。回执：[musique_v2_qwen3_preflight_receipt_20261205.json](file:///C:/Users/23008/orca/workspaces/orca-workspace/实验/runs/agentic_v4_opd_20261130/musique_v2_qwen3_preflight_receipt_20261205.json)。
+
+## MuSiQue V2 四臂（`G1_PR / G3_A / G3_B / G3_C`，等题量 `256` 题 + 共用 `R_PR` + 全量 Token 投入产出比）已封包过测；上线前遇外部 4 卡 `VLLM` 安全拒入（2026-12-05 14:23，北京时间）
+
+- **V2 实现与双端极简单测 100% 完工就绪**：
+  - 冻结协议：[MUSIQUE_V2_DEDAG_LAZY_MISS_PROTOCOL_20261205.md](file:///C:/Users/23008/orca/workspaces/orca-workspace/实验/docs/MUSIQUE_V2_DEDAG_LAZY_MISS_PROTOCOL_20261205.md)（SHA `296adaec...`，整合“三方案同跑 + 方案二 2A + 等训练题量 `32×8=256` 题无块级预算截断 + 全量 Token/耗时 `cost_benefit` 核算 + 四臂共用 `R_PR = EM + 0.5·C_T` 叠加观测纯增量”）；
+  - 不可变发布：`/root/data2/w2s_mvp/releases/musique_v2_dedag_20261205_141729`（SHA `3a25dd76...`，原封复用 `bm25_index_v1` SHA `99be5dcf...`）；
+  - 双端极简定向单测全通：`tests/test_musique_v2_dedag_core.py`（Windows **`7 passed in 2.26s`** / Linux **`7 passed in 4.27s`**）。
+- **准入前卡况突变：安全拒入（零干扰、无自动重试）**：
+  - `14:22:31` 准入核验发现四张 A800 已被外部 `VLLM::EngineCore` 占满（`PID 60882 / 37454 / 58141 / 36415`，利用率 **`73%–87%`**、显存 **`70–74.5 GiB`/卡**）；
+  - 严格执行底线停止在准入门前，零发信号、零锁卡、全部历史 `STOP` 内容完好，回执见 [musique_v2_dedag_admission_blocked_20261205.json](file:///C:/Users/23008/orca/workspaces/orca-workspace/实验/runs/agentic_v4_opd_20261130/musique_v2_dedag_admission_blocked_20261205.json)。待用户确认是否立即挂纯 CPU `0 MiB` 显存候卡监督器指向 `musique_v2_dedag_20261205_141729`。
+
+## 原 DAG 协议候卡监督器已止停；提交 3 套去 DAG / 同信息公平对照 / 按需低税候选方案待拍板（2026-12-05 12:30，北京时间）
+
+- **安全止停确认（`12:28:37` 北京时间）**：按用户暂缓原协议与重设计指令，已写入 `/root/data2/w2s_mvp/runs/musique_frontier_pi_2seed_watch_20261205_112921/STOP`，确认候卡进程 **`PID 28139` 在 4 秒内干净退出**（`status=stopped_by_user`），远端 `:34591` 剩余 **`0`** 个本项目进程、零占卡、未触碰外部 Ray 训练（`PID 1120–1123`）。
+- **重设计状态（零写码、零占卡）**：围绕去 DAG 化通用剩余金段落 $U(c)=S_{\text{gold}}\setminus D(c)$、同信息量基线 `G1-PR`（2 卡双臂对决 / 4 卡双 Seed）、策略 A（首错定点补采）vs 策略 B（主干按需触发，叶子零递归）及保留全部反 `ERR-001` 硬护栏，已向用户提交 3 套候选方案待拍板。
+
+## MuSiQue-Ans `Frontier-PI Tree-GRPO` 升级为 `G1 vs G3` 双 Seed 配对四卡方案，新版纯 CPU `0 MiB` 显存候卡监督器已上线待命（2026-12-05 11:31，北京时间）
+
+- **用户修订与协议锁定**：按用户 `11:15` 指令删除首轮 `G0` 与 `G2`，将 4 张 A800 全部聚焦于 **`G1`（Tree-GRPO）vs `G3`（Frontier-PI Tree-GRPO）双 Seed 配对对照**（[MUSIQUE_FRONTIER_PI_TREE_GRPO_PROTOCOL_20261204.md](file:///C:/Users/23008/orca/workspaces/orca-workspace/实验/docs/MUSIQUE_FRONTIER_PI_TREE_GRPO_PROTOCOL_20261204.md)，SHA `475833ab...`）：
+  - `GPU 0 / G1_s0`（`seed=20261204`）vs `GPU 1 / G3_s0`（`seed=20261204`）；
+  - `GPU 2 / G1_s1`（`seed=20261205`）vs `GPU 3 / G3_s1`（`seed=20261205`）；
+  - 同 seed 严格配对初始 LoRA 权重与题序、跨 seed 独立；共用冻结 `400` 题主集 + `80` 题 `K_pre=0` 困难集（`panel_seed=20261204`）；双 seed 各自独立执行 Update-8 反 `ERR-001` 送达门禁，并输出单 seed + 双 seed 池化配对净增益 `Δ̄ = (Δ_s0 + Δ_s1) / 2` 与 95% CI。
+- **旧候卡止停与新版部署核验（`11:30:25` 北京时间复核，零占卡、零干扰他人任务）**：
+  - 旧四臂候卡 `PID 32600` 已通过 `/root/data2/w2s_mvp/runs/musique_frontier_pi_watch_20261205_011646/STOP` 干净退出；
+  - 新版不可变发布：`/root/data2/w2s_mvp/releases/musique_frontier_pi_2seed_20261205_112921`（SHA `97e9e41c...`，原封复用 `bm25_index_v1` SHA `99be5dcf...`），双端 **`18/18` 极简定向单测全通**；
+  - 新版纯 CPU 脱壳候卡进程 **`PID 28139`** 运行于 `/root/data2/w2s_mvp/runs/musique_frontier_pi_2seed_watch_20261205_112921`（`0 MiB` 显存、`watcher_has_device_fds=false`、`watcher_holds_gpu_locks=false`、`retry=false`，最长待机 `24 h` 至 **`2026-12-06 11:29:27`**）；`first_failure.json` 不存在，外部 Ray 进程 `PID 1120–1123` 与全部 `37` 处历史 `STOP` 完整未动。
+- **预计耗时（北京时间 `Asia/Shanghai`）**：
+  - **排队等待时间**：取决于外部 Ray 任务何时自然结束，目前无法预估；
+  - **上卡后运行耗时**：因去掉最慢的 `G2` 全词表 KL，规划包络收窄至 **`3.5–11 小时`**（4 卡并行，完成第 1 个 block 后按实测吞吐刷新具体完成时刻）。回执：[musique_frontier_pi_2seed_watcher_receipt_20261205.json](file:///C:/Users/23008/orca/workspaces/orca-workspace/实验/runs/agentic_v4_opd_20261130/musique_frontier_pi_2seed_watcher_receipt_20261205.json)。
+
+## MuSiQue-Ans `Frontier-PI Tree-GRPO` 纯 CPU `0 MiB` 显存四卡候卡监督器已上线待命（2026-12-05 01:20，北京时间）
+
+- **纯 CPU 候卡监督器运行与安全核验（`01:19:02` 复核，零占卡、零干扰他人任务）**：
+  - 远端主机 `:34591`（`cs-c58a3-afbe0-server`），脱壳候卡进程 **`PID 32600`**；
+  - 不可变候卡发布：`/root/data2/w2s_mvp/releases/musique_frontier_pi_watcher_20261205_011646`，运行目录：`/root/data2/w2s_mvp/runs/musique_frontier_pi_watch_20261205_011646`（`retry=false`，最长待机至 **`2026-12-06 01:18:58`** 北京时间，可随时写 `STOP` 退出）；
+  - 复用已冻结实验发布 `/root/data2/w2s_mvp/releases/musique_frontier_pi_20261205_005048`（SHA `6dc00f16...`）与 BM25 索引 `/root/data2/w2s_mvp/data/musique/bm25_index_v1/`（SHA `99be5dcf...`）；
+  - 极简单测 `tests/test_musique_watcher.py` 双端秒通（Windows **`8 passed in 0.09s`** / Linux **`8 passed in 0.24s`**）；
+  - 实况核验：`0 MiB` 显存、`watcher_has_device_fds=false`、`watcher_holds_gpu_locks=false`、`first_failure.json` 不存在，外部 Ray 进程 `PID 1120–1123` 启动时间及 36 处历史 `STOP` 完整未动；
+  - 触发逻辑：每 `15 s` 轮询一次，待**连续 2 次（间隔 `≥15 s`）**确认 4 卡均无非占位外部进程且 `0%` 利用率后，仅清退经 `(pid, start_time, cmdline, 0% util, <=2500 MiB)` 核验的 `hold_gpus.py`，立即自动拉起四卡 `K_pre=0` 困难集预选 → 四臂 `G0/G1/G2/G3` 常驻训练与盲视评测。
+- **预计耗时说明（北京时间 `Asia/Shanghai`）**：
+  - **排队等待时间**：取决于外部 Ray 任务何时自然结束，目前无法预估；
+  - **准入上卡后运行耗时**：尚未实测 MuSiQue 端到端吞吐，冻结监督器规划包络为 **`4–13 小时`**（待上卡跑完第 1 个 block 后按实测 tok/s 刷新具体北京时间完成窗口）。回执：[musique_frontier_pi_watcher_receipt_20261205.json](file:///C:/Users/23008/orca/workspaces/orca-workspace/实验/runs/agentic_v4_opd_20261130/musique_frontier_pi_watcher_receipt_20261205.json)。
+
+## MuSiQue-Ans `Frontier-PI Tree-GRPO` 全套代码、数据与 BM25 索引已就绪通过双端单测；上线前复核遇他人 4 卡真实 Ray 训练，安全拒入待机（2026-12-05 00:53，北京时间）
+
+- **全套实现、数据与双端极简单测 100% 就绪**：
+  - `gpt-6.2-sol`（`ultra`）已完成 `w2s/musique_frontier_pi/` 全套实现并冻结至不可变发布 `/root/data2/w2s_mvp/releases/musique_frontier_pi_20261205_005048`（SHA `6dc00f16...`）；
+  - 官方 `musique_ans_v1.0_{train,dev}.jsonl`（`19,938` 训练 + `2,417` 验证，修正 `#i -> question_decomposition[i-1]` 官方 `1-based` 映射并妥善处理 `"#9 Dream"` 字面标题）与去重 `101,951` 段落 `scipy.sparse` CSR Okapi BM25 索引及 `400` 题分层主评测集已建库锁哈希至 `/root/data2/w2s_mvp/data/musique/bm25_index_v1/`（SHA `99be5dcf...`）；
+  - 全部 **`7/7` 极简定向单测**双端秒通（本地 Windows `2.63 s` / 远端 Linux `:34591` `2.92 s`）。
+- **上线准入安全拒入（零干扰他人任务、无自动重试）**：
+  - 编码建库期间（约 `00:38`），他人已在 `:34591` 全部 4 张 A800 上拉起真实 4 卡 Ray 训练（`ray::WorkerDict.actor_rollout_update_actor`，PID `1120/1121/1122/1123`，利用率 **`80–82%`**，单卡显存 `~40 GiB`）；
+  - `00:51:10` 上线门禁复核检测到外部真实计算进程，按底线严格拒入（记录于 `/root/data2/w2s_mvp/runs/musique_frontier_pi_20261205_005048/first_failure.json`），零发信号、零锁卡、全部 36 处历史 `STOP` 完整保留；现已待命，随时可一键拉起或挂纯 CPU 0 显存候卡器。
+
+## MuSiQue-Ans `Frontier-PI Tree-GRPO` 冻结协议定稿待拍板；ALFWorld V5.1 在跑评测已全部干净停止（2026-12-04 21:29，北京时间）
+
+- **ALFWorld V5.1 在跑评测已全部干净停止（`21:12` 复核）**：已在 `/root/data2/w2s_mvp/runs/v5_1_stage1_4gpu_resident_20261204_155430/STOP` 写入停机屏障并干净退出全部 V5.1 进程（`8017 / 8019 / 8020 / 8021 / 27492`，远端复核剩余 `0` 个本项目进程，四卡当前仅存外部进程未触碰）。已保存最终官方成绩完整留档：`B_root_GRPO valid_unseen = 47/134 (35.07%)`、`B_shallow_GRPO valid_unseen = 42/134 (31.34%)` & `valid_seen = 47/140 (33.57%)`、`M_action_OPD valid_unseen = 42/134 (31.34%)`。
+- **错误档案已建立**：[error.md](file:///C:/Users/23008/orca/workspaces/orca-workspace/实验/error.md) 已建档 `ERR-001`（V5.1 Stage 1 防御性退化复盘与硬防复发条款）。
+- **首发新赛道与冻结实验协议已定稿（仅设计，未写代码、未占卡、未启动）**：
+  - 经 `gpt-6.2-astra`（ultra）进攻性路线博弈（[gpt_astra_pivot_route_debate_20261204.md](file:///C:/Users/23008/orca/workspaces/orca-workspace/实验/runs/agentic_v4_opd_20261130/gpt_astra_pivot_route_debate_20261204.md)）及 `:34591` 环境/本地权重预核（`/public/huggingface-models/Qwen/Qwen2.5-7B-Instruct` 已有；`.venv-agentic` 有 `scipy/datasets/torch/peft/transformers/vllm`，无 `pyserini/rank_bm25` → 锁定零外依赖 `scipy.sparse` CSR Okapi BM25），正式产出并自查排雷冻结协议：[docs/MUSIQUE_FRONTIER_PI_TREE_GRPO_PROTOCOL_20261204.md](file:///C:/Users/23008/orca/workspaces/orca-workspace/实验/docs/MUSIQUE_FRONTIER_PI_TREE_GRPO_PROTOCOL_20261204.md)。
+  - 协议已纳入协调者排雷修订：取消原草案中要求“同时严格卡死精确 `7,500 tokens` 且精确 `75 calls` 否则 `budget_infeasible` 停机”的自爆条款，改为**不可分割配对树单元累计配速（`<= 240,000` charged tokens 主预算 + `<= 2,400` 检索调用硬上限，第 32 块留出单单元上界避免中途截断，允许按需少搜并完整汇报实际 calls 与 tokens/call）**。
+  - **等待用户最终拍板**：获批后方交由 `gpt-6.2-sol`（ultra）实现与极简定向验收，并按 10 分钟短占位/直上卡规则启动四卡并行。
+
+## 战略全面转向：正式终止 ALFWorld，完成多跳知识检索与长程推理首轮联网 Survey（2026-12-04 20:26，北京时间）
+
+- **ALFWorld 结项归档**：V5.1 Stage 1 `valid_unseen (134)` 实测 **`B_root_GRPO = 47/134 (35.07%)`** > `init_eval = 43/134 (32.09%)` > `B_shallow_GRPO = 42/134 (31.34%)` = `M_action_OPD = 42/134 (31.34%)`，严格证伪了短链路 ALFWorld 上前向树分叉的采样效率优势。正式终止 ALFWorld 探索，不再投入新卡时。
+- **最高优先级新规已固化至 [AGENTS.md](file:///C:/Users/23008/orca/workspaces/orca-workspace/实验/AGENTS.md#L1-L7)**：全面转向多跳知识检索（HotpotQA / 2Wiki / MuSiQue / GAIA）与长程推理（MATH-500 / AIME）；死守“额外/特权信息赋能采样与信用分配”核心创新；与 `gpt-6.2-astra` 保持进攻性立场严禁妥协退化；强制先联网 Survey 再设计；极简结构化交付，严禁未经用户拍板擅自上卡或占卡。
+- **首轮联网 Survey 与两条尖刀候选路线已呈交用户拍板**：
+  - 路线 A：**PI-TreeGRPO for Multi-Hop Search QA**（HotpotQA / 2Wiki / MuSiQue / Bamboogle）；
+  - 路线 B：**PI-Fork Tree-GRPO for Long-CoT Math**（MATH-500 / AIME / OlympiadBench）；
+  - 当前未占卡、未启动任何新训练，静候用户拍板选定首发赛道与细化方向。
+
+## V5.1 Stage 1 三臂训练全部 100% 完工，四张 A800 全满载并行官方独立评测中（2026-12-04 19:25，北京时间）
+
+- **三臂训练完工汇总（`v5_1_stage1_4gpu_resident_20261204_155430`，每臂精确 `150,000` 生成 token，零报错）**：
+  - `M_action_OPD`（GPU 0+1, `PID 8019`）：`17:18:45` 完工（`updates=3, skipped=3`, `30.4 tok/s`, `lambda_init=0.004129`），已卸载 GPU 1 上 32B；
+  - `B_root_GRPO`（GPU 3, `PID 8021`）：`17:21:25` 完工（`updates=4, skipped=2`, `29.3 tok/s`）；
+  - `B_shallow_GRPO`（GPU 2, `PID 8020`）：复用 `132801` 已训 `final_adapter`（`updates=6, skipped=0`），已率先产出 **`valid_unseen = 42/134 (31.34%)`**（参考 `init_eval: 43/134 = 32.09%`）。
+- **GPU 1 已成功利用拉满四卡（`19:24:41` 复核，零干扰原进程、`first_failure.json` 不存在）**：
+  - 按用户批准方案 2，于 `19:22:51` 在隔离目录 `eval_accel_gpu1/` 内启动独立 `batch_size=1` 贪心评测 **`PID 27492`**（GPU 1 `18,616 MiB` / **`56%`** 利用率，与 `8019` 残留 `530 MiB` 共存安全无冲突，复用 `8017` 同项目锁），提前跑 `M_action_OPD` 的 `valid_seen (140)`（已写出 `1/140`，预计 **`20:50–21:15`** 出分）；
+  - 原监督器 `PID 8017` 及三路常驻评测全部健康推进：`M_action_OPD valid_unseen` **`123/134`**、`B_root_GRPO valid_unseen` **`127/134`**（约 `19:30–19:35` 均将出 `valid_unseen` 官方分）、`B_shallow_GRPO valid_seen` **`86/140`**（预计 `~20:05` 完）；全套主流程预计 **`21:25–21:45`** 完工并释放四卡。回执：`runs/agentic_v4_opd_20261130/v5_1_gpu1_eval_accel_receipt_20261204.json`。
+
+## V5.1 Stage 1 常驻直连评测版（`v5_1_stage1_4gpu_resident_20261204_155430`）已于四张 A800 全部正式运行（2026-12-04 16:00，北京时间）
+
+- **前次 `132801` 复盘与资产复用（历史目录与 `STOP` 完整保留未动）**：
+  - `132801` 已成功完成 `calibration.json`（`self_floor=0.0`, `causal_tail=0.0`, `lambda_init=0.004129`）以及 **`B_shallow_GRPO` 全部 `150,000` token 训练与 `final_adapter` 保存**（SHA `d9abb2d5...`）；仅在 `15:03:20` 新起独立评测子进程时触发了评测启动前的 `idle` 门禁并连带中止另两臂。
+  - 现已改造为 **同进程常驻 `训练 → valid_unseen → valid_seen`（不退进程、不释放显存、彻底取消训练与评测/分片之间的 NVML 空闲判定）**，并只读校验复用 `132801/calibration.json`、`roster.json` 与 `B_shallow_GRPO/final_adapter`（直接省下 ~2.5 小时），双端定向测试全通（Windows `19 passed, 2 skipped` / Linux **`21 passed`**）。
+- **四卡实时运行实况（`2026-12-04 15:59:57` 复核，`28 ms` 无缝接管、零报错）**：
+  - 运行目录：`/root/data2/w2s_mvp/runs/v5_1_stage1_4gpu_resident_20261204_155430`（监督器 **`PID 8017`** 独占 4 张卡的 UUID FLOCK，`15:54:50` 清退 4 个 `0%` `hold_gpus.py` `1542/1682/1748/1814` 后仅 **`0.028 s`** 即全量拉起，`retry=false`）：
+  - **GPU 0 (`19,869 MiB`, `94%`) + GPU 1 (`64,477 MiB`)**：常驻 **`PID 8019`**（**`M_action_OPD`**，复用校准 `lambda_init=0.004129` 直训，已跑 **`5,164 / 150,000`** tokens，`40.96 tok/s`，训完同进程直连 `valid_unseen 134 + valid_seen 140`）；
+  - **GPU 2 (`18,551 MiB`, `58%`)**：常驻 **`PID 8020`**（**`B_shallow_GRPO`** 官方独立 `batch_size=1` 贪心评测，复用 `132801` 已训 `final_adapter`，`valid_unseen` 已写出 **`3 / 134`** 题，跑完同进程无缝接 `valid_seen 140`）；
+  - **GPU 3 (`19,979 MiB`)**：常驻 **`PID 8021`**（辅助 **`B_root_GRPO`**，`d=0`，已跑 **`5,164 / 150,000`** tokens，`40.19 tok/s`，训完同进程直连双官方集评测）；
+  - `first_failure.json` 不存在。
+- **预计完成时间（北京时间 `Asia/Shanghai`）**：
+  - **`B_shallow_GRPO` 双官方集评测**：预计 **`16:50 – 17:10`** 率先出分；
+  - **`M_action_OPD` 与 `B_root_GRPO` 训完 + 双官方集常驻直评 + `stage1_summary.json` 全套完工**：预计今日 **`18:20 – 19:15`**（按 `:34591` 实测 `24.9–26.6 tok/s` 含反传速度估算）。回执：`runs/agentic_v4_opd_20261130/v5_1_stage1_resident_launch_receipt_20261204.json`。
+
 ## V5.1 Stage 1（`Qwen3-32B → Qwen3-8B` 三臂四卡满载训练）已于 `:34591` 全部四张 A800 正式上线运行（2026-12-04 13:37，北京时间）
 
 - **经管理员许可无缝清退孤立占位并 0.15 秒切入四卡满载**：

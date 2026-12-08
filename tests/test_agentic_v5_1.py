@@ -102,15 +102,11 @@ def test_action_mask_rejects_token_with_label_overlap():
 
 def test_stage1_schedules_and_holder_guard(monkeypatch):
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / 'scripts'))
-    from agentic_v5_1_stage1_4gpu import B, HOLDERS, M, R, S, U, eval_jobs, verify_holders
+    from agentic_v5_1_stage1_4gpu import B, HOLDERS, M, R, verify_holders
     from w2s.agentic_v5_1.phases import stage1_depth
 
     assert [stage1_depth(M, i) for i in range(4)] == [stage1_depth(B, i) for i in range(4)] == [0, 1, 0, 1]
     assert [stage1_depth(R, i) for i in range(4)] == [0] * 4
-    started = {(B, U)}
-    assert list(eval_jobs({3}, {B, R}, started)) == [(3, (B, S))]
-    assert list(eval_jobs({2, 3}, {B, R}, started | {(B, S), (R, U)}))[:1] == [(2, (R, S))]
-    assert list(eval_jobs({0, 1}, {M}, started)) == [(0, (M, U)), (1, (M, S))]
     rows = [dict(index=i, compute_pids=[p], util_percent=0) for i, p in enumerate(HOLDERS)]
     identities = dict.fromkeys(HOLDERS, (1, 1234))
     verify_holders(rows, identities)
@@ -139,13 +135,12 @@ def test_pristine_digest_detects_changes_in_both_lora_matrices():
 
 
 @pytest.mark.skipif(not STAGE1_ROSTER.is_file(), reason='requires the production Linux release environment')
-def test_stage1_libc_pidfd_fallback(monkeypatch):
+def test_stage1_libc_pidfd(monkeypatch):
     import os
 
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / 'scripts'))
     from agentic_v5_1_stage1_4gpu import pidfd_api
 
-    monkeypatch.delattr(os, 'pidfd_open', raising=False)
     open_fd, send_signal = pidfd_api()
     fd = open_fd(os.getpid())
     try:
@@ -326,3 +321,111 @@ def test_resume_intake_verifies_pinned_sources_and_skips_rollout(tmp_path):
     with pytest.raises(ValueError, match='SHA-256'):
         intake_phase1(other, prior, hashes)
     assert not (other / 'phase1_intake.json').exists()
+
+
+def test_resident_worker_trains_then_evaluates_both_splits(tmp_path, monkeypatch):
+    import os
+    import sys
+    from types import SimpleNamespace
+    import torch
+    from w2s.agentic_v4_opd.protocol import PROTOCOL_VERSION
+    from w2s.agentic_v5_1 import phases
+    from w2s.agentic_v5_1.protocol import write_json
+    from w2s.agentic.data_manifest import digest
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / 'scripts'))
+    import agentic_v5_1_stage1_4gpu as launcher
+
+    run = tmp_path.resolve()
+    uuids = ['gpu0', 'gpu1', 'gpu2', 'gpu3']
+    write_json(run / 'config.json', {'gpu_uuids': uuids})
+    write_json(run / 'roster.json', {})
+    monkeypatch.setattr(launcher, 'ROOT', run)
+    monkeypatch.setattr(launcher, 'STAGE1_ROSTER_SHA', digest(run / 'roster.json'))
+    monkeypatch.setattr(launcher, 'a800_inventory', lambda *args: pytest.fail('post-admission NVML probe'))
+    monkeypatch.setenv('CUDA_VISIBLE_DEVICES', 'gpu3')
+    monkeypatch.setenv('V51_PARENT', str(os.getppid()))
+    monkeypatch.setitem(sys.modules, 'fcntl', SimpleNamespace(flock=lambda *a: None, LOCK_EX=2, LOCK_NB=4))
+    monkeypatch.setattr(torch.cuda, 'init', lambda: None)
+    monkeypatch.setattr(torch.cuda, 'device_count', lambda: 1)
+    lock = run / 'deployment/locks/gpu3.lock'
+    lock.parent.mkdir(parents=True)
+    events = []
+    student = SimpleNamespace(model=SimpleNamespace(eval=lambda: events.append('eval_mode')), check_memory=lambda: 0)
+    monkeypatch.setattr(phases, 'load_model', lambda *args, training: student)
+
+    def train_loaded(run, arm, roster, model, teacher, coefficient):
+        assert model is student and teacher is None and coefficient == 0.0
+        events.append('train')
+        adapter = run / arm / 'final_adapter'
+        adapter.mkdir(parents=True)
+        files = {name: write_adapter_file(adapter / name) for name in ('adapter_config.json', 'adapter_model.safetensors')}
+        write_json(run / f'{arm}_done.json', dict(adapter=str(adapter), adapter_sha256=files))
+
+    def write_adapter_file(path):
+        path.write_bytes(b'weights fixture')
+        return digest(path)
+
+    monkeypatch.setattr(phases, 'train_loaded', train_loaded)
+    monkeypatch.setattr(phases, 'ROOT', run)
+    manifest = run / 'manifest.json'
+    monkeypatch.setattr(phases, 'MANIFEST', manifest)
+    monkeypatch.setattr(phases, 'EVAL', dict.fromkeys(launcher.SPLITS, (1, 0)))
+    entries = {}
+    for split in launcher.SPLITS:
+        path = run / f'{split}.jsonl'
+        phases.append(path, dict(task_id=split, partition=split))
+        entries[split] = dict(file=path.name, tasks_sha256=digest(path))
+    write_json(manifest, dict(protocol=PROTOCOL_VERSION, partitions=entries, data_root=str(run)))
+
+    def greedy(model, rows, root, *, stop, audit):
+        stop()
+        assert model is student and audit and root.name == rows[0]['task_id']
+        events.append(root.name)
+        return [dict(won=0)], 0.1
+
+    monkeypatch.setattr(phases, 'greedy_batch', greedy)
+    with lock.open('xb') as fd:
+        monkeypatch.setenv('V51_LOCK_FDS', f'{{"gpu3": {fd.fileno()}}}')
+        launcher.worker(run, 'train', launcher.R)
+    assert events == ['train', 'eval_mode', *launcher.SPLITS]
+    assert all(phases.read(run / f'{launcher.R}_{split}.json')['pid'] == os.getpid() for split in launcher.SPLITS)
+
+
+def test_verified_reuse_preserves_historical_files_and_rejects_tampering(tmp_path, monkeypatch):
+    from w2s.agentic.data_manifest import digest
+    from w2s.agentic_v5_1.protocol import STAGE1_STREAM_SHA, write_json
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / 'scripts'))
+    from agentic_v5_1_stage1_4gpu import B, CALIBRATION_LAMBDA, intake_reuse, read
+
+    source = tmp_path.resolve() / '132801'
+    adapter = source / B / 'final_adapter'
+    adapter.mkdir(parents=True)
+    (source / 'STOP').write_bytes(b'historical stop\n')
+    write_json(source / 'roster.json', dict(stream_sha=STAGE1_STREAM_SHA))
+    write_json(source / 'calibration.json', dict(lambda_init=CALIBRATION_LAMBDA, self_floor=0.0,
+               causal_tail=dict(student=0.0, teacher=0.0), pristine_lora_B=True, adapter_sha256_before='x',
+               adapter_sha256_after='x', fallback=False, teacher_decode_tokens=0))
+    for name in ('adapter_config.json', 'adapter_model.safetensors'):
+        (adapter / name).write_bytes(b'adapter fixture')
+    ledger = f'{B}_done.json'
+    write_json(source / ledger, dict(arm=B, adapter=str(adapter), stream_sha=STAGE1_STREAM_SHA,
+               train_gen_tokens=CAP, remaining=0, complete_forests=26, updates=6,
+               adapter_sha256={p.name: digest(p) for p in adapter.iterdir()}))
+    hashes = {p.relative_to(source).as_posix(): digest(p) for p in source.rglob('*') if p.is_file()}
+    run = tmp_path.resolve() / 'new'
+    run.mkdir()
+    intake_reuse(run, source, hashes)
+    assert read(run / 'reused_artifacts.json')['historical_sha256'] == hashes
+    assert read(run / ledger)['adapter'] == str(run / B / 'final_adapter')
+    assert not (run / 'STOP').exists()
+    assert all(digest(source / p) == sha for p, sha in hashes.items())
+    assert all(digest(run / p) == sha for p, sha in hashes.items() if p not in ('STOP', ledger))
+
+    (adapter / 'adapter_model.safetensors').write_bytes(b'tampered')
+    rejected = tmp_path.resolve() / 'rejected'
+    rejected.mkdir()
+    with pytest.raises(ValueError, match='SHA-256 mismatch: .*/adapter_model.safetensors'):
+        intake_reuse(rejected, source, hashes)
+    assert not (rejected / 'reused_artifacts.json').exists()

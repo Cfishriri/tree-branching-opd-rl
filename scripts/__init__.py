@@ -1,1 +1,1 @@
-"""Project command helpers, isolated from third-party packages named scripts."""
+"""Experiment entry points and shared deployment helpers."""

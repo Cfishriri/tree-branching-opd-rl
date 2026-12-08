@@ -171,14 +171,26 @@ class IdleTracker:
         self.states[server], self.last[server] = current, now
 
 
-def render(configs, results, received, pending, interval, stale_after):
+def render(configs, results, received, pending, interval, stale_after, colab=None):
     from rich.console import Group
     from rich.panel import Panel
     from rich.table import Table
     from rich.text import Text
 
-    blocks = [Text('双服务器 GPU 实时监控  |  ' + now_text() + ' 北京时间', style='bold cyan'),
-              Text(f'刷新 {interval:g} 秒 · Ctrl+C 退出 · 只读监控，不预约、不自动启动实验')]
+    blocks = [Text('GPU 实时监控  |  ' + now_text() + ' 北京时间', style='bold cyan'),
+              Text(f'刷新 {interval:g} 秒 · Ctrl+C 退出 · 服务器只读观察')]
+    if colab is not None:
+        state = colab.snapshot()
+        retry = state.get('retry_in')
+        detail = state.get('detail', '')
+        if retry is not None:
+            detail += f' 下次尝试：{retry // 60:02d}:{retry % 60:02d}'
+        blocks.append(Panel(Group(
+            Text(state['status'], style='bold cyan'),
+            Text(f"尝试 {state['attempts']}/40 · " + state.get('checked_at', '')),
+            Text(detail),
+            Text('连接成功可能消耗计算单元；无公开库存查询，不能保证分配到 A100。', style='dim'),
+        ), title='Google Colab · A100'))
     styles = {'busy': 'red', 'unknown': 'yellow', 'candidate': 'yellow', 'idle': 'green'}
     for key, config in enumerate(configs):
         result = results.get(key)
@@ -238,7 +250,10 @@ def main():
     parser.add_argument('--once', action='store_true', help='Collect once, then exit')
     parser.add_argument('--cycles', type=int, default=0, help='Stop after N polls; 0 means continuous')
     parser.add_argument('--json', action='store_true', help='Print one JSON record per server per poll')
+    parser.add_argument('--colab', action='store_true', help='Open Edge and retry Colab A100 connections')
     args = parser.parse_args()
+    if args.colab and (args.json or args.once or args.cycles):
+        parser.error('--colab requires continuous interactive mode')
     if args.interval < 1 or args.cycles < 0:
         parser.error('interval must be >=1 and cycles >=0')
     configs = json.loads(args.config.read_text(encoding='utf-8-sig'))
@@ -254,6 +269,40 @@ def main():
     from rich.console import Console
     from rich.live import Live
     console = Console()
+    colab = None
+    if args.colab:
+        from colab_watch import ColabWatcher, launch_login_browser
+        try:
+            console.print('先在普通 Edge 完成 Google 登录；此阶段不由自动化控制。登录状态保存在监控专用配置中。')
+            launch_login_browser()
+            confirmation = console.input('登录完成后，关闭刚打开的全部监控专用 Edge 窗口，再输入 OK 继续（回车跳过）：').strip()
+        except OSError:
+            console.print('无法打开登录窗口，请检查 Microsoft Edge。')
+            confirmation = ''
+        except (KeyboardInterrupt, EOFError):
+            return 0
+        if confirmation.upper() == 'OK':
+            colab = ColabWatcher()
+            colab.start()
+        try:
+            if colab is not None:
+                console.print('正在重新打开已登录的 Colab。请打开一个笔记本，选择 A100 并保存运行时设置。')
+                console.print('每 3 分钟重试连接，最多 40 次；连接后可能消耗计算单元。Ctrl+C 退出。')
+                while not colab.ready.wait(0.2):
+                    pass
+                if not colab.thread.is_alive():
+                    console.print(colab.snapshot()['detail'])
+                else:
+                    confirmation = console.input('设置完成后输入 A100 开始（直接回车仅监控服务器）：').strip()
+                    if confirmation.upper() == 'A100':
+                        colab.armed.set()
+                    else:
+                        colab.close()
+                        colab = None
+        except (KeyboardInterrupt, EOFError):
+            if colab is not None:
+                colab.close()
+            return 0
     live_context = nullcontext(None) if args.json or args.once else Live(console=console, refresh_per_second=2, vertical_overflow='visible')
     pool = ThreadPoolExecutor(max_workers=len(servers))
     try:
@@ -274,20 +323,22 @@ def main():
                             print(json.dumps({'server': configs[key]['name'], 'port': configs[key]['port'],
                                               **result}, ensure_ascii=True), flush=True)
                     if live is not None:
-                        live.update(render(configs, results, received, set(futures.values()), args.interval, tracker.stale_after))
+                        live.update(render(configs, results, received, set(futures.values()), args.interval, tracker.stale_after, colab))
                 cycle += 1
                 if limit and cycle >= limit:
                     break
                 while time.monotonic() - started < args.interval:
                     if live is not None:
-                        live.update(render(configs, results, received, set(), args.interval, tracker.stale_after))
+                        live.update(render(configs, results, received, set(), args.interval, tracker.stale_after, colab))
                     time.sleep(0.2)
         if args.once and not args.json:
-            console.print(render(configs, results, received, set(), args.interval, tracker.stale_after))
+            console.print(render(configs, results, received, set(), args.interval, tracker.stale_after, colab))
     except KeyboardInterrupt:
         if not args.json:
             console.print('监控已停止。')
     finally:
+        if colab is not None:
+            colab.close()
         for server in servers:
             server.close()
         pool.shutdown(wait=True, cancel_futures=True)

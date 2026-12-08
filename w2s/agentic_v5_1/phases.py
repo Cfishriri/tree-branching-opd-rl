@@ -1,5 +1,6 @@
 """GPU workers for the isolated V5.1 relay."""
 from collections import Counter
+import gc
 import hashlib
 import os
 from pathlib import Path
@@ -212,7 +213,7 @@ def stage1_depth(arm, index):
     return 0 if arm == B_ROOT else STAGE1_DEPTHS[index % 2]
 
 
-def train(run, arm, roster):
+def train(run, arm, roster, *, eval_splits=()):
     torch.manual_seed(SEED)
     student = load_model(8, 'cuda:0', training=True)
     teacher = load_model(32, 'cuda:1') if arm == M else None
@@ -220,6 +221,14 @@ def train(run, arm, roster):
         compatibility(student, teacher)
     coefficient = read(run / 'calibration.json')['lambda_init'] if teacher is not None else 0.0
     train_loaded(run, arm, roster, student, teacher, coefficient)
+    if eval_splits:
+        verified_adapter(run, arm)
+        if teacher is not None:
+            del teacher
+            gc.collect()
+            with torch.cuda.device(1):
+                torch.cuda.empty_cache()
+        eval_loaded_model(run, arm, student, eval_splits)
 
 
 def train_loaded(run, arm, roster, student, teacher, coefficient):
@@ -271,24 +280,37 @@ def train_loaded(run, arm, roster, student, teacher, coefficient):
     arm_root = run / arm
     arm_root.mkdir(exist_ok=False)
     adapter = save_adapter(student.model, arm_root, name='final_adapter')
-    files = sorted((arm_root / 'final_adapter').glob('*'))
+    files = sorted(adapter.iterdir())
     require(files and all(path.is_file() for path in files), 'adapter missing')
     write_json(run / f'{arm}_done.json', dict(progress, unused_final_update_forest_count=len(pending),
                unused_final_update_forest_tokens=sum(f['tokens'] for f in pending),
-               adapter=str(arm_root / 'final_adapter'), adapter_sha256={p.name: file_sha(p) for p in files},
+               adapter=str(adapter), adapter_sha256={p.name: file_sha(p) for p in files},
                stream_sha=roster['stream_sha']))
 
 
+def verified_adapter(run, arm):
+    record = read(run / f'{arm}_done.json')
+    adapter = run / arm / 'final_adapter'
+    hashes = record['adapter_sha256']
+    require(Path(record['adapter']) == adapter == adapter.resolve(strict=True)
+            and {'adapter_config.json', 'adapter_model.safetensors'} <= hashes.keys()
+            and {p.name for p in adapter.iterdir()} == hashes.keys()
+            and all(p.is_file() and not p.is_symlink() and file_sha(p) == hashes[p.name]
+                    for p in adapter.iterdir()), 'adapter integrity')
+    return adapter
+
+
 def eval_split(run, arm, splits):
+    adapter = verified_adapter(run, arm)
+    eval_loaded_model(run, arm, load_model(8, 'cuda:0', adapter=adapter), splits)
+
+
+def eval_loaded_model(run, arm, model, splits):
     from w2s.agentic_v4_opd.protocol import PROTOCOL_VERSION
 
-    record = read(run / f'{arm}_done.json')
-    adapter = Path(record['adapter'])
-    require(adapter.resolve() == run / arm / 'final_adapter' and all(file_sha(adapter / p) == sha
-            for p, sha in record['adapter_sha256'].items()), 'adapter integrity')
+    model.model.eval()
     manifest = read(MANIFEST)
     require(manifest['protocol'] == PROTOCOL_VERSION, 'official manifest protocol')
-    model = load_model(8, 'cuda:0', adapter=adapter)
     for split in splits:
         entry = manifest['partitions'][split]
         path = MANIFEST.parent / f'{split}.jsonl'
@@ -308,7 +330,7 @@ def eval_split(run, arm, splits):
             for task in batch:
                 append(run / f'{arm}_{split}.jsonl', task)
         write_json(run / f'{arm}_{split}.json', dict(tasks=results, count=len(results), wins=sum(r['won'] for r in results),
-                   elapsed_seconds=elapsed, peak_reserved_bytes=model.check_memory(), v41_root_parity=True,
+                   elapsed_seconds=elapsed, pid=os.getpid(), peak_reserved_bytes=model.check_memory(), v41_root_parity=True,
                    manifest_sha=entry['tasks_sha256']))
 
 
