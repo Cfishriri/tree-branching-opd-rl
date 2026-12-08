@@ -12,7 +12,7 @@ import time
 RELEASE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RELEASE))
 from scripts.adopd_v6_chain import BIN, health
-from scripts.musique_frontier_pi_watcher import identity, is_holder, query
+from scripts.musique_frontier_pi_watcher import identity, is_holder, pidfd_api, query
 from w2s.adopd_v6.ipc import Client
 from w2s.adopd_v6.model import process_title
 from w2s.musique_frontier_pi.data import dump, read
@@ -110,11 +110,14 @@ def manage(run, contract, cfg):
 
     status('waiting_teacher')
     last_signature = None
+    science_fd = None
     try:
-        science_fd = os.pidfd_open(SCIENCE_PID)
-    except ProcessLookupError:
-        science_fd = None
-    try:
+        open_fd, _ = pidfd_api()
+        require(open_fd is not None, 'Linux pidfd is unavailable')
+        try:
+            science_fd = open_fd(SCIENCE_PID)
+        except ProcessLookupError:
+            pass
         while True:
             stopping = (run / 'STOP').exists()
             ready = (run / 'teacher.ready').is_file()

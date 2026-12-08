@@ -260,6 +260,12 @@
 - Cause: A fresh ScienceWorld JVM can advance ambient simulation state differently under the same seed and action sequence. Replay equality is required before sharing any sampled prefix.
 - Prevention: Close the failed sibling environments and recreate all three siblings from independent ScienceWorld resets at fork 0. Keep the original trunk, include every generated turn exactly once, and log the mismatch even when the remaining token budget leaves the batch incomplete.
 
+## ADOPD-V6-NoPriv | Dispatcher pidfd compatibility (2026-12-08)
+
+- Fact: Dispatcher PID 42920 exited before any student launch when the remote virtualenv lacked `os.pidfd_open`. The teacher and ScienceWorld continued running.
+- Cause: The dispatcher used the standard-library entry point without checking the deployment interpreter.
+- Prevention: Reuse the existing libc-backed `pidfd_api()` helper and test pidfd open/close in the remote virtualenv before the corrected launch. Preserve the failed dispatcher log and require explicit approval for another launch.
+
 ## ADOPD-V6 run06 | Deployment verification at the shell boundary (2026-12-08)
 
 - Fact: The first Linux run passed all 17 tests in 20.24 seconds and included a warning count. The staging parser expected a warning-free summary and stopped before touching run05. A warm Linux run passed all 17 tests in 4.14 seconds.
