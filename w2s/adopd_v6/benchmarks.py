@@ -1,11 +1,21 @@
 """V6 panel pins, fresh ScienceWorld JVMs, and MuSiQue privilege filtering."""
 from dataclasses import dataclass
+from pathlib import Path
 
 from w2s.unified_disagreement_opd import benchmarks as existing
 from w2s.musique_frontier_pi.data import read, score
 from w2s.musique_frontier_pi.bm25 import BM25
 
 from .action import alias_patterns, reject_leak, scrub_passage
+
+
+def load_alfworld_full(root, tokenizer, seed):
+    bench = existing.load('alfworld', root, tokenizer, seed)
+    data = Path(root) / 'data/alfworld'
+    data = next(path for path in (data / 'json_2.1.1', data) if (path / 'train').is_dir())
+    seen = [existing.Task(task.task_id, task.kind, 'valid_seen', task)
+            for task in existing.base.roster(data, 'valid_seen', 140)]
+    return bench, {'valid_unseen': bench.final, 'valid_seen': seen}
 
 
 @dataclass(frozen=True)

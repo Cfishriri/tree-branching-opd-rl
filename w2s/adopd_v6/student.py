@@ -1,9 +1,10 @@
 """Resident two-arm student with one update per complete four-leaf forest."""
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, replace
 import json
 from shutil import copyfile
 import math
+import os
 from statistics import pvariance
 import time
 
@@ -16,10 +17,10 @@ from w2s.musique_frontier_pi.data import dump, file_sha, read
 from w2s.unified_disagreement_opd.train import SEARCH_SYSTEM, reset_lane
 
 from .action import parse_action
-from .benchmarks import load
+from .benchmarks import load, load_alfworld_full
 from .ipc import CONTEXT, Client, ROWS
 from .model import STUDENT, token_contract
-from .optimization import gate_error, optimize
+from .optimization import TURN_MICRO_BATCH, gate_error, optimize
 
 SEED, BUDGET = 20261207, 160_000
 ARMS = ('adopd_grpo', 'root_grpo')
@@ -30,7 +31,7 @@ REPLAY_MISMATCHES = ('Non-deterministic prefix', 'Non-deterministic reset', 'Bli
 
 
 class Student(base.Policy):
-    def __init__(self, name, contract):
+    def __init__(self, name, contract, *, seed=SEED):
         from peft import LoraConfig, get_peft_model
         from transformers import AutoModelForCausalLM
 
@@ -42,7 +43,8 @@ class Student(base.Policy):
         self.base = AutoModelForCausalLM.from_pretrained(STUDENT, dtype=torch.bfloat16,
             attn_implementation='sdpa', device_map={'': 0}, local_files_only=True)
         self.base.requires_grad_(False)
-        torch.manual_seed(SEED)
+        self.seed = seed
+        torch.manual_seed(seed)
         self.model = get_peft_model(self.base, LoraConfig(task_type='CAUSAL_LM', r=16,
             lora_alpha=32, lora_dropout=0., target_modules=['q_proj', 'v_proj']))
         self.model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={'use_reentrant': False})
@@ -154,10 +156,10 @@ def stop(run):
         raise InterruptedError('STOP')
 
 
-def lane_for(bench, stack, task, index, leaf, *, privilege=False, trunk=None, fork=0, greedy=False):
+def lane_for(bench, stack, task, index, leaf, *, privilege=False, trunk=None, fork=0, greedy=False, seed=SEED):
     game = bench.game()
     stack.callback(game.close)
-    lane, facts = reset_lane(game, task, SEED, None if greedy else base.keyed_seed(SEED, index, leaf),
+    lane, facts = reset_lane(game, task, seed, None if greedy else base.keyed_seed(seed, index, leaf),
                              bench.search, privilege=privilege, trunk=trunk, fork=fork)
     lane.leaf = leaf
     lane.forest = index
@@ -187,8 +189,8 @@ def rollout(run, policy, lanes, budget=None, *, greedy=False):
     return tails
 
 
-def remote_teacher(run, contract, name, *, privileged=True, teacher_run=None):
-    client = Client((teacher_run or run) / 'ipc' / 't.sock', contract, name)
+def remote_teacher(run, contract, name, *, privileged=True, teacher_run=None, client_name=None):
+    client = Client((teacher_run or run) / 'ipc' / 't.sock', contract, client_name or name)
 
     def query(turn, temperature):
         if not privileged:
@@ -250,15 +252,15 @@ def score_turn(policy, teacher, turn):
                 mask_pieces=policy.tokenizer.convert_ids_to_tokens(mask))
 
 
-def forests(run, policy, bench, tasks, start, budget, teacher, *, privileged=True, fork_mode='disagreement'):
+def forests(run, policy, bench, tasks, start, budget, teacher, *, privileged=True, fork_mode='disagreement', seed=SEED):
     use_facts = privileged and teacher is not None
     with ExitStack() as stack:
         if fork_mode == 'root':
-            groups = [[lane_for(bench, stack, task, index, leaf, privilege=use_facts) for leaf in range(4)]
+            groups = [[lane_for(bench, stack, task, index, leaf, privilege=use_facts, seed=seed) for leaf in range(4)]
                       for index, task in enumerate(tasks, start)]
             tails = rollout(run, policy, [lane for group in groups for lane in group if not lane.complete], budget)
             return [(0, [], group, tails.get(group[0].forest, []), None) for group in groups]
-        trunks = [lane_for(bench, stack, task, index, 0, privilege=use_facts)
+        trunks = [lane_for(bench, stack, task, index, 0, privilege=use_facts, seed=seed)
                   for index, task in enumerate(tasks, start)]
         tails = {}
         if teacher:
@@ -275,7 +277,7 @@ def forests(run, policy, bench, tasks, start, budget, teacher, *, privileged=Tru
             try:
                 with ExitStack() as replay:
                     siblings = [lane_for(bench, replay, task, trunk.forest, leaf, trunk=trunk if teacher else None,
-                                         fork=fork) for leaf in range(1, 4)]
+                                         fork=fork, seed=seed) for leaf in range(1, 4)]
                     if teacher:
                         for lane in siblings:
                             if not lane.complete and policy.contexts(lane, lane.facts)[0] != trunk.turns[fork].blind:
@@ -291,7 +293,7 @@ def forests(run, policy, bench, tasks, start, budget, teacher, *, privileged=Tru
                 if not teacher or bench.name != 'scienceworld' or not str(exc).startswith(REPLAY_MISMATCHES):
                     raise
                 fork, mismatch_reason = 0, str(exc)
-                siblings = [lane_for(bench, stack, task, trunk.forest, leaf, privilege=use_facts)
+                siblings = [lane_for(bench, stack, task, trunk.forest, leaf, privilege=use_facts, seed=seed)
                             for leaf in range(1, 4)]
             leaves = [trunk, *siblings]
             groups.append((fork, candidates, leaves, mismatch_reason))
@@ -363,21 +365,72 @@ def eval_checkpoint(root, run, output, source, contract, checkpoint_sha):
          checkpoint_sha256=checkpoint_sha, state=state, eval_batch_size=EVAL_BATCH_SIZE, retry=False))
 
 
-def train(run, policy, bench, output, named, teacher, *, privileged=True, fork_mode='disagreement'):
+@contextmanager
+def file_lock(path):
+    if path is None:
+        yield
+        return
+    import fcntl
+
+    with path.open('ab') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+@contextmanager
+def heavy_phase(path):
+    with file_lock(path):
+        try:
+            yield
+        finally:
+            if path is not None:
+                torch.cuda.empty_cache()
+
+
+def evaluate_panels(run, policy, bench, output, panels, mark, observed, heavy_lock_path):
+    for split, tasks in panels.items():
+        final = output / f'{split}_{mark // 1000}k.jsonl'
+        temporary = final.with_suffix('.jsonl.part')
+        temporary.unlink(missing_ok=True)
+        with heavy_phase(heavy_lock_path):
+            evaluate(run, policy, bench, temporary, tasks, mark, observed)
+        temporary.replace(final)
+
+
+def train(run, policy, bench, output, named, teacher, *, privileged=True, fork_mode='disagreement', seed=SEED,
+          budget=BUDGET, milestones=(), panels=None, turn_micro_batch=TURN_MICRO_BATCH, heavy_lock_path=None,
+          save_every_update=False, initial_eval=None):
     optimizer = torch.optim.AdamW([p for _, p in named], lr=1e-5, weight_decay=0)
     marks = [80_000] if bench.name == 'scienceworld' else [40_000, 80_000, 120_000]
-    budget, previous, full, updates, tasks = base.Budget(BUDGET, BUDGET), None, 0, 0, []
+    if milestones and (not panels or milestones[-1] != budget or list(milestones) != sorted(set(milestones))):
+        raise ValueError('Milestones must increase through the exact final budget and have evaluation panels')
+    total_budget, previous, full, updates, tasks = budget, None, 0, 0, []
     treatment = teacher is not None
     batch_size = TRAIN_BATCH_SIZE[bench.name]
     complete_batches = 0
     gate_cases = dict(k_zero=0, equal_reward=0, dual_signal=0)
-    updated_at = 0
-    while budget.remaining:
-        index, start = len(tasks), budget.used
+    updated_at, spent = 0, 0
+    completed = []
+
+    def state():
+        return dict(train_gen_tokens=spent, updates=updates, full_forests=full, task_ids=tasks, updated_at=updated_at)
+
+    def save(path):
+        checkpoint = dict(state(), seed=seed, arm=ARMS[0] if treatment else ARMS[1], previous_weight=previous,
+                          completed_milestones=completed, complete_batches=complete_batches, gate_cases=gate_cases,
+                          rng_state=dict(cpu=torch.random.get_rng_state(),
+                                         cuda=torch.cuda.get_rng_state() if torch.cuda.is_available() else None))
+        base.save_checkpoint(path, checkpoint, named, optimizer)
+
+    while spent < total_budget:
+        index, start = len(tasks), spent
+        limit = (milestones[len(completed)] if milestones else total_budget) - spent
+        window = base.Budget(limit, limit)
         batch = [bench.train[i % len(bench.train)] for i in range(index, index + batch_size)]
         tasks.extend(task.task_id for task in batch)
-        groups = forests(run, policy, bench, batch, index, budget, teacher,
-                         privileged=privileged, fork_mode=fork_mode)
+        groups = forests(run, policy, bench, batch, index, window, teacher,
+                         privileged=privileged, fork_mode=fork_mode, seed=seed)
+        spent += window.used
         rows, inputs = [], []
         accounted = 0
         for task, (fork, candidates, leaves, tails, mismatch_reason) in zip(batch, groups):
@@ -386,7 +439,7 @@ def train(run, policy, bench, output, named, teacher, *, privileged=True, fork_m
             used = sum(len(t.raw) for t, _, _ in unique) + sum(len(t['raw']) for t in tails)
             accounted += used
             complete = len(leaves) == 4 and all(leaf.complete for leaf in leaves)
-            row = dict(task=task.task_id, tokens=budget.used, forest_tokens=used, complete=complete, fork=fork,
+            row = dict(task=task.task_id, tokens=spent, forest_tokens=used, complete=complete, fork=fork,
                        replay_mismatch_root_fallback=mismatch_reason is not None, mismatch_reason=mismatch_reason)
             rows.append(row)
             if not complete:
@@ -403,51 +456,108 @@ def train(run, policy, bench, output, named, teacher, *, privileged=True, fork_m
             if bench.name == 'scienceworld':
                 row['legal_truncated'] = any(t.legal_truncated for t, _, _ in unique)
             inputs.append((unique, rewards))
-        if budget.used - start != accounted:
+        if spent - start != accounted or not accounted:
             raise RuntimeError('Incorrect unique generated token accounting')
         if len(inputs) != batch_size:
-            if budget.remaining:
+            if window.remaining:
                 raise RuntimeError('Incomplete forest batch left unspent tokens')
             for row in rows:
                 base.append_log(output / 'forests.jsonl', dict(row, updated=False, changed=False,
                     skipped_incomplete_batch=True, updated_at=updated_at))
-            break
-        complete_batches += 1
-        torch.cuda.empty_cache()
-        try:
-            step = optimize(policy, teacher, inputs, named, optimizer, previous)
-        except Exception as exc:
-            for row in rows:
-                base.append_log(output / 'forests.jsonl', dict(row, batch=complete_batches, update_error=repr(exc)))
-            raise
-        previous = step['weight'] if step['g_R'] and treatment else previous
-        gate_pending = treatment and updates < 8
-        updates += int(step['updated'])
-        if step['updated']:
-            updated_at = budget.used
-        for row in rows:
-            base.append_log(output / 'forests.jsonl', dict(row, **step, batch=complete_batches, updated_at=updated_at))
-        if gate_pending:
+            if not milestones:
+                break
+        else:
+            complete_batches += 1
+            try:
+                with heavy_phase(heavy_lock_path):
+                    torch.cuda.empty_cache()
+                    step = optimize(policy, teacher, inputs, named, optimizer, previous,
+                                    turn_micro_batch=turn_micro_batch)
+            except Exception as exc:
+                for row in rows:
+                    base.append_log(output / 'forests.jsonl', dict(row, batch=complete_batches, update_error=repr(exc)))
+                raise
+            previous = step['weight'] if step['g_R'] and treatment else previous
+            gate_pending = treatment and updates < 8
+            updates += int(step['updated'])
             if step['updated']:
-                gate_cases['k_zero'] += int(all(row['K'] == 0 for row in rows))
-                gate_cases['equal_reward'] += int(all(row['reward_variance'] == 0 for row in rows))
-                gate_cases['dual_signal'] += int(step['g_R'] > 0)
-            error = gate_error(dict(step, tokens=budget.used, forest=full, batch=complete_batches), updates,
-                               benchmark=bench.name, fork_mode=fork_mode)
-            if error or updates == 8:
-                base.atomic_write(output / 'update8.json', base.json_line(dict(pass_gate=not error,
-                    forest=full, batches=complete_batches, updates=updates, tokens=budget.used, error=error, cases=gate_cases)))
-            if error:
-                raise RuntimeError(error)
-        while marks and budget.used >= marks[0]:
-            evaluate(run, policy, bench, output / 'curve.jsonl', bench.curve, marks.pop(0), updated_at)
+                updated_at = spent
+            for row in rows:
+                base.append_log(output / 'forests.jsonl', dict(row, **step, batch=complete_batches, updated_at=updated_at))
+            if gate_pending:
+                if step['updated']:
+                    gate_cases['k_zero'] += int(all(row['K'] == 0 for row in rows))
+                    gate_cases['equal_reward'] += int(all(row['reward_variance'] == 0 for row in rows))
+                    gate_cases['dual_signal'] += int(step['g_R'] > 0)
+                error = gate_error(dict(step, tokens=spent, forest=full, batch=complete_batches), updates,
+                                   benchmark=bench.name, fork_mode=fork_mode)
+                if error or updates == 8:
+                    base.atomic_write(output / 'update8.json', base.json_line(dict(pass_gate=not error,
+                        forest=full, batches=complete_batches, updates=updates, tokens=spent, error=error, cases=gate_cases)))
+                if error:
+                    raise RuntimeError(error)
+            if save_every_update and step['updated'] and not (milestones and spent in milestones):
+                save(output / 'latest_checkpoint.pt')
+            if step['updated'] and initial_eval is not None:
+                initial_eval()
+                initial_eval = None
+        if milestones and spent == milestones[len(completed)]:
+            if treatment and updates < 8:
+                raise RuntimeError('Reached the first milestone before passing Update-8')
+            completed.append(spent)
+            path = output / f'checkpoint_{spent // 1000}k.pt'
+            if path.exists():
+                raise FileExistsError(path)
+            save(path)
+            if save_every_update:
+                latest = output / 'latest_checkpoint.pt'
+                replacement = latest.with_suffix('.link')
+                os.link(path, replacement)
+                replacement.replace(latest)
+            evaluate_panels(run, policy, bench, output, panels, spent, updated_at, heavy_lock_path)
+        if not milestones:
+            while marks and spent >= marks[0]:
+                evaluate(run, policy, bench, output / 'curve.jsonl', bench.curve, marks.pop(0), updated_at)
     if treatment and updates < 8:
         raise RuntimeError('Budget ended before Update-8 gate')
-    state = dict(train_gen_tokens=budget.used, updates=updates, full_forests=full, task_ids=tasks, updated_at=updated_at)
-    base.save_checkpoint(output / 'checkpoint.pt', state, named, optimizer)
-    evaluate(run, policy, bench, output / 'final.jsonl', bench.final, BUDGET, updated_at)
-    base.atomic_write(output / 'summary.json', base.json_line(dict(state, final_count=len(bench.final), retry=False)))
+    if not milestones:
+        base.save_checkpoint(output / 'checkpoint.pt', state(), named, optimizer)
+        evaluate(run, policy, bench, output / 'final.jsonl', bench.final, total_budget, updated_at)
+    dump(output / 'summary.json', dict(state(), final_count=len(bench.final), retry=False, **(
+        dict(completed_milestones=completed, final_counts={split: len(tasks) for split, tasks in panels.items()})
+        if milestones else {})))
     return tasks
+
+
+def run_full_alfworld(root, run, output, contract, seed, *, client_name=None, heavy_lock_path=None):
+    stop(run)
+    torch.set_float32_matmul_precision('highest')
+    policy = Student('alfworld', contract, seed=seed)
+    torch.cuda.synchronize()
+    (output / 'model.ready').touch(exist_ok=False)
+    teacher = None
+    if client_name:
+        _, teacher = remote_teacher(output, contract, 'alfworld', teacher_run=run, client_name=client_name)
+        (output / 'alfworld').mkdir()
+        while not (run / 'teacher.healthy').is_file():
+            stop(run)
+            time.sleep(.05)
+    bench, panels = load_alfworld_full(root, policy.tokenizer, seed)
+    named = [(name, p) for name, p in policy.model.named_parameters() if p.requires_grad]
+    if not named or any(p.dtype != torch.float32 for _, p in named):
+        raise RuntimeError('Expected FP32 LoRA trainable parameters')
+    dump(output / 'panels.json', dict(train=[t.task_id for t in bench.train], **{
+        split: [t.task_id for t in tasks] for split, tasks in panels.items()}))
+    baseline = run / 'baseline'
+    def initial_eval():
+        with file_lock(baseline / 'baseline.lock'), policy.model.disable_adapter():
+            for split, tasks in panels.items():
+                if not (baseline / f'{split}_0k.jsonl').exists():
+                    evaluate_panels(run, policy, bench, baseline, {split: tasks}, 0, 0, heavy_lock_path)
+    (output / 'training.ready').touch(exist_ok=False)
+    train(run, policy, bench, output, named, teacher, seed=seed, budget=640_000, privileged=teacher is not None,
+          milestones=(160_000, 320_000, 480_000, 640_000), panels=panels, heavy_lock_path=heavy_lock_path,
+          turn_micro_batch=4 if heavy_lock_path else 8, save_every_update=True, initial_eval=initial_eval)
 
 
 def run_student(root, run, name, contract, *, privileged=True, arms=ARMS, initial_from=None,

@@ -11,6 +11,7 @@ import time
 VERSION, VOCAB, ROWS, CONTEXT = 1, 151_936, 8, 6_144
 BENCHMARKS = ('alfworld', 'scienceworld', 'musique')
 SUPERVISOR = 'supervisor'
+SEED_CLIENTS = ('alfworld_s0', 'alfworld_s1')
 MAX_FRAME = 256 * 1024
 
 
@@ -131,7 +132,7 @@ def validate(request, contract, vocab):
     info = metadata(request)
     if info['version'] != VERSION or any(info.get(key) != value for key, value in contract.items()):
         raise ValueError('Teacher protocol or fingerprint mismatch')
-    if (info['benchmark'] not in (*BENCHMARKS, 'health', SUPERVISOR) or type(info['forest']) is not int
+    if (info['benchmark'] not in (*BENCHMARKS, *SEED_CLIENTS, 'health', SUPERVISOR) or type(info['forest']) is not int
             or type(info['turn']) is not int or not isinstance(info['request_id'], str)):
         raise ValueError('Invalid teacher request identity')
     if request.get('op') == 'done' and info['benchmark'] in (*BENCHMARKS, SUPERVISOR):
@@ -148,9 +149,10 @@ def validate(request, contract, vocab):
 
 
 def serve(path, contract, forward, *, vocab=VOCAB, ready=lambda: None, record=lambda row: None,
-          expected_clients=BENCHMARKS):
+          expected_clients=BENCHMARKS, forward_clients=BENCHMARKS):
     expected = set(expected_clients)
     supervisor_owned = expected == {SUPERVISOR}
+    forward_clients = set(forward_clients)
     if not supervisor_owned and (not expected or not expected <= set(BENCHMARKS)):
         raise ValueError('Invalid teacher client set')
     done = set()
@@ -171,7 +173,7 @@ def serve(path, contract, forward, *, vocab=VOCAB, ready=lambda: None, record=la
                         req, _ = receive(conn)
                         info = validate(req, contract, vocab)
                         bench = info['benchmark']
-                        if bench != 'health' and bench not in expected and not (supervisor_owned and bench in BENCHMARKS):
+                        if bench != 'health' and bench not in expected and not (supervisor_owned and bench in forward_clients):
                             raise ValueError('Unexpected teacher client')
                         if req['op'] == 'done':
                             if bench not in expected:

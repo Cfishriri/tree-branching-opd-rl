@@ -40,7 +40,7 @@ def gate_error(row, updates, *, benchmark=None, fork_mode='disagreement'):
     return None
 
 
-def optimize(policy, teacher, forests, named, optimizer, previous):
+def optimize(policy, teacher, forests, named, optimizer, previous, *, turn_micro_batch=TURN_MICRO_BATCH):
     count, rl_count = 0, 0
     inputs = []
     for turns, rewards in forests:
@@ -71,8 +71,8 @@ def optimize(policy, teacher, forests, named, optimizer, previous):
 
     policy.model.train()
     try:
-        for start in range(0, len(inputs), TURN_MICRO_BATCH):
-            batch = inputs[start:start + TURN_MICRO_BATCH]
+        for start in range(0, len(inputs), turn_micro_batch):
+            batch = inputs[start:start + turn_micro_batch]
             hidden_rows = policy.hidden_batch([turn for turn, _, _, _ in batch])
             loss_rl, loss_opd = [], []
             for (turn, advantage, rl_denominator, opd_denominator), hidden in zip(batch, hidden_rows):

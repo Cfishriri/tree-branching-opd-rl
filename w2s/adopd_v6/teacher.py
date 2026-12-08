@@ -8,7 +8,7 @@ from .model import TEACHER, model_fingerprint, token_contract
 MIN_FREE = 2 << 30
 
 
-def run_teacher(run, contract, *, expected_clients=BENCHMARKS):
+def run_teacher(run, contract, *, expected_clients=BENCHMARKS, forward_clients=BENCHMARKS):
     import pynvml as nv
     import torch
     from transformers import AutoModelForCausalLM
@@ -77,6 +77,7 @@ def run_teacher(run, contract, *, expected_clients=BENCHMARKS):
 
         record(dict(event='startup', **metrics()))
         serve(run / 'ipc' / 't.sock', contract, project_turn, record=record,
-              ready=lambda: (run / 'teacher.ready').touch(exist_ok=False), expected_clients=expected_clients)
+              ready=lambda: (run / 'teacher.ready').touch(exist_ok=False), expected_clients=expected_clients,
+              forward_clients=forward_clients)
     finally:
         nv.nvmlShutdown()
