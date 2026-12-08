@@ -144,6 +144,7 @@ class Turn:
     identifier: int
     cropped: int
     legal_truncated: bool
+    has_facts: bool = False
 
 
 def stop(run):
@@ -178,7 +179,8 @@ def rollout(run, policy, lanes, budget=None, *, greedy=False):
             lane.current = lane.game.step(action.command)
             lane.tokens += len(raw)
             lane.turns.append(Turn(blind, privileged, raw, old, action.rows, action.valid, action.command,
-                                   lane.current, lane.forest, lane.leaf * 50 + len(lane.turns), cropped, legal_truncated))
+                                   lane.current, lane.forest, lane.leaf * 50 + len(lane.turns), cropped,
+                                   legal_truncated, bool(lane.facts)))
         lanes = [lane for lane in lanes if not lane.complete]
     return tails
 
@@ -198,6 +200,29 @@ def remote_teacher(run, contract, name, *, privileged=True):
             yield rows, target
 
     return client, query
+
+
+def local_frozen_self_teacher(policy):
+    def query(turn, temperature):
+        if turn.has_facts and turn.privileged == turn.blind:
+            raise ValueError('Teacher prompt is missing privileged evidence')
+        if not turn.rows:
+            return
+        was_training = policy.model.training
+        try:
+            policy.model.eval()
+            with torch.inference_mode(), policy.model.disable_adapter():
+                hidden = policy.hidden(turn.privileged, turn.raw, list(turn.rows))
+                targets = [(turn.rows[off:off + ROWS],
+                            (policy.project(hidden[off:off + ROWS]) / temperature).log_softmax(-1))
+                           for off in range(0, len(turn.rows), ROWS)]
+        finally:
+            policy.model.train(was_training)
+        # Gradient checkpointing saves the target as an input during training.
+        for rows, target in targets:
+            yield rows, target if torch.is_inference_mode_enabled() else target.clone()
+
+    return query
 
 
 @torch.inference_mode()
@@ -373,15 +398,22 @@ def train(run, policy, bench, output, named, teacher, *, privileged=True):
     return tasks
 
 
-def run_student(root, run, name, contract, *, privileged=True, arms=ARMS, initial_from=None):
+def run_student(root, run, name, contract, *, privileged=True, arms=ARMS, initial_from=None,
+                teacher_mode='remote'):
     if not arms or len(set(arms)) != len(arms) or not set(arms).issubset(ARMS):
         raise ValueError(f'Invalid student arms: {arms}')
+    if teacher_mode not in ('remote', 'self_frozen'):
+        raise ValueError(f'Invalid teacher mode: {teacher_mode}')
     torch.set_float32_matmul_precision('highest')
-    client, teacher = remote_teacher(run, contract, name, privileged=privileged)
+    client = None
+    if teacher_mode == 'remote':
+        client, teacher = remote_teacher(run, contract, name, privileged=privileged)
     out = run / name
     out.mkdir(exist_ok=False)
     try:
         policy = Student(name, contract)
+        if teacher_mode == 'self_frozen':
+            teacher = local_frozen_self_teacher(policy)
         bench = load(name, root, run, policy.tokenizer, SEED)
         named = [(name, p) for name, p in policy.model.named_parameters() if p.requires_grad]
         if not named or any(p.dtype != torch.float32 for _, p in named):
@@ -397,7 +429,7 @@ def run_student(root, run, name, contract, *, privileged=True, arms=ARMS, initia
             if read(initial_from / 'panels.json') != panels:
                 raise RuntimeError('Task panels differ from initial evaluation source')
             copyfile(initial_from / 'initial.jsonl', out / 'initial.jsonl')
-        while not (run / 'teacher.healthy').exists():
+        while client is not None and not (run / 'teacher.healthy').exists():
             stop(run)
             time.sleep(.05)
         task_counts = {}
@@ -410,7 +442,7 @@ def run_student(root, run, name, contract, *, privileged=True, arms=ARMS, initia
             output.mkdir()
             task_counts[arm] = train(run, policy, bench, output, named,
                                      teacher if arm == ARMS[0] else None, privileged=privileged)
-            if arm == ARMS[0]:
+            if arm == ARMS[0] and client is not None:
                 client.done()
                 client = None
         treatment_tasks, root_tasks = (task_counts.get(arm, []) for arm in ARMS)
