@@ -51,6 +51,63 @@ def test_musique_search_answer_and_boundaries():
     assert not parse_action(t, [2, 3, 4, 5, 7, 9], [0], benchmark='musique').valid
 
 
+def test_public_only_teacher_receives_blind_prompt_for_fork_and_opd(tmp_path, monkeypatch):
+    class Game:
+        def reset(self, task, seed, privilege):
+            assert privilege is False
+            return SimpleNamespace(observation='public question', legal=[], done=False), ()
+
+        def step(self, command):
+            return SimpleNamespace(observation='done', legal=[], done=True, reward=0.)
+
+        def close(self):
+            pass
+
+    calls = []
+    target = torch.tensor([[.1, .8, .1]]).log()
+
+    class ClientStub:
+        def __init__(self, path, contract, benchmark):
+            assert path == tmp_path / 'ipc/t.sock' and benchmark == 'musique'
+
+        def request(self, op, forest, identifier, *, prompt, raw, rows, temperature):
+            assert (op, prompt, raw, rows) == ('forward', [1, 2], [1], [0])
+            calls.append(temperature)
+            yield rows, target, {}
+
+    model = torch.nn.Linear(1, 3, bias=False)
+    tokenizer = SimpleNamespace(convert_ids_to_tokens=list, apply_chat_template=lambda messages, **_: (
+        [1, 2] if messages[-1]['content'].strip() == 'public question' else [3]))
+    policy = SimpleNamespace(name='musique', system='system', model=model, tokenizer=tokenizer,
+        temperature=1., eos=(), project=model, hidden=lambda *_: torch.ones(1, 1),
+        hidden_batch=lambda turns: [torch.ones(1, 1) for _ in turns])
+    policy.contexts = lambda lane, facts: Student.contexts(policy, lane, facts)
+
+    def decode(prompts, lanes, budget, greedy):
+        budget.remaining -= len(lanes)
+        return [([1], [-1.], True) for _ in lanes]
+
+    policy.decode = decode
+    reset = student.reset_lane
+    monkeypatch.setattr(student, 'reset_lane', lambda game, task, seed, rng, search, **kw:
+                        reset(game, task, seed, None, search, **kw))
+    monkeypatch.setattr(student, 'parse_action', lambda *_, **__: SimpleNamespace(
+        command=('answer', 'result'), rows=(0,), valid=True))
+    monkeypatch.setattr(student, 'Client', ClientStub)
+    monkeypatch.setattr(torch, 'from_numpy', lambda tensor: SimpleNamespace(to=lambda _: tensor))
+    (tmp_path / 'musique').mkdir()
+    _, teacher = student.remote_teacher(tmp_path, {}, 'musique', privileged=False)
+    bench = SimpleNamespace(name='musique', search=True, game=Game)
+    [(_, candidates, leaves, _, _)] = student.forests(tmp_path, policy, bench,
+        [SimpleNamespace(task_id='test')], 0, student.base.Budget(8, 8), teacher, privileged=False)
+    turns = [(lane.turns[0], i, False) for i, lane in enumerate(leaves)]
+    assert candidates[0]['raw_jsd'] > 0
+    assert all(turn.privileged == turn.blind == [1, 2] for turn, _, _ in turns)
+    result = optimize(policy, teacher, [(turns, [0.] * 4)], list(model.named_parameters()),
+                      torch.optim.SGD(model.parameters(), lr=.01), None)
+    assert result['opd_rows'] == 4 and result['g_D'] > 0 and calls == [.8, 1., 1., 1., 1.]
+
+
 def test_unicode_alias_redaction_and_residual_rejection():
     class Characters:
         def encode(self, text, **kwargs):

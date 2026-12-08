@@ -1,6 +1,7 @@
 """Resident two-arm student with one update per complete four-leaf forest."""
 from contextlib import ExitStack
 from dataclasses import dataclass, replace
+from shutil import copyfile
 import math
 from statistics import pvariance
 import time
@@ -182,10 +183,12 @@ def rollout(run, policy, lanes, budget=None, *, greedy=False):
     return tails
 
 
-def remote_teacher(run, contract, name):
+def remote_teacher(run, contract, name, *, privileged=True):
     client = Client(run / 'ipc' / 't.sock', contract, name)
 
     def query(turn, temperature):
+        if not privileged:
+            assert turn.privileged == turn.blind, 'Public-only teacher prompt must equal the blind prompt'
         for rows, q, metrics in client.request('forward', turn.forest, turn.identifier,
                 prompt=turn.privileged, raw=turn.raw, rows=list(turn.rows), temperature=temperature):
             started = time.monotonic()
@@ -220,9 +223,10 @@ def score_turn(policy, teacher, turn):
                 mask_pieces=policy.tokenizer.convert_ids_to_tokens(mask))
 
 
-def forests(run, policy, bench, tasks, start, budget, teacher):
+def forests(run, policy, bench, tasks, start, budget, teacher, *, privileged=True):
+    use_facts = privileged and teacher is not None
     with ExitStack() as stack:
-        trunks = [lane_for(bench, stack, task, index, 0, privilege=bool(teacher))
+        trunks = [lane_for(bench, stack, task, index, 0, privilege=use_facts)
                   for index, task in enumerate(tasks, start)]
         tails = {}
         if teacher:
@@ -255,7 +259,8 @@ def forests(run, policy, bench, tasks, start, budget, teacher):
                 if not teacher or bench.name != 'scienceworld' or not str(exc).startswith(REPLAY_MISMATCHES):
                     raise
                 fork, mismatch_reason = 0, str(exc)
-                siblings = [lane_for(bench, stack, task, trunk.forest, leaf, privilege=True) for leaf in range(1, 4)]
+                siblings = [lane_for(bench, stack, task, trunk.forest, leaf, privilege=use_facts)
+                            for leaf in range(1, 4)]
             leaves = [trunk, *siblings]
             groups.append((fork, candidates, leaves, mismatch_reason))
             active.extend(lane for lane in (siblings if teacher else leaves) if not lane.complete)
@@ -283,7 +288,7 @@ def evaluate(run, policy, bench, path, tasks, mark, observed):
                 base.append_log(path, result)
 
 
-def train(run, policy, bench, output, named, teacher):
+def train(run, policy, bench, output, named, teacher, *, privileged=True):
     optimizer = torch.optim.AdamW([p for _, p in named], lr=1e-5, weight_decay=0)
     marks = [80_000] if bench.name == 'scienceworld' else [40_000, 80_000, 120_000]
     budget, previous, full, updates, tasks = base.Budget(BUDGET, BUDGET), None, 0, 0, []
@@ -296,7 +301,7 @@ def train(run, policy, bench, output, named, teacher):
         index, start = len(tasks), budget.used
         batch = [bench.train[i % len(bench.train)] for i in range(index, index + batch_size)]
         tasks.extend(task.task_id for task in batch)
-        groups = forests(run, policy, bench, batch, index, budget, teacher)
+        groups = forests(run, policy, bench, batch, index, budget, teacher, privileged=privileged)
         rows, inputs = [], []
         accounted = 0
         for task, (fork, candidates, leaves, tails, mismatch_reason) in zip(batch, groups):
@@ -368,9 +373,11 @@ def train(run, policy, bench, output, named, teacher):
     return tasks
 
 
-def run_student(root, run, name, contract):
+def run_student(root, run, name, contract, *, privileged=True, arms=ARMS, initial_from=None):
+    if not arms or len(set(arms)) != len(arms) or not set(arms).issubset(ARMS):
+        raise ValueError(f'Invalid student arms: {arms}')
     torch.set_float32_matmul_precision('highest')
-    client, teacher = remote_teacher(run, contract, name)
+    client, teacher = remote_teacher(run, contract, name, privileged=privileged)
     out = run / name
     out.mkdir(exist_ok=False)
     try:
@@ -380,29 +387,38 @@ def run_student(root, run, name, contract):
         if not named or any(p.dtype != torch.float32 for _, p in named):
             raise RuntimeError('Expected FP32 LoRA trainable parameters')
         initial = [p.detach().clone() for _, p in named]
-        base.atomic_write(out / 'panels.json', base.json_line(dict(train=[t.task_id for t in bench.train],
-            curve=[t.task_id for t in bench.curve], final=[t.task_id for t in bench.final])))
-        evaluate(run, policy, bench, out / 'initial.jsonl', bench.curve, 0, 0)
+        panels = dict(train=[t.task_id for t in bench.train], curve=[t.task_id for t in bench.curve],
+                      final=[t.task_id for t in bench.final])
+        base.atomic_write(out / 'panels.json', base.json_line(panels))
+        if initial_from is None:
+            evaluate(run, policy, bench, out / 'initial.jsonl', bench.curve, 0, 0)
+        else:
+            from w2s.musique_frontier_pi.data import read
+            if read(initial_from / 'panels.json') != panels:
+                raise RuntimeError('Task panels differ from initial evaluation source')
+            copyfile(initial_from / 'initial.jsonl', out / 'initial.jsonl')
         while not (run / 'teacher.healthy').exists():
             stop(run)
             time.sleep(.05)
-        for arm in ARMS:
+        task_counts = {}
+        for arm in arms:
             with torch.no_grad():
                 for (_, p), original in zip(named, initial):
                     p.copy_(original)
             torch.manual_seed(SEED)
             output = out / arm
             output.mkdir()
-            tasks = train(run, policy, bench, output, named, teacher if arm == ARMS[0] else None)
+            task_counts[arm] = train(run, policy, bench, output, named,
+                                     teacher if arm == ARMS[0] else None, privileged=privileged)
             if arm == ARMS[0]:
-                treatment_tasks = tasks
                 client.done()
                 client = None
-        paired = min(len(treatment_tasks), len(tasks))
-        if treatment_tasks[:paired] != tasks[:paired]:
+        treatment_tasks, root_tasks = (task_counts.get(arm, []) for arm in ARMS)
+        paired = min(len(treatment_tasks), len(root_tasks))
+        if treatment_tasks[:paired] != root_tasks[:paired]:
             raise RuntimeError('Training task sequence diverged')
         base.atomic_write(out / 'complete.json', base.json_line(dict(common_task_prefix=paired,
-            treatment_tasks=len(treatment_tasks), root_tasks=len(tasks), retry=False)))
+            treatment_tasks=len(treatment_tasks), root_tasks=len(root_tasks), retry=False)))
     finally:
         if client is not None:
             try:

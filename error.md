@@ -271,3 +271,15 @@
 - Fact: The initial focused CPU test passed in 31.971 seconds of wall time. The released revision passed in 0.411 seconds. The old dynamic queue omitted train_start.json, which the frozen worker requires before its first training update. No old training arm was started during the handoff.
 - Cause: Importing hard_panel loaded the model stack into the CPU supervisor. The dynamic scheduler bypassed the original four-worker barrier without replacing the training gate.
 - Prevention: Keep model imports inside workers. Open the dynamic training gate from the first initialized worker using the frozen identity checks, and compare every subsequent worker against that identity before its first rollout.
+
+## MuSiQue V2 动态队列 v3 | 外部作业 1 秒切换间隙抢入 GPU 3 致 `G1_PR` OOM（2026-12-08）
+
+- **事实**：`14:33:01` 北京时间，外部进程 `PID 20527` 退出 GPU 3 后约 1 秒即拉起新进程 `PID 23640`（`53,898 MiB`）；`msqv2-queue`（`PID 21046`）因单次瞬时快照即准入，在间隙将 `G1_PR`（`PID 23656`）派上 GPU 3，与 `PID 23640` + `hold_gpus.py` 撞车触发 CUDA OOM 退出（`exit_code=1`，0 block 完成）。已遵守 `retry=false` 未自动重试，未影响 GPU 1 的 `G3_A` 与 GPU 0/2 的 `ADOPD-V6`。
+- **根因**：`musique_v2_dynamic_queue.py` 对外部释放的共享卡无连续空闲复核门槛（单次快照空即抢入）。
+- **防复发**：动态队列在共享机上准入非本轮自身刚释放的外部卡时，须要求至少连续 2 次采样（≥30s）稳定空闲后再派发；自身项目刚释放的卡可继续 0 秒接续。
+
+## ADOPD-V6 给 32B 教师注入特权信息却未同步安排无特权 32B 消融臂（2026-12-08）
+
+- **事实**：`ADOPD-V6` 仅跑了“特权 32B 教师 ADOPD+GRPO”对比“8B 纯 Root GRPO”，缺少“无特权信息（Public-Only）32B 教师 ADOPD+GRPO”对照臂，无法因果拆清增益究竟来自 32B 更强模型容量还是来自 reset 阶段注入的特权信息。
+- **根因**：此前受限于压缩臂数，只做了端到端两臂对比，漏掉了对核心创新假设（特权信息净增益）最关键的“同教师去特权”消融验证。
+- **防复发**：凡涉及“强教师 + 特权信息”的实验，必须在主实验同一架构/同种子/同题序下同步规划“同教师无特权信息（Public-Only）”消融臂，否则不得宣称增益来自特权信息本身。
