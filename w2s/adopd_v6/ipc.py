@@ -146,7 +146,11 @@ def validate(request, contract, vocab):
     return info
 
 
-def serve(path, contract, forward, *, vocab=VOCAB, ready=lambda: None, record=lambda row: None):
+def serve(path, contract, forward, *, vocab=VOCAB, ready=lambda: None, record=lambda row: None,
+          expected_clients=BENCHMARKS):
+    expected = set(expected_clients)
+    if not expected or not expected <= set(BENCHMARKS):
+        raise ValueError('Invalid teacher client set')
     done = set()
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
         listener.bind(str(path))
@@ -154,7 +158,7 @@ def serve(path, contract, forward, *, vocab=VOCAB, ready=lambda: None, record=la
             os.chmod(path, 0o600)
             listener.listen(8)
             ready()
-            while done != set(BENCHMARKS):
+            while done != expected:
                 conn, _ = listener.accept()
                 accepted = time.monotonic()
                 with conn:
@@ -165,6 +169,8 @@ def serve(path, contract, forward, *, vocab=VOCAB, ready=lambda: None, record=la
                         req, _ = receive(conn)
                         info = validate(req, contract, vocab)
                         bench = info['benchmark']
+                        if bench != 'health' and bench not in expected:
+                            raise ValueError('Unexpected teacher client')
                         if req['op'] == 'done':
                             done.add(bench)
                             send(conn, dict(info, op='done'))

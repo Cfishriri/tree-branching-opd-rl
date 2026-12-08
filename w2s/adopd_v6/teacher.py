@@ -2,13 +2,13 @@
 import json
 import time
 
-from .ipc import ROWS, serve
+from .ipc import BENCHMARKS, ROWS, serve
 from .model import TEACHER, model_fingerprint, token_contract
 
 MIN_FREE = 2 << 30
 
 
-def run_teacher(run, contract):
+def run_teacher(run, contract, *, expected_clients=BENCHMARKS):
     import pynvml as nv
     import torch
     from transformers import AutoModelForCausalLM
@@ -77,6 +77,6 @@ def run_teacher(run, contract):
 
         record(dict(event='startup', **metrics()))
         serve(run / 'ipc' / 't.sock', contract, project_turn, record=record,
-              ready=lambda: (run / 'teacher.ready').touch(exist_ok=False))
+              ready=lambda: (run / 'teacher.ready').touch(exist_ok=False), expected_clients=expected_clients)
     finally:
         nv.nvmlShutdown()

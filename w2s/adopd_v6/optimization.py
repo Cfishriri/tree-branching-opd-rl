@@ -11,6 +11,7 @@ from .ipc import ROWS
 
 UPDATE8_TOKENS = 96_000
 ALFWORLD_UPDATE8_TOKENS = 144_000
+ALFWORLD_ROOT_OPD_UPDATE8_TOKENS = 160_000
 TURN_MICRO_BATCH = 8
 
 
@@ -20,8 +21,10 @@ def parity(rl, opd, previous):
     return rl / opd if rl else (previous if previous is not None else 1.0)
 
 
-def gate_error(row, updates, *, benchmark=None):
+def gate_error(row, updates, *, benchmark=None, fork_mode='disagreement'):
     ceiling = ALFWORLD_UPDATE8_TOKENS if benchmark == 'alfworld' else UPDATE8_TOKENS
+    if benchmark == 'alfworld' and fork_mode == 'root':
+        ceiling = ALFWORLD_ROOT_OPD_UPDATE8_TOKENS
     if row['tokens'] > ceiling or (updates < 8 and row['tokens'] == ceiling):
         return f'Update-8 exceeded the {ceiling:,} generated token window'
     if not row.get('skipped_zero_valid_turns'):

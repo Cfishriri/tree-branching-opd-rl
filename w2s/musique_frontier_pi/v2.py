@@ -1,6 +1,7 @@
 """De-DAG lazy-miss paired trees and fixed-question resident training."""
 from collections import Counter
 from dataclasses import dataclass
+import json
 import os
 from pathlib import Path
 import time
@@ -190,7 +191,58 @@ def readouts(diag, calls):
                 k_zero_pi_rate=rate(diag['k_zero_pi'], diag['k_zero']), pi_updates=diag['pi_updates'])
 
 
-def train(run, cfg, arm, *, slot_id, train_seed):
+def restore_training(run, source, checkpoint, slot, schedule, policy, optimizer):
+    ckpt = torch.load(checkpoint, map_location='cpu', weights_only=False)
+    block = ckpt['block']
+    if any(ckpt[key] != value for key, value in slot.items()) or not 0 < block < len(schedule):
+        raise ValueError('Checkpoint identity or block does not match this training slot')
+    adapter = ckpt['adapter']
+    if set(adapter) != {name for name, _ in policy.params} or any(
+            adapter[name].shape != param.shape or adapter[name].dtype != param.dtype for name, param in policy.params):
+        raise ValueError('Checkpoint adapter does not match policy parameters')
+    slot_id = slot['slot_id']
+    paths = [run / f'{slot_id}_{suffix}.jsonl' for suffix in ('blocks', 'units')]
+    history = []
+    for path in paths:
+        with (source / path.name).open(encoding='utf-8') as stream:
+            rows = []
+            for line in stream:
+                if not line.endswith('\n'):
+                    break
+                row = json.loads(line)
+                if row['block'] > block:
+                    break
+                rows.append(row)
+            history.append(rows)
+    blocks, units = history
+    if ([(r['block'], r['ids']) for r in blocks] != list(enumerate(schedule[:block], 1)) or
+            [(r['block'], r['id']) for r in units] != [(i, q) for i, ids in enumerate(schedule[:block], 1) for q in ids]):
+        raise ValueError('Checkpoint is missing the matching ordered training ledger prefix')
+    prior = ckpt['cost_benefit']
+    spend = Spend(prior['R'], prior['C'], prior['F'], prior['total_bm25_calls'])
+    for key in ('R', 'C', 'F', 'total_bm25_calls', 'physical_decode_tokens', 'teacher_prefill_tokens',
+                'teacher_forward_calls'):
+        if sum(row['cost_benefit'][key] for row in blocks) != prior[key]:
+            raise ValueError(f'Checkpoint cost disagrees with training ledger: {key}')
+    total = Counter({k: 0 for k in DIAG})
+    for row in blocks:
+        total.update(row['diagnostics'])
+    if total['assisted_calls'] != prior['assisted_bm25_calls']:
+        raise ValueError('Checkpoint assisted calls disagree with training ledger')
+    with torch.no_grad():
+        for name, param in policy.params:
+            param.copy_(adapter[name])
+    optimizer.load_state_dict(ckpt['optimizer'])
+    policy.stats.update(physical_decode=prior['physical_decode_tokens'], teacher_tokens=prior['teacher_prefill_tokens'],
+                        teacher_forwards=prior['teacher_forward_calls'])
+    for path, rows in zip(paths, history):
+        with path.open('x', encoding='utf-8') as stream:
+            for row in rows:
+                stream.write(json.dumps(row, ensure_ascii=False, allow_nan=False) + '\n')
+    return block, spend, total, ckpt['lambda_pi'], ckpt['calibrated'], prior
+
+
+def train(run, cfg, arm, *, slot_id, train_seed, resume_checkpoint=None, resume_history=None):
     resident_start = time.monotonic()
     root = Path(cfg['index'])
     index = BM25.load(root)
@@ -199,17 +251,31 @@ def train(run, cfg, arm, *, slot_id, train_seed):
     policy = Policy(cfg['model'], adapters=True, seed=train_seed)
     check = lambda: stop_if(run)
     slot = dict(slot_id=slot_id, arm=arm, train_seed=train_seed)
-    dump(run / f'{slot_id}_init.json', dict(**slot, pid=os.getpid(), uuid=os.environ['CUDA_VISIBLE_DEVICES'],
+    ready = dict(**slot, pid=os.getpid(), uuid=os.environ['CUDA_VISIBLE_DEVICES'],
          identity=dict(policy.identity, base=cfg['model_manifest_sha256'], teacher_prompt=digest(TEACHER_QUESTION)),
-         schedule_sha256=digest(*schedule)))
+         schedule_sha256=digest(*schedule))
+    dump(run / f'{slot_id}_init.json', ready)
     while not (run / 'train_start.json').exists():
         check()
         time.sleep(.1)
+    check()
+    frozen = read(run / 'train_start.json')
+    identity = dict(ready['identity'])
+    if (identity.pop('adapter') != frozen['initial_adapter_sha256'] or identity != frozen['identity'] or
+            ready['schedule_sha256'] != frozen['schedule_sha256']):
+        raise ValueError('Initialization differs from the frozen V2 training gate')
     optimizer = torch.optim.AdamW([p for _, p in policy.params], lr=1e-5, betas=(.9, .999), eps=1e-8, weight_decay=0)
     cumulative, total = Spend(), Counter({k: 0 for k in DIAG})
     scale, calibrated = 1., None
+    first_block, prior_seconds, resume = 0, 0., {}
+    if resume_checkpoint is not None:
+        source = Path(resume_history) if resume_history is not None else Path(resume_checkpoint).parent
+        first_block, cumulative, total, scale, calibrated, prior = restore_training(
+            run, source, resume_checkpoint, slot, schedule, policy, optimizer)
+        prior_seconds = prior['wall_seconds']
+        resume = dict(resumed_from_block=first_block, prior_cost_benefit=prior)
     started = time.monotonic()
-    for block, ids in enumerate(schedule, 1):
+    for block, ids in enumerate(schedule[first_block:], first_block + 1):
         block_start, stats0 = time.monotonic(), dict(policy.stats)
         units, spend, diag = [], Spend(), Counter({k: 0 for k in DIAG})
         for qid in ids:
@@ -241,7 +307,7 @@ def train(run, cfg, arm, *, slot_id, train_seed):
         temp = checkpoint.with_suffix('.pt.part')
         torch.save(dict(**slot, block=block, adapter={n: p.detach() for n, p in policy.params},
                         optimizer=optimizer.state_dict(), cost_benefit=cost(cumulative, total, policy.stats,
-                        time.monotonic() - started), lambda_pi=scale, calibrated=calibrated), temp)
+                        prior_seconds + time.monotonic() - started), lambda_pi=scale, calibrated=calibrated), temp)
         temp.replace(checkpoint)
         print(slot_id, block, block_cost, flush=True)
         if arm != 'G1_PR' and block in (8, 32):
@@ -255,9 +321,9 @@ def train(run, cfg, arm, *, slot_id, train_seed):
     policy.model.save_pretrained(run / f'{slot_id}_adapter')
     dump(run / f'{slot_id}_train.json', dict(**slot, pid=os.getpid(), completed_blocks=block,
          status='delivery_gate_failed' if failed else 'completed', schedule_sha256=digest(*schedule),
-         cost_benefit=cost(cumulative, total, policy.stats, time.monotonic() - started),
+         cost_benefit=cost(cumulative, total, policy.stats, prior_seconds + time.monotonic() - started),
          diagnostics=dict(total), readouts=readouts(total, cumulative.calls),
-         peak_reserved_bytes=policy.memory(), final_adapter_sha256=tensor_sha(policy.params)))
+         peak_reserved_bytes=policy.memory(), final_adapter_sha256=tensor_sha(policy.params), **resume))
     # Update 32 has completed its budget and can still supply the frozen blind evaluation.
     if failed and block == 8:
         return

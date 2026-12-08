@@ -248,9 +248,14 @@ def score_turn(policy, teacher, turn):
                 mask_pieces=policy.tokenizer.convert_ids_to_tokens(mask))
 
 
-def forests(run, policy, bench, tasks, start, budget, teacher, *, privileged=True):
+def forests(run, policy, bench, tasks, start, budget, teacher, *, privileged=True, fork_mode='disagreement'):
     use_facts = privileged and teacher is not None
     with ExitStack() as stack:
+        if fork_mode == 'root':
+            groups = [[lane_for(bench, stack, task, index, leaf, privilege=use_facts) for leaf in range(4)]
+                      for index, task in enumerate(tasks, start)]
+            tails = rollout(run, policy, [lane for group in groups for lane in group if not lane.complete], budget)
+            return [(0, [], group, tails.get(group[0].forest, []), None) for group in groups]
         trunks = [lane_for(bench, stack, task, index, 0, privilege=use_facts)
                   for index, task in enumerate(tasks, start)]
         tails = {}
@@ -313,7 +318,7 @@ def evaluate(run, policy, bench, path, tasks, mark, observed):
                 base.append_log(path, result)
 
 
-def train(run, policy, bench, output, named, teacher, *, privileged=True):
+def train(run, policy, bench, output, named, teacher, *, privileged=True, fork_mode='disagreement'):
     optimizer = torch.optim.AdamW([p for _, p in named], lr=1e-5, weight_decay=0)
     marks = [80_000] if bench.name == 'scienceworld' else [40_000, 80_000, 120_000]
     budget, previous, full, updates, tasks = base.Budget(BUDGET, BUDGET), None, 0, 0, []
@@ -326,7 +331,8 @@ def train(run, policy, bench, output, named, teacher, *, privileged=True):
         index, start = len(tasks), budget.used
         batch = [bench.train[i % len(bench.train)] for i in range(index, index + batch_size)]
         tasks.extend(task.task_id for task in batch)
-        groups = forests(run, policy, bench, batch, index, budget, teacher, privileged=privileged)
+        groups = forests(run, policy, bench, batch, index, budget, teacher,
+                         privileged=privileged, fork_mode=fork_mode)
         rows, inputs = [], []
         accounted = 0
         for task, (fork, candidates, leaves, tails, mismatch_reason) in zip(batch, groups):
@@ -346,7 +352,8 @@ def train(run, policy, bench, output, named, teacher, *, privileged=True):
             row.update(forest=full, valid_turns=sum(t.valid for t, _, _ in unique), all_turns=len(unique),
                        legal_empty_masks=sum(t.valid and not t.rows for t, _, _ in unique),
                        cropped_rounds=sum(t.cropped for t, _, _ in unique), candidates=candidates,
-                       root_fallback=treatment and (not candidates or mismatch_reason is not None), rewards=rewards,
+                       root_fallback=fork_mode == 'disagreement' and treatment and
+                       (not candidates or mismatch_reason is not None), rewards=rewards,
                        K=rewards.count(1.0), reward_variance=pvariance(rewards))
             if bench.name == 'scienceworld':
                 row['legal_truncated'] = any(t.legal_truncated for t, _, _ in unique)
@@ -381,7 +388,7 @@ def train(run, policy, bench, output, named, teacher, *, privileged=True):
                 gate_cases['equal_reward'] += int(all(row['reward_variance'] == 0 for row in rows))
                 gate_cases['dual_signal'] += int(step['g_R'] > 0)
             error = gate_error(dict(step, tokens=budget.used, forest=full, batch=complete_batches), updates,
-                               benchmark=bench.name)
+                               benchmark=bench.name, fork_mode=fork_mode)
             if error or updates == 8:
                 base.atomic_write(output / 'update8.json', base.json_line(dict(pass_gate=not error,
                     forest=full, batches=complete_batches, updates=updates, tokens=budget.used, error=error, cases=gate_cases)))
@@ -399,11 +406,13 @@ def train(run, policy, bench, output, named, teacher, *, privileged=True):
 
 
 def run_student(root, run, name, contract, *, privileged=True, arms=ARMS, initial_from=None,
-                teacher_mode='remote'):
+                teacher_mode='remote', fork_mode='disagreement', notify_teacher_done=True):
     if not arms or len(set(arms)) != len(arms) or not set(arms).issubset(ARMS):
         raise ValueError(f'Invalid student arms: {arms}')
     if teacher_mode not in ('remote', 'self_frozen'):
         raise ValueError(f'Invalid teacher mode: {teacher_mode}')
+    if fork_mode not in ('disagreement', 'root'):
+        raise ValueError(f'Invalid fork mode: {fork_mode}')
     torch.set_float32_matmul_precision('highest')
     client = None
     if teacher_mode == 'remote':
@@ -441,8 +450,8 @@ def run_student(root, run, name, contract, *, privileged=True, arms=ARMS, initia
             output = out / arm
             output.mkdir()
             task_counts[arm] = train(run, policy, bench, output, named,
-                                     teacher if arm == ARMS[0] else None, privileged=privileged)
-            if arm == ARMS[0] and client is not None:
+                                     teacher if arm == ARMS[0] else None, privileged=privileged, fork_mode=fork_mode)
+            if arm == ARMS[0] and client is not None and notify_teacher_done:
                 client.done()
                 client = None
         treatment_tasks, root_tasks = (task_counts.get(arm, []) for arm in ARMS)
@@ -452,7 +461,7 @@ def run_student(root, run, name, contract, *, privileged=True, arms=ARMS, initia
         base.atomic_write(out / 'complete.json', base.json_line(dict(common_task_prefix=paired,
             treatment_tasks=len(treatment_tasks), root_tasks=len(root_tasks), retry=False)))
     finally:
-        if client is not None:
+        if client is not None and notify_teacher_done:
             try:
                 client.done()
             except OSError:
