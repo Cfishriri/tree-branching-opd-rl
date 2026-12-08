@@ -1,6 +1,7 @@
 """Resident two-arm student with one update per complete four-leaf forest."""
 from contextlib import ExitStack
 from dataclasses import dataclass, replace
+import json
 from shutil import copyfile
 import math
 from statistics import pvariance
@@ -11,6 +12,7 @@ import torch.nn.functional as F
 
 from colab import alfworld_disagreement_opd as base
 from scripts.scienceworld_rented_a800_2arm import SYSTEM as SCIENCE_SYSTEM, legal_text
+from w2s.musique_frontier_pi.data import dump, file_sha, read
 from w2s.unified_disagreement_opd.train import SEARCH_SYSTEM, reset_lane
 
 from .action import parse_action
@@ -318,6 +320,49 @@ def evaluate(run, policy, bench, path, tasks, mark, observed):
                 base.append_log(path, result)
 
 
+def eval_checkpoint(root, run, output, source, contract, checkpoint_sha):
+    """Evaluate a trained ALFWorld adapter using only the frozen public final panel."""
+    stop(run)
+    path = source / 'adopd_grpo/checkpoint.pt'
+    if file_sha(path) != checkpoint_sha:
+        raise ValueError('OPSD checkpoint SHA256 mismatch')
+    checkpoint = torch.load(path, map_location='cpu', weights_only=True)
+    state = checkpoint['state']
+    if state['train_gen_tokens'] != BUDGET or not 0 < state['updated_at'] <= BUDGET:
+        raise ValueError('OPSD checkpoint does not cover the frozen training budget')
+    torch.set_float32_matmul_precision('highest')
+    policy = Student('alfworld', contract)
+    bench = load('alfworld', root, run, policy.tokenizer, SEED)
+    panel = [task.task_id for task in bench.final]
+    if len(panel) != 134 or len(set(panel)) != 134 or panel != read(source / 'panels.json')['final']:
+        raise ValueError('ALFWorld final panel differs from the frozen OPSD panel')
+    params = {name: param for name, param in policy.model.named_parameters() if param.requires_grad}
+    adapter = checkpoint['adapter']
+    if not params or params.keys() != adapter.keys() or any(
+            param.shape != adapter[name].shape or param.dtype != torch.float32 or adapter[name].dtype != param.dtype
+            for name, param in params.items()):
+        raise ValueError('OPSD checkpoint adapter differs from the policy parameter contract')
+    if all(torch.equal(param.detach().cpu().contiguous().view(torch.int32), adapter[name].contiguous().view(torch.int32))
+           for name, param in params.items()):
+        raise ValueError('OPSD checkpoint adapter is bit-identical to initialization')
+    with torch.no_grad():
+        for name, param in params.items():
+            param.copy_(adapter[name])
+    del checkpoint, adapter
+    stop(run)
+    output.mkdir(exist_ok=False)
+    final = output / 'final.jsonl'
+    evaluate(run, policy, bench, final, bench.final, BUDGET, state['updated_at'])
+    with final.open(encoding='utf-8') as lines:
+        rows = [json.loads(line) for line in lines]
+    if [row['task_id'] for row in rows] != panel or any(row['mark'] != BUDGET or
+            row['observed_tokens'] != state['updated_at'] or type(row['won']) is not bool for row in rows):
+        raise RuntimeError('Deferred blind evaluation rows do not match the frozen panel or checkpoint')
+    won = sum(row['won'] for row in rows)
+    dump(output / 'summary.json', dict(final_count=len(rows), won=won, win_rate=won / len(rows),
+         checkpoint_sha256=checkpoint_sha, state=state, eval_batch_size=EVAL_BATCH_SIZE, retry=False))
+
+
 def train(run, policy, bench, output, named, teacher, *, privileged=True, fork_mode='disagreement'):
     optimizer = torch.optim.AdamW([p for _, p in named], lr=1e-5, weight_decay=0)
     marks = [80_000] if bench.name == 'scienceworld' else [40_000, 80_000, 120_000]
@@ -434,7 +479,6 @@ def run_student(root, run, name, contract, *, privileged=True, arms=ARMS, initia
         if initial_from is None:
             evaluate(run, policy, bench, out / 'initial.jsonl', bench.curve, 0, 0)
         else:
-            from w2s.musique_frontier_pi.data import read
             if read(initial_from / 'panels.json') != panels:
                 raise RuntimeError('Task panels differ from initial evaluation source')
             copyfile(initial_from / 'initial.jsonl', out / 'initial.jsonl')
