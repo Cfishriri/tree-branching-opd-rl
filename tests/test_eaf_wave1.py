@@ -184,12 +184,17 @@ def test_smoke_decision_continues_same_optimizer_and_lr_policy_selects_downshift
     assert all(warning['level'] == 'WARNING' for warning in decision['warnings'])
 
 
-def test_supervisor_gpu_lease_rejects_forbidden_gpu_before_nvml_access():
+def test_supervisor_gpu_lease_rejects_forbidden_gpu_before_nvml_access(tmp_path):
     assert supervisor.GPU_CUTOVER_ORDER == (2, 0)
     assert {gpu for gpu, _, _ in supervisor.ROLES.values()} == {0, 2}
     with pytest.raises(Exception):
         with supervisor.gpu_lease(None, 1):
             pass
+
+    assert eaf_wave1.evaluation_gpu_allowed(tmp_path, 2)
+    (tmp_path / 'evaluation_gpu0_only.json').touch()
+    assert not eaf_wave1.evaluation_gpu_allowed(tmp_path, 2)
+    assert eaf_wave1.evaluation_gpu_allowed(tmp_path, 0)
 
 
 def test_training_stop_saves_checkpoint_without_starting_another_rollout(monkeypatch, tmp_path):

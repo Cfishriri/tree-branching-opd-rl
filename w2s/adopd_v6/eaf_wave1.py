@@ -3,7 +3,9 @@ from contextlib import ExitStack, contextmanager, nullcontext
 from hashlib import sha256
 import json
 import math
+import shutil
 import time
+from pathlib import Path
 
 import torch
 
@@ -40,6 +42,10 @@ def fixed_tasks(panels):
             len(tasks) != 274 or len({task.task_id for task in tasks}) != 274):
         raise ValueError('EAF evaluation roster must contain exactly 274 unique tasks')
     return tasks
+
+
+def evaluation_gpu_allowed(run, gpu):
+    return gpu == 0 or not (Path(run) / 'evaluation_gpu0_only.json').exists()
 
 
 @torch.inference_mode()
@@ -170,6 +176,7 @@ def train_arm(run, policy, bench, output, *, seed, learning_rate, initial_update
     output.mkdir(parents=True, exist_ok=True)
     named = [(name, parameter) for name, parameter in policy.model.named_parameters() if parameter.requires_grad]
     optimizer = torch.optim.AdamW([p for _, p in named], lr=learning_rate, weight_decay=0)
+    callback = getattr(policy, 'eaf_evaluate', None)
     scheduled_update, forests_seen = initial_update, initial_forests
     cursor = initial_forests
     stop_path = (decision_dir or run) / 'STOP'
@@ -228,9 +235,11 @@ def train_arm(run, policy, bench, output, *, seed, learning_rate, initial_update
                 save_eaf_checkpoint(output / 'checkpoint_96.pt', policy, named, optimizer, seed,
                                     scheduled_update, forests_seen, cursor, learning_rate, probe)
             if not smoke and forests_seen in {96, 128, target_forests}:
-                callback = getattr(policy, 'eaf_evaluate', None)
                 if callback is not None:
                     callback(output, forests_seen)
+            if not smoke and n_match is not None and forests_seen == n_match:
+                save_eaf_checkpoint(output / f'checkpoint_{n_match}.pt', policy, named, optimizer, seed,
+                                    scheduled_update, forests_seen, cursor, learning_rate, probe)
             if smoke and (scheduled_update >= SMOKE_UPDATES or time.monotonic() - start_time >= SMOKE_WALL_CAP):
                 save_eaf_checkpoint(output / 'latest_checkpoint.pt', policy, named, optimizer, seed,
                                     scheduled_update, forests_seen, cursor, learning_rate, probe)
@@ -270,11 +279,16 @@ def train_arm(run, policy, bench, output, *, seed, learning_rate, initial_update
                                     scheduled_update, forests_seen, cursor, learning_rate, probe)
                 if n_match is not None and n_match < forests_seen:
                     checkpoint = smoke_output / f'checkpoint_{n_match}.pt'
+                    if checkpoint.exists():
+                        shutil.copy2(checkpoint, output / checkpoint.name)
                     if callback is not None and checkpoint.exists():
                         load_eaf_checkpoint(checkpoint, policy, named, optimizer, expected_seed=seed)
                         callback(output, n_match)
                         load_eaf_checkpoint(smoke_output / 'latest_checkpoint.pt', policy, named,
                                             optimizer, expected_seed=seed)
+                elif n_match == forests_seen:
+                    save_eaf_checkpoint(output / f'checkpoint_{n_match}.pt', policy, named, optimizer,
+                                        seed, scheduled_update, forests_seen, cursor, learning_rate, probe)
         if stop_path.exists() and forests_seen < target_forests:
             save_eaf_checkpoint(output / 'latest_checkpoint.pt', policy, named, optimizer, seed,
                                 scheduled_update, forests_seen, cursor, learning_rate, probe)

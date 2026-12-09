@@ -24,9 +24,12 @@ PROTECTED = {17632: 314699089, 17803: 314699493, 19156: 314708634,
              60747: 319478809, 60751: 319478863, 12091: 318868771, 12092: 318868772}
 SMOKE_A, SMOKE_B = 'smoke_lr_1e4', 'smoke_lr_3e4'
 E0, E1 = 'E_s0', 'E_s1'
+EVAL_E0, EVAL_E1 = 'eval_E_s0', 'eval_E_s1'
 ROLES = {SMOKE_A: (0, 'alf640k-eaf-s0', 'eaf_e_seed0_lr1e4'),
          SMOKE_B: (2, 'alf640k-eaf-s0', 'eaf_e_seed0_lr3e4'),
-         E1: (0, 'alf640k-eaf-s1', 'eaf_e_seed1'),}
+         E1: (0, 'alf640k-eaf-s1', 'eaf_e_seed1'),
+         EVAL_E0: (0, 'alf640k-eaf-s0', 'eaf_eval_s0'),
+         EVAL_E1: (0, 'alf640k-eaf-s1', 'eaf_eval_s1'),}
 POLL = .25
 GPU_CUTOVER_ORDER = (2, 0)
 
@@ -109,12 +112,15 @@ def worker(role, cfg):
     fd = int(os.environ['GPU02_LOCK_FD'])
     require(os.path.samestat(os.fstat(fd), lock_path(GPUS[gpu]).stat()), 'Worker lock mismatch')
     fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    policy = student.Student('alfworld', cfg['contract'], seed=cfg['seeds'][0 if role != E1 else 1])
+    seed_index = 1 if role in {E1, EVAL_E1} else 0
+    policy = student.Student('alfworld', cfg['contract'], seed=cfg['seeds'][seed_index])
     (RUN / role / 'model.ready').parent.mkdir(parents=True, exist_ok=True)
     (RUN / role / 'model.ready').touch(exist_ok=False)
-    bench, panels = student.load_alfworld_full(ROOT, policy.tokenizer, cfg['seeds'][0 if role != E1 else 1])
+    bench, panels = student.load_alfworld_full(ROOT, policy.tokenizer, cfg['seeds'][seed_index])
     def evaluate_at(output, forests):
         if forests not in {cfg['n_match'], cfg['target_forests']}:
+            return
+        if not eaf_wave1.evaluation_gpu_allowed(RUN, gpu):
             return
         label = f'{output.name}@{forests}'
         eaf_wave1.evaluate(SOURCE_RUN, policy, bench, output, panels, label=label,
@@ -123,6 +129,24 @@ def worker(role, cfg):
     base_dir = RUN / f'gpu{gpu}_base'
     if not (base_dir / 'eval_0k.jsonl').exists():
         eaf_wave1.evaluate(SOURCE_RUN, policy, bench, base_dir, panels, label='0k', base_model=True)
+    if role in {EVAL_E0, EVAL_E1}:
+        arm = E0 if role == EVAL_E0 else E1
+        output = RUN / arm
+        named = [(name, parameter) for name, parameter in policy.model.named_parameters() if parameter.requires_grad]
+        optimizer = torch.optim.AdamW([parameter for _, parameter in named],
+                                      lr=float(cfg['selected_lr']), weight_decay=0)
+        for forests in (cfg['n_match'], cfg['target_forests']):
+            label = f'{arm}@{forests}'
+            if (output / f'eval_{label}.jsonl').exists():
+                continue
+            checkpoint = (output / 'latest_checkpoint.pt' if forests == cfg['target_forests']
+                          else output / f'checkpoint_{forests}.pt')
+            state = eaf_wave1.load_eaf_checkpoint(checkpoint, policy, named, optimizer,
+                                                  expected_seed=cfg['seeds'][seed_index])
+            require(state['forests'] == forests, 'Evaluation checkpoint forest count mismatch')
+            eaf_wave1.evaluate(SOURCE_RUN, policy, bench, output, panels, label=label,
+                               observed_forests=forests)
+        return
     if role == SMOKE_A:
         output, lr = RUN / SMOKE_A, 1e-4
         result = eaf_wave1.train_arm(SOURCE_RUN, policy, bench, output, seed=cfg['seeds'][0],
@@ -135,7 +159,7 @@ def worker(role, cfg):
         output, lr = RUN / E1, float(cfg['selected_lr'])
         result = eaf_wave1.train_arm(SOURCE_RUN, policy, bench, output, seed=cfg['seeds'][1],
             learning_rate=lr, target_forests=cfg['target_forests'], shared_probe=RUN / 'probe_64.json',
-            decision_dir=RUN)
+            decision_dir=RUN, n_match=cfg['n_match'])
     if result is not None:
         output = Path(result)
         dump(output / 'complete.json', dict(role=role, target_forests=cfg['target_forests'], retry=False))
@@ -215,6 +239,7 @@ def supervise(nv, cfg):
             check['warning'] = dict(level='WARNING', code='cross_gpu_eval_nondeterminism',
                                     action='Pin subsequent evaluations to GPU 0')
             status['warnings'].append(check['warning'])
+            dump(RUN / 'evaluation_gpu0_only.json', dict(gpu=0, reason='cross_gpu_eval_nondeterminism'))
         dump(RUN / 'determinism_check.json', check)
         wait_until(lambda: ((RUN / SMOKE_A / 'smoke_ready.json').exists() or gpu_a.poll() is not None)
                    and ((RUN / SMOKE_B / 'smoke_ready.json').exists() or smoke_b.poll() is not None), None)
@@ -248,6 +273,11 @@ def supervise(nv, cfg):
         e1 = start(E1, e1_gpu)
         write('e_wave_running')
         wait_until(lambda: e1.poll() is not None and children[winner].poll() is not None, 86_400)
+        if (RUN / 'evaluation_gpu0_only.json').exists():
+            for role in (EVAL_E0, EVAL_E1):
+                child = start(role, 0)
+                wait_until(lambda: child.poll() is not None, 86_400)
+                require(child.returncode == 0, f'{role} failed on pinned GPU 0')
         if stage2_summary():
             write('completed')
         else:

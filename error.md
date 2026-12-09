@@ -361,3 +361,10 @@
 - Root cause: The initial handoff implementation covered the natural start sequence but not operator stop behavior or pre-cutover health reporting.
 - Prevention: Persist waiting_stage1 before protected-process checks; EAF training now checks its run stop request at rollout-batch boundaries and saves the latest checkpoint before exiting.
 
+
+## 2026-12-09 ¡ª EAF determinism fallback
+
+- Facts: The cross-GPU determinism warning initially described a GPU 0 pin without enforcing it, and the 96-forest zero-restart evaluation path did not persist a reusable match checkpoint for deferred evaluation.
+- Root cause: The GPU mismatch branch was logged but not connected to evaluator routing or checkpoint handoff.
+- Prevention: A mismatch marker now suppresses blind evals on GPU 2, persists the match and final checkpoints, and schedules missing evals sequentially on GPU 0 after both training workers exit.
+
