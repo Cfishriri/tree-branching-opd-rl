@@ -354,3 +354,10 @@
 - Root cause: The orchestration code was added without exercising its zero-restart continuation and alternate-LR/GPU handoff paths end to end.
 - Prevention: Focused tests now cover the decision handshake, same-optimizer continuation, per-GPU evaluation outputs, fixed 274-task hashes, and strict {0, 2} cutover routing before staging.
 
+
+## 2026-12-09 ¡ª EAF Wave 1 stop and startup observability
+
+- Facts: Post-launch review found the supervisor wrote no status while waiting for stage 1, and STOP interrupted only the supervisor wait loop, leaving training workers without a cooperative stop path.
+- Root cause: The initial handoff implementation covered the natural start sequence but not operator stop behavior or pre-cutover health reporting.
+- Prevention: Persist waiting_stage1 before protected-process checks; EAF training now checks its run stop request at rollout-batch boundaries and saves the latest checkpoint before exiting.
+

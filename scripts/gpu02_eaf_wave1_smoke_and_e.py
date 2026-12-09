@@ -134,7 +134,8 @@ def worker(role, cfg):
     else:
         output, lr = RUN / E1, float(cfg['selected_lr'])
         result = eaf_wave1.train_arm(SOURCE_RUN, policy, bench, output, seed=cfg['seeds'][1],
-            learning_rate=lr, target_forests=cfg['target_forests'], shared_probe=RUN / 'probe_64.json')
+            learning_rate=lr, target_forests=cfg['target_forests'], shared_probe=RUN / 'probe_64.json',
+            decision_dir=RUN)
     if result is not None:
         output = Path(result)
         dump(output / 'complete.json', dict(role=role, target_forests=cfg['target_forests'], retry=False))
@@ -181,6 +182,7 @@ def supervise(nv, cfg):
         write(f'loading_{role}')
         return child
     try:
+        write('waiting_stage1')
         require(set(GPUS) == {0, 2}, 'GPU allowlist changed')
         require(all(alive(pid) for pid in (19156, 60747, 60751, 12091, 12092)), 'Protected process invalid')
         wait_until(lambda: not alive(17803) and not alive(17632))

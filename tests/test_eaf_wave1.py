@@ -190,3 +190,19 @@ def test_supervisor_gpu_lease_rejects_forbidden_gpu_before_nvml_access():
     with pytest.raises(Exception):
         with supervisor.gpu_lease(None, 1):
             pass
+
+
+def test_training_stop_saves_checkpoint_without_starting_another_rollout(monkeypatch, tmp_path):
+    run = tmp_path / 'run'
+    run.mkdir()
+    (run / 'STOP').touch()
+    monkeypatch.setattr(eaf_wave1, 'build_probe', lambda *args: [])
+    monkeypatch.setattr(eaf_wave1, 'probe_metrics', lambda *args, **kwargs: {})
+    monkeypatch.setattr(eaf_wave1.student, 'forests', lambda *args, **kwargs: pytest.fail('rollout started'))
+    policy = SimpleNamespace(model=torch.nn.Linear(1, 1))
+
+    result = eaf_wave1.train_arm(run, policy, SimpleNamespace(train=[]), run / 'arm', seed=1,
+                                 learning_rate=1e-4, target_forests=8)
+
+    assert result is None
+    assert (run / 'arm/latest_checkpoint.pt').exists()

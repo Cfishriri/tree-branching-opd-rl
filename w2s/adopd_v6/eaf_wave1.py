@@ -172,6 +172,7 @@ def train_arm(run, policy, bench, output, *, seed, learning_rate, initial_update
     optimizer = torch.optim.AdamW([p for _, p in named], lr=learning_rate, weight_decay=0)
     scheduled_update, forests_seen = initial_update, initial_forests
     cursor = initial_forests
+    stop_path = (decision_dir or run) / 'STOP'
     start_time = time.monotonic()
     if shared_probe is None and (run / 'probe_64.json').exists():
         probe = json.loads((run / 'probe_64.json').read_text(encoding='utf-8'))
@@ -182,6 +183,10 @@ def train_arm(run, policy, bench, output, *, seed, learning_rate, initial_update
     if initial_update == 0:
         probe_metrics(policy, probe, output, scheduled_update=0, forests=0)
     while forests_seen < target_forests:
+        if stop_path.exists():
+            save_eaf_checkpoint(output / 'latest_checkpoint.pt', policy, named, optimizer, seed,
+                                scheduled_update, forests_seen, cursor, learning_rate, probe)
+            return None
         batch_tasks = [bench.train[(cursor + offset) % len(bench.train)] for offset in range(ROLLOUT_BATCH)]
         groups = student.forests(run, policy, bench, batch_tasks, cursor,
                                  base.Budget(1 << 60, 1 << 60), None,
@@ -235,6 +240,10 @@ def train_arm(run, policy, bench, output, *, seed, learning_rate, initial_update
                 decision_root = decision_dir or run
                 decision_path = decision_root / f'{output.name}.decision.json'
                 while not decision_path.exists():
+                    if stop_path.exists():
+                        save_eaf_checkpoint(output / 'latest_checkpoint.pt', policy, named, optimizer, seed,
+                                            scheduled_update, forests_seen, cursor, learning_rate, probe)
+                        return None
                     time.sleep(.1)
                 decision = json.loads(decision_path.read_text(encoding='utf-8'))
                 if decision.get('action') == 'stop':
@@ -266,6 +275,10 @@ def train_arm(run, policy, bench, output, *, seed, learning_rate, initial_update
                         callback(output, n_match)
                         load_eaf_checkpoint(smoke_output / 'latest_checkpoint.pt', policy, named,
                                             optimizer, expected_seed=seed)
+        if stop_path.exists() and forests_seen < target_forests:
+            save_eaf_checkpoint(output / 'latest_checkpoint.pt', policy, named, optimizer, seed,
+                                scheduled_update, forests_seen, cursor, learning_rate, probe)
+            return None
     return output
 
 
