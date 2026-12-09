@@ -19,14 +19,13 @@ from w2s.musique_frontier_pi.data import dump, read
 from w2s.musique_frontier_pi.supervisor import HOST, ROOT, now, require
 
 SOURCE_RUN = ROOT / 'runs/alfworld_640k_2seed_20261209'
-RUN = ROOT / 'runs/eaf_val_20261209'
-PROTECTED = {17632: 314699089, 17803: 314699493, 19156: 314708634,
-             60747: 319478809, 60751: 319478863, 12091: 318868771, 12092: 318868772}
-SMOKE_A, SMOKE_B = 'smoke_lr_1e4', 'smoke_lr_3e4'
+RUN = ROOT / 'runs/eaf_val_20261209_r02'
+PROTECTED = {19156: 314708634, 12091: 318868771, 12092: 318868772}
+SMOKE_A, SMOKE_B = 'smoke_lr_1e4', 'smoke_lr_5e5'
 E0, E1 = 'E_s0', 'E_s1'
 EVAL_E0, EVAL_E1 = 'eval_E_s0', 'eval_E_s1'
-ROLES = {SMOKE_A: (0, 'alf640k-eaf-s0', 'eaf_e_seed0_lr1e4'),
-         SMOKE_B: (2, 'alf640k-eaf-s0', 'eaf_e_seed0_lr3e4'),
+ROLES = {SMOKE_A: (2, 'alf640k-eaf-s0', 'eaf_e_seed0_lr1e4'),
+         SMOKE_B: (0, 'alf640k-eaf-s0', 'eaf_e_seed0_lr5e5'),
          E1: (0, 'alf640k-eaf-s1', 'eaf_e_seed1'),
          EVAL_E0: (0, 'alf640k-eaf-s0', 'eaf_eval_s0'),
          EVAL_E1: (0, 'alf640k-eaf-s1', 'eaf_eval_s1'),}
@@ -118,7 +117,8 @@ def worker(role, cfg):
     (RUN / role / 'model.ready').touch(exist_ok=False)
     bench, panels = student.load_alfworld_full(ROOT, policy.tokenizer, cfg['seeds'][seed_index])
     def evaluate_at(output, forests):
-        if forests not in {cfg['n_match'], cfg['target_forests']}:
+        if forests not in ({96} if output.name.startswith('smoke_lr_') else
+                           {cfg['n_match'], cfg['target_forests']}):
             return
         if not eaf_wave1.evaluation_gpu_allowed(RUN, gpu):
             return
@@ -150,11 +150,11 @@ def worker(role, cfg):
     if role == SMOKE_A:
         output, lr = RUN / SMOKE_A, 1e-4
         result = eaf_wave1.train_arm(SOURCE_RUN, policy, bench, output, seed=cfg['seeds'][0],
-            learning_rate=lr, target_forests=128, smoke=True, decision_dir=RUN)
+            learning_rate=lr, target_forests=96, smoke=True, decision_dir=RUN)
     elif role == SMOKE_B:
-        output, lr = RUN / SMOKE_B, 3e-4
+        output, lr = RUN / SMOKE_B, 5e-5
         result = eaf_wave1.train_arm(SOURCE_RUN, policy, bench, output, seed=cfg['seeds'][0],
-            learning_rate=lr, target_forests=128, smoke=True, decision_dir=RUN)
+            learning_rate=lr, target_forests=96, smoke=True, decision_dir=RUN)
     else:
         output, lr = RUN / E1, float(cfg['selected_lr'])
         result = eaf_wave1.train_arm(SOURCE_RUN, policy, bench, output, seed=cfg['seeds'][1],
@@ -208,22 +208,17 @@ def supervise(nv, cfg):
     try:
         write('waiting_stage1')
         require(set(GPUS) == {0, 2}, 'GPU allowlist changed')
-        require(all(alive(pid) for pid in (19156, 60747, 60751, 12091, 12092)), 'Protected process invalid')
-        wait_until(lambda: not alive(17803) and not alive(17632))
-        require(alive(19156) and alive(60747) and alive(60751), 'Protected GPU 0/2 worker changed before handoff')
-        (SOURCE_RUN / 'resume_s0.STOP').touch(exist_ok=False)
-        wait_until(lambda: not alive(60751) and not alive(60747), 120)
-        handle, apps = gpu_apps(nv, 2)
-        require(not apps, 'GPU 2 did not clear before Smoke B')
-        smoke_b = start(SMOKE_B, GPU_CUTOVER_ORDER[0])
-        wait_until(lambda: smoke_b.poll() is None and (RUN / SMOKE_B / 'model.ready').exists()
-                   and gpu_apps(nv, 2)[1].get(smoke_b.pid, 0) >= 15_000, 900)
-        require(alive(19156), 'Teacher changed before GPU 2 Smoke B loaded')
+        require(all(alive(pid) for pid in (19156, 12091, 12092)), 'Protected process invalid')
+        require(not gpu_apps(nv, 2)[1], 'GPU 2 is not clear for the first smoke')
+        smoke_a = start(SMOKE_A, 2)
+        wait_until(lambda: smoke_a.poll() is None and (RUN / SMOKE_A / 'model.ready').exists()
+                   and gpu_apps(nv, 2)[1].get(smoke_a.pid, 0) >= 15_000, 900)
+        require(alive(19156), 'Teacher changed before GPU 2 Smoke A loaded')
         Client(SOURCE_RUN / 'ipc/t.sock', read(SOURCE_RUN / 'launch.json')['contract'], 'supervisor').done()
         wait_until(lambda: not alive(19156), 30)
-        gpu_a = start(SMOKE_A, GPU_CUTOVER_ORDER[1])
-        wait_until(lambda: gpu_a.poll() is None and (RUN / SMOKE_A / 'model.ready').exists()
-                   and gpu_apps(nv, 0)[1].get(gpu_a.pid, 0) >= 15_000, 900)
+        smoke_b = start(SMOKE_B, 0)
+        wait_until(lambda: smoke_b.poll() is None and (RUN / SMOKE_B / 'model.ready').exists()
+                   and gpu_apps(nv, 0)[1].get(smoke_b.pid, 0) >= 15_000, 900)
         write('smoke_running')
         wait_until(lambda: (RUN / 'gpu0_base/eval_0k.jsonl').exists()
                    and (RUN / 'gpu2_base/eval_0k.jsonl').exists(), 86_400)
@@ -241,9 +236,9 @@ def supervise(nv, cfg):
             status['warnings'].append(check['warning'])
             dump(RUN / 'evaluation_gpu0_only.json', dict(gpu=0, reason='cross_gpu_eval_nondeterminism'))
         dump(RUN / 'determinism_check.json', check)
-        wait_until(lambda: ((RUN / SMOKE_A / 'smoke_ready.json').exists() or gpu_a.poll() is not None)
+        wait_until(lambda: ((RUN / SMOKE_A / 'smoke_ready.json').exists() or smoke_a.poll() is not None)
                    and ((RUN / SMOKE_B / 'smoke_ready.json').exists() or smoke_b.poll() is not None), None)
-        for role, child in ((SMOKE_A, gpu_a), (SMOKE_B, smoke_b)):
+        for role, child in ((SMOKE_A, smoke_a), (SMOKE_B, smoke_b)):
             if child.poll() is not None and not (RUN / role / 'smoke_ready.json').exists():
                 dump(RUN / role / 'exit.json', dict(exit_code=child.returncode, retry=False))
         decision = eaf_wave1.compare_smokes(RUN)
@@ -252,12 +247,12 @@ def supervise(nv, cfg):
         if children[winner].poll() is not None and children[loser].poll() is None:
             winner, loser = loser, winner
             speed = decision['smoke'][winner]['mean_wall_s_per_forest']
-            decision['n_match'] = 96 if speed > 50 else 128
-            decision['target_forests'] = 288 if speed > 50 else 384
+            decision['n_match'] = 128
+            decision['target_forests'] = 400
             decision['mean_wall_s_per_forest'] = speed
             decision['warnings'].append(dict(level='WARNING', code='selected_smoke_exited',
                                              action='Continue the only live smoke process'))
-            decision['selected_lr'] = '1e-4' if winner == SMOKE_A else '3e-4'
+            decision['selected_lr'] = '1e-4' if winner == SMOKE_A else '5e-5'
             dump(RUN / 'lr_decision.json', decision)
         require(children[winner].poll() is None, 'No live smoke process can continue without restart')
         dump(RUN / 'probe_64.json', read(RUN / winner / 'probe_64.json'))
@@ -295,7 +290,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--worker', choices=ROLES)
     args = parser.parse_args()
-    require(socket.gethostname() == HOST and RELEASE == ROOT / 'releases/eaf_val_wave1_20261209_r01',
+    require(socket.gethostname() == HOST and RELEASE == ROOT / 'releases/eaf_val_wave1_20261209_r02',
             'Wrong host or release path')
     cfg = read(RELEASE / 'eaf_launch.json')
     if args.worker:

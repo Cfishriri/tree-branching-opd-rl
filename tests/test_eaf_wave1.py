@@ -17,7 +17,7 @@ def _task(task_id, split='valid_seen'):
 def test_rollout_batch_splits_into_two_four_forest_updates(monkeypatch, tmp_path):
     tasks = [_task(i, 'train') for i in range(8)]
     bench = SimpleNamespace(train=tasks)
-    leaves = [SimpleNamespace(complete=True, turns=[SimpleNamespace(valid=True)],
+    leaves = [SimpleNamespace(complete=True, turns=[SimpleNamespace(valid=True, raw=[1, 2])],
                               current=SimpleNamespace(reward=1, won=True))
               for _ in range(4)]
     groups = [(None, None, leaves, None, None) for _ in range(8)]
@@ -43,6 +43,9 @@ def test_rollout_batch_splits_into_two_four_forest_updates(monkeypatch, tmp_path
     assert update_sizes == [4, 4]
     assert optimizer_ids[0] == optimizer_ids[1]
     assert [row['forests'] for row in rows] == [4, 8]
+    assert [row['rollout_tokens'] for row in rows] == [32, 32]
+    assert [row['cumulative_rollout_tokens'] for row in rows] == [64, 64]
+    assert all(row['cumulative_wall_seconds'] >= 0 and row['wall_s_per_forest'] >= 0 for row in rows)
     assert all(row['delivered'] for row in rows)
 
 
@@ -140,7 +143,7 @@ def test_probe_metrics_compute_full_vocab_entropy_and_forward_kl(monkeypatch, tm
 def test_smoke_decision_continues_same_optimizer_and_lr_policy_selects_downshift(monkeypatch, tmp_path):
     tasks = [_task(i, 'train') for i in range(8)]
     bench = SimpleNamespace(train=tasks)
-    leaves = [SimpleNamespace(complete=True, turns=[SimpleNamespace(valid=True)],
+    leaves = [SimpleNamespace(complete=True, turns=[SimpleNamespace(valid=True, raw=[1, 2])],
                               current=SimpleNamespace(reward=1, won=True))
               for _ in range(4)]
     groups = [(None, None, leaves, None, None) for _ in range(8)]
@@ -157,31 +160,37 @@ def test_smoke_decision_continues_same_optimizer_and_lr_policy_selects_downshift
     monkeypatch.setattr(eaf_wave1.student, 'optimize', optimize)
     policy = SimpleNamespace(model=torch.nn.Linear(1, 1))
     run = tmp_path / 'run'
-    output = run / 'smoke_lr_3e4'
+    output = run / 'smoke_lr_5e5'
     run.mkdir()
-    (run / 'smoke_lr_3e4.decision.json').write_text(json.dumps(dict(
-        action='continue', role='smoke_lr_3e4', target_forests=12, selected_lr='3e-4', n_match=4)))
+    (run / 'smoke_lr_5e5.decision.json').write_text(json.dumps(dict(
+        action='continue', role='smoke_lr_5e5', target_forests=12, selected_lr='5e-5', n_match=4)))
 
-    result = eaf_wave1.train_arm(run, policy, bench, output, seed=1, learning_rate=3e-4,
+    result = eaf_wave1.train_arm(run, policy, bench, output, seed=1, learning_rate=5e-5,
                                  target_forests=128, smoke=True, decision_dir=run, n_match=4)
     assert result == run / 'E_s0'
     assert len(set(optimizer_ids)) == 1
     assert (run / 'E_s0/continuation.json').exists()
 
     decision = eaf_wave1.tripwire_summary({
-        '1e-4': dict(updates=[dict(wall_s_per_forest=51.0, invalid_action_rate=0.0,
-                                   leaf_success_rate=0.2)] * 16, mean_wall_s_per_forest=51.0,
-                      probe_metrics=[], exit_code=0),
-        '3e-4': dict(updates=[dict(wall_s_per_forest=52.0, invalid_action_rate=0.0,
-                                   leaf_success_rate=0.0)] * 16,
+        '1e-4': dict(updates=[dict(wall_s_per_forest=52.0, invalid_action_rate=0.0,
+                                   leaf_success_rate=0.0)] * 24,
                      mean_wall_s_per_forest=52.0,
                      probe_metrics=[dict(scheduled_update=0, action_entropy=1.0),
-                                    dict(scheduled_update=16, action_entropy=.4)], exit_code=0),
+                                    dict(scheduled_update=24, action_entropy=.4)], exit_code=0),
+        '5e-5': dict(updates=[dict(wall_s_per_forest=51.0, invalid_action_rate=0.0,
+                                   leaf_success_rate=0.2)] * 24, mean_wall_s_per_forest=51.0,
+                      probe_metrics=[], exit_code=0),
     })
-    assert decision['selected_lr'] == '1e-4'
-    assert decision['n_match'] == 96
-    assert decision['target_forests'] == 288
+    assert decision['selected_lr'] == '5e-5'
+    assert decision['n_match'] == 128
+    assert decision['target_forests'] == 400
     assert all(warning['level'] == 'WARNING' for warning in decision['warnings'])
+
+    tie = eaf_wave1.tripwire_summary({
+        '1e-4': dict(updates=[], probe_metrics=[], exit_code=0),
+        '5e-5': dict(updates=[], probe_metrics=[], exit_code=0),
+    })
+    assert tie['selected_lr'] == '1e-4'
 
 
 def test_supervisor_gpu_lease_rejects_forbidden_gpu_before_nvml_access(tmp_path):

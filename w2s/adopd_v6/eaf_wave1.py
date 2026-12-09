@@ -21,8 +21,7 @@ NEW_TOKENS = 96
 FORESTS_PER_UPDATE = 4
 ROLLOUT_BATCH = 8
 MILESTONE_UPDATES = 32
-SMOKE_UPDATES = 32
-SMOKE_WALL_CAP = 2 * 60 * 60 + 15 * 60
+SMOKE_UPDATES = 24
 
 
 @contextmanager
@@ -53,6 +52,10 @@ def evaluate(run, policy, bench, output, panels, *, label, observed_forests=0, b
     torch.backends.cuda.matmul.allow_tf32 = False
     torch.backends.cudnn.allow_tf32 = False
     tasks = fixed_tasks(panels)
+    if label.startswith('smoke_'):
+        tasks = sorted(panels['valid_unseen'], key=lambda task: (task.split, task.task_id))
+        if len(tasks) != 134:
+            raise ValueError('Smoke evaluation roster must contain exactly 134 valid_unseen tasks')
     output.mkdir(parents=True, exist_ok=True)
     target = output / f'eval_{label}.jsonl'
     if target.exists():
@@ -148,7 +151,7 @@ def mcnemar(left, right):
 
 def compare_smokes(run):
     smokes = {}
-    for lr_name in ('1e-4', '3e-4'):
+    for lr_name in ('5e-5', '1e-4'):
         arm = run / ('smoke_lr_' + lr_name.replace('-', ''))
         update_path, probe_path = arm / 'updates.jsonl', arm / 'probe_metrics.jsonl'
         updates = ([json.loads(line) for line in update_path.read_text().splitlines()]
@@ -179,6 +182,7 @@ def train_arm(run, policy, bench, output, *, seed, learning_rate, initial_update
     callback = getattr(policy, 'eaf_evaluate', None)
     scheduled_update, forests_seen = initial_update, initial_forests
     cursor = initial_forests
+    cumulative_rollout_tokens = 0
     stop_path = (decision_dir or run) / 'STOP'
     start_time = time.monotonic()
     if shared_probe is None and (run / 'probe_64.json').exists():
@@ -195,15 +199,17 @@ def train_arm(run, policy, bench, output, *, seed, learning_rate, initial_update
                                 scheduled_update, forests_seen, cursor, learning_rate, probe)
             return None
         batch_tasks = [bench.train[(cursor + offset) % len(bench.train)] for offset in range(ROLLOUT_BATCH)]
+        batch_start = time.monotonic()
         groups = student.forests(run, policy, bench, batch_tasks, cursor,
                                  base.Budget(1 << 60, 1 << 60), None,
                                  privileged=False, fork_mode='root', seed=seed, max_turns=TRAIN_TURNS)
         cursor += ROLLOUT_BATCH
+        rollout_tokens = sum(len(turn.raw) for _, _, group, _, _ in groups for leaf in group for turn in leaf.turns)
+        cumulative_rollout_tokens += rollout_tokens
         if len(groups) != ROLLOUT_BATCH or any(len(group[2]) != 4 or
                                                not all(leaf.complete for leaf in group[2]) for group in groups):
             raise RuntimeError('Root rollout did not return eight complete four-leaf forests')
         for offset in (0, FORESTS_PER_UPDATE):
-            update_start = time.monotonic()
             block = groups[offset:offset + FORESTS_PER_UPDATE]
             inputs = [(student_rows(group[2]), [leaf.current.reward for leaf in group[2]])
                       for group in block]
@@ -220,7 +226,10 @@ def train_arm(run, policy, bench, output, *, seed, learning_rate, initial_update
                 mixed_rate=sum(len({leaf.current.won for leaf in group}) > 1 for _, _, group, _, _ in block) / 4,
                 k_zero_rate=sum(not any(leaf.current.won for leaf in group) for _, _, group, _, _ in block) / 4,
                 invalid_action_rate=invalid / max(1, len(turns)), g_R=step['g_R'],
-                wall_s_per_forest=(time.monotonic() - update_start) / 4)
+                rollout_tokens=rollout_tokens // 2,
+                cumulative_rollout_tokens=cumulative_rollout_tokens,
+                cumulative_wall_seconds=time.monotonic() - start_time,
+                wall_s_per_forest=(time.monotonic() - batch_start) / ROLLOUT_BATCH)
             append(output / 'updates.jsonl', record)
             if scheduled_update % 4 == 0:
                 probe_metrics(policy, probe, output, scheduled_update=scheduled_update, forests=forests_seen)
@@ -234,13 +243,15 @@ def train_arm(run, policy, bench, output, *, seed, learning_rate, initial_update
             if smoke and forests_seen == 96:
                 save_eaf_checkpoint(output / 'checkpoint_96.pt', policy, named, optimizer, seed,
                                     scheduled_update, forests_seen, cursor, learning_rate, probe)
-            if not smoke and forests_seen in {96, 128, target_forests}:
+            if not smoke and forests_seen in {128, target_forests}:
                 if callback is not None:
                     callback(output, forests_seen)
             if not smoke and n_match is not None and forests_seen == n_match:
                 save_eaf_checkpoint(output / f'checkpoint_{n_match}.pt', policy, named, optimizer, seed,
                                     scheduled_update, forests_seen, cursor, learning_rate, probe)
-            if smoke and (scheduled_update >= SMOKE_UPDATES or time.monotonic() - start_time >= SMOKE_WALL_CAP):
+            if smoke and forests_seen == 96 and callback is not None:
+                callback(output, forests_seen)
+            if smoke and scheduled_update >= SMOKE_UPDATES:
                 save_eaf_checkpoint(output / 'latest_checkpoint.pt', policy, named, optimizer, seed,
                                     scheduled_update, forests_seen, cursor, learning_rate, probe)
                 dump(output / 'smoke_ready.json', dict(scheduled_updates=scheduled_update,
@@ -346,27 +357,20 @@ def tripwire_summary(smokes):
         if len(invalid) >= 16 and sum(invalid[-8:]) / 8 - sum(invalid[:8]) / 8 >= .10:
             trip.append('invalid_action_rate_increased_10pp')
         flags[lr] = trip
-    if flags.get('3e-4') and not flags.get('1e-4'):
-        selected = '1e-4'
-    elif flags.get('3e-4') and flags.get('1e-4'):
-        selected = '1e-4'
-        warnings.append(dict(level='WARNING', code='both_lrs_trip_collapse_gate'))
-    else:
-        selected = '3e-4'
-    high, low = smokes.get('3e-4', {}).get('updates', [])[:common], smokes.get('1e-4', {}).get('updates', [])[:common]
+    high, low = smokes.get('1e-4', {}).get('updates', [])[:common], smokes.get('5e-5', {}).get('updates', [])[:common]
     if len(high) >= 12 and len(low) >= 12:
         high_rate = sum(row['leaf_success_rate'] for row in high[-12:]) / 12
         low_rate = sum(row['leaf_success_rate'] for row in low[-12:]) / 12
         if high_rate <= low_rate - .15:
-            flags['3e-4'].append('leaf_success_15pp_below_other_lr')
-            selected = '1e-4'
+            flags['1e-4'].append('leaf_success_15pp_below_other_lr')
+    selected = '5e-5' if flags.get('1e-4') else '1e-4'
     for lr, tripwires in flags.items():
         for code in tripwires:
             warnings.append(dict(level='WARNING', code=code, learning_rate=lr))
     if not any(flags.values()):
-        warnings.append(dict(level='WARNING', code='no_lr_tripwire_default_to_3e4'))
+        warnings.append(dict(level='WARNING', code='no_lr_tripwire_default_to_1e4'))
     speed = smokes[selected].get('mean_wall_s_per_forest', 0.0)
     return dict(selected_lr=selected, flags=flags, warnings=warnings,
-                n_match=96 if speed > 50 else 128, target_forests=288 if speed > 50 else 384,
+                n_match=128, target_forests=400,
                 mean_wall_s_per_forest=speed)
 
