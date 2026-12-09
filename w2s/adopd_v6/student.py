@@ -258,7 +258,7 @@ def score_turn(policy, teacher, turn):
 
 
 def forests(run, policy, bench, tasks, start, budget, teacher, *, privileged=True, fork_mode='disagreement',
-            seed=SEED, max_turns=None):
+            seed=SEED, max_turns=None, intervene=None):
     use_facts = privileged and teacher is not None
     with ExitStack() as stack:
         if fork_mode == 'root':
@@ -274,6 +274,9 @@ def forests(run, policy, bench, tasks, start, budget, teacher, *, privileged=Tru
             return [(0, [], group, tails.get(group[0].forest, []), None) for group in groups]
         trunks = [lane_for(bench, stack, task, index, 0, privilege=use_facts, seed=seed)
                   for index, task in enumerate(tasks, start)]
+        for lane in trunks:
+            if max_turns is not None:
+                lane.max_turns = max_turns
         tails = {}
         if teacher:
             tails = rollout(run, policy, trunks, budget)
@@ -307,6 +310,11 @@ def forests(run, policy, bench, tasks, start, budget, teacher, *, privileged=Tru
                 fork, mismatch_reason = 0, str(exc)
                 siblings = [lane_for(bench, stack, task, trunk.forest, leaf, privilege=use_facts, seed=seed)
                             for leaf in range(1, 4)]
+            for lane in siblings:
+                if max_turns is not None:
+                    lane.max_turns = max_turns
+            if intervene is not None and candidates:
+                intervene(trunk, siblings, fork)
             leaves = [trunk, *siblings]
             groups.append((fork, candidates, leaves, mismatch_reason))
             active.extend(lane for lane in (siblings if teacher else leaves) if not lane.complete)

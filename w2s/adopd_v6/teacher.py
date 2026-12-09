@@ -81,7 +81,7 @@ def run_teacher(run, contract, *, expected_clients=BENCHMARKS, forward_clients=B
             from .action import parse_action
 
             trie, candidates = candidate_trie(tokenizer, req['legal_commands'], req['excluded_command'],
-                                               tokenizer.eos_token_id)
+                                               tokenizer.eos_token_id, max_tokens=96 - len(req['thought_prefix']))
             if candidates is None:
                 return dict(no_deviation=True, command=None, raw_ids=[], action_rows=[], teacher_gen_tokens=0)
             prefix = req['prompt'] + req['thought_prefix']
@@ -91,8 +91,8 @@ def run_teacher(run, contract, *, expected_clients=BENCHMARKS, forward_clients=B
                 return model(input_ids=ids, use_cache=False).logits[0, -1].float().cpu().tolist()
 
             command, raw = constrained_greedy(next_logits, trie)
-            parsed = parse_action(tokenizer, raw, tokenizer.eos_token_id, benchmark='alfworld', legal=candidates)
-            if not parsed.valid or parsed.command != command:
+            parsed = parse_action(tokenizer, raw, {tokenizer.eos_token_id}, benchmark='alfworld', legal=candidates)
+            if not parsed.valid or not parsed.rows or parsed.command != command:
                 raise ValueError('Constrained teacher action failed legal-action parsing')
             return dict(no_deviation=False, command=command, raw_ids=raw,
                         action_rows=list(parsed.rows), teacher_gen_tokens=len(raw))
@@ -101,6 +101,6 @@ def run_teacher(run, contract, *, expected_clients=BENCHMARKS, forward_clients=B
         serve(run / 'ipc' / 't.sock', contract, project_turn, record=record,
               propose_action=propose_action if expected_clients == (SUPERVISOR,) else None,
               ready=lambda: (run / 'teacher.ready').touch(exist_ok=False), expected_clients=expected_clients,
-              forward_clients=forward_clients)
+              forward_clients=forward_clients, stopped=lambda: (run / 'STOP').exists())
     finally:
         nv.nvmlShutdown()

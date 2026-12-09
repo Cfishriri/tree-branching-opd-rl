@@ -1,23 +1,35 @@
 """CPU-testable policy helpers for the E/A/F validation wave."""
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
+import time
+
+from w2s.musique_frontier_pi.data import dump, read
+from . import eaf_records
+from .action import ACTION, parse_action
+
+
 def action_line(command):
     return f'Action: {command}'
 
 
-def candidate_trie(tokenizer, legal_commands, excluded_command, eos_token_id=None):
+def candidate_trie(tokenizer, legal_commands, excluded_command, eos_token_id=None, max_tokens=96):
     candidates = [command for command in legal_commands
                   if command.casefold() != excluded_command.casefold()]
     if not candidates:
         return {}, None
-    trie = {}
+    trie, admitted = {}, []
     for command in candidates:
         ids = tokenizer.encode(action_line(command), add_special_tokens=False)
         if eos_token_id is not None:
             ids = [*ids, eos_token_id]
+        if len(ids) > max_tokens:
+            continue
+        admitted.append(command)
         node = trie
         for token in ids:
             node = node.setdefault(token, {})
         node[None] = command
-    return trie, candidates
+    return trie, admitted or None
 
 
 def constrained_greedy(step_logits, trie):
@@ -38,7 +50,7 @@ def branch_advantages(rewards):
         raise ValueError('Arm F requires four leaf rewards')
     blind_mean = (rewards[0] + rewards[1]) / 2
     intervention_mean = (rewards[2] + rewards[3]) / 2
-    return ([0.0, rewards[1] - blind_mean, 0.0, 0.0],
+    return ([rewards[0] - blind_mean, rewards[1] - blind_mean, 0.0, 0.0],
             [0.0, 0.0, rewards[2] - intervention_mean, rewards[3] - intervention_mean],
             intervention_mean - blind_mean)
 
@@ -70,10 +82,169 @@ def intervention_objective(logp, q, *, delta, lambda_f=1.0):
     return forward_kl, max(0.0, delta) * lambda_f
 
 
-WAVE2_GPU_ALLOWLIST = frozenset((0, 2))
 WAVE2_CHAIN = ('A_s0', 'F_s0', 'A_s1', 'F_s1')
 
 
 def validate_gpu_plan(gpus):
-    if frozenset(gpus) != WAVE2_GPU_ALLOWLIST:
-        raise ValueError('Wave 2 permits GPUs 0 and 2 only')
+    if len(gpus) != 2 or len(set(gpus)) != 2 or any(type(i) is not int or i < 0 for i in gpus):
+        raise ValueError('Select two different physical GPU indices')
+
+
+def splice(policy, client, trunk, siblings, fork):
+    turn = trunk.turns[fork]
+    legal = list(siblings[1].current.legal)
+    if not turn.valid or not any(cmd.casefold() != turn.command.casefold() for cmd in legal):
+        return
+    decode = lambda ids: policy.tokenizer.decode(ids, skip_special_tokens=True, clean_up_tokenization_spaces=False)
+    match = ACTION.search(decode(turn.raw))
+    if not match:
+        raise ValueError('Fork Action delimiter missing')
+    # Keep the sampled thought IDs unmodified, including its line break. A
+    # boundary-spanning token cannot be split into an unrelated token ID.
+    prefix = []
+    for i in range(1, len(turn.raw) + 1):
+        if len(decode(turn.raw[:i])) > match.start():
+            break
+        prefix = turn.raw[:i]
+    reply = client.propose_action(trunk.forest, fork, prompt=turn.privileged, thought_prefix=prefix,
+                                  legal_commands=legal, excluded_command=turn.command)
+    if reply['no_deviation']:
+        return
+    raw = prefix + reply['raw_ids']
+    parsed = parse_action(policy.tokenizer, raw, policy.eos, benchmark='alfworld', legal=legal)
+    expected = tuple(len(prefix) + i for i in reply['action_rows'])
+    if (not parsed.valid or not parsed.rows or parsed.rows != expected or parsed.command != reply['command']
+            or parsed.command == turn.command or len(raw) > 96):
+        raise ValueError('Invalid teacher intervention action or action mask')
+    for lane in siblings[1:]:
+        lane.current = lane.game.step(parsed.command)
+        lane.tokens += len(raw)
+        lane.turns.append(replace(turn, raw=raw, old=[], rows=parsed.rows, command=parsed.command,
+                                  following=lane.current, identifier=lane.leaf * 50 + fork,
+                                  is_teacher_intervention=True))
+    trunk.teacher_tokens = len(reply['raw_ids'])
+
+
+def forest_input(group, arm):
+    fork, _, leaves, tails, _ = group
+    if len(leaves) != 4 or tails or not all(lane.complete for lane in leaves):
+        raise ValueError('Expected a complete four-leaf forest')
+    rewards = [lane.current.reward for lane in leaves]
+    deviated = bool(getattr(leaves[0], 'teacher_tokens', 0))
+    blind, intervention, delta = branch_advantages(rewards)
+    delta = delta if deviated else 0.0
+    turns, credit, fork_rows = [], {}, []
+    student_tokens = 0
+    for i, lane in enumerate(leaves):
+        for t, turn in enumerate(lane.turns):
+            if i and t < fork:
+                continue
+            if deviated and i in (2, 3) and t == fork and intervention_rl_mask(turn) != 0:
+                raise AssertionError('Missing rl_mask=0 on a teacher intervention')
+            if deviated and i == 3 and t == fork:
+                continue  # Shared teacher action, one draw and one set of OPD rows.
+            shared = t < fork or intervention_rl_mask(turn) == 0
+            advantage = rewards[i] - sum(rewards) / 4
+            if deviated:
+                advantage = (blind if i < 2 else intervention)[i]
+            credit[id(turn)] = (0.0 if shared else advantage, 0.0)
+            turns.append((turn, i, shared))
+            if deviated and i in (0, 2) and t == fork:
+                fork_rows.append(turn)
+            if not turn.is_teacher_intervention:
+                student_tokens += len(turn.raw)
+    n = sum(len(t.rows) for t in fork_rows)
+    for turn in fork_rows:
+        credit[id(turn)] = (credit[id(turn)][0], max(0.0, delta) / n if n else 0.0)
+    qualifying, rescued = conversion_counts(rewards) if (deviated or arm == 'A') else (0, 0)
+    return (turns, rewards), credit, dict(fork=fork, rewards=rewards, delta=delta,
+        no_deviation=arm == 'F' and not deviated, qualifying=qualifying, rescued=rescued,
+        student_tokens=student_tokens, teacher_tokens=getattr(leaves[0], 'teacher_tokens', 0))
+
+
+def train(run, policy, bench, panels, role, cfg):
+    import torch
+    from colab import alfworld_disagreement_opd as base
+    from . import student, eaf_wave1
+    from .ipc import Client, SUPERVISOR
+    from .eaf_runtime import batch_tmp
+
+    arm = role[0]
+    decision = read(run / 'lr_decision.json')
+    if not read(run / 'wave1_complete.json')['completed']:
+        raise ValueError('Wave 1 completion missing')
+    seed = cfg['seeds'][int(role[-1])]
+    lr, target = float(decision['selected_lr']), decision['n_match']
+    if target % eaf_wave1.ROLLOUT_BATCH:
+        raise ValueError('Matched budget must contain whole rollout batches')
+    out = run / role
+    named = [(n, p) for n, p in policy.model.named_parameters() if p.requires_grad]
+    optimizer = torch.optim.AdamW([p for _, p in named], lr=lr, weight_decay=0)
+    _, query = student.remote_teacher(run, cfg['contract'], role, client_name='alfworld')
+    client = Client(run / 'ipc/t.sock', cfg['contract'], SUPERVISOR)
+    def intervene(trunk, siblings, fork):
+        splice(policy, client, trunk, siblings, fork)
+    probe = read(run / 'probe_64.json')
+    eaf_wave1.probe_metrics(policy, probe, out, scheduled_update=0, forests=0)
+    updated = tokens = qualifying = rescued = 0
+    previous = None
+    started = time.monotonic()
+    # At most one turn of full-vocabulary targets ahead of the consumer.
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        for offset in range(0, target, 8):
+            tasks = [bench.train[i % len(bench.train)] for i in range(offset, offset + 8)]
+            with batch_tmp():
+                groups = student.forests(run, policy, bench, tasks, offset, base.Budget(1 << 60, 1 << 60),
+                    query, seed=seed, max_turns=35, intervene=intervene if arm == 'F' else None)
+            for block_start in (0, 4):
+                inputs, credit, ledger = [], {}, []
+                for group in groups[block_start:block_start + 4]:
+                    data, weights, row = forest_input(group, arm)
+                    inputs.append(data)
+                    credit.update(weights)
+                    ledger.append(row)
+                turns = iter(t for entries, _ in inputs for t, _, _ in entries if t.rows)
+                def fetch(turn):
+                    # Run the IPC + H2D on the producer thread. The consumer
+                    # waits on the CUDA event before using any target.
+                    rows = list(query(turn, policy.temperature))
+                    event = torch.cuda.Event()
+                    event.record()
+                    return turn, rows, event
+                def next_target():
+                    turn = next(turns, None)
+                    return None if turn is None else pool.submit(fetch, turn)
+                pending = next_target()
+                def prefetched(turn, temperature):
+                    nonlocal pending
+                    fetched, rows, event = pending.result()
+                    if fetched is not turn or temperature != policy.temperature:
+                        raise ValueError('Prefetched teacher target identity mismatch')
+                    event.wait()
+                    pending = next_target()
+                    for indices, target in rows:
+                        if target.is_cuda:
+                            target.record_stream(torch.cuda.current_stream())
+                        yield indices, target
+                step = student.optimize(policy, prefetched, inputs, named, optimizer, previous, credit=credit)
+                if step['g_R'] and step['g_D']:
+                    previous = step['weight']
+                updated += 1
+                consumed = sum(r['student_tokens'] + r['teacher_tokens'] for r in ledger)
+                tokens += consumed
+                qualifying += sum(r['qualifying'] for r in ledger)
+                rescued += sum(r['rescued'] for r in ledger)
+                eaf_records.append(out / 'updates.jsonl', dict(scheduled_update=updated, forests=updated * 4,
+                    delivered=step['updated'], rollout_tokens=consumed, cumulative_rollout_tokens=tokens,
+                    cumulative_wall_seconds=time.monotonic() - started, forest_metrics=ledger,
+                    qualifying=qualifying, rescued=rescued, conversion_rate=conversion_rate(qualifying, rescued),
+                    **step))
+                if updated % 4 == 0:
+                    eaf_wave1.probe_metrics(policy, probe, out, scheduled_update=updated, forests=updated * 4)
+    eaf_wave1.save_eaf_checkpoint(out / 'latest_checkpoint.pt', policy, named, optimizer, seed,
+                                  updated, target, target, lr, probe)
+    eaf_wave1.evaluate(run, policy, bench, out, panels, label=f'{role}@{target}', observed_forests=target)
+    rate = conversion_rate(qualifying, rescued) if qualifying else None
+    dump(out / 'complete.json', dict(forests=target, qualifying=qualifying, rescued=rescued,
+         conversion_rate=rate, warning='low_rescue_conversion' if arm == 'F' and (rate or 0) < .25 else None))
+

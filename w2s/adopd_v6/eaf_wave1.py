@@ -3,16 +3,18 @@ from contextlib import ExitStack, contextmanager, nullcontext
 from hashlib import sha256
 import json
 import math
+import os
 import shutil
 import time
-from pathlib import Path
 
 import torch
 
 from colab import alfworld_disagreement_opd as base
-from w2s.musique_frontier_pi.data import append, dump
+from w2s.musique_frontier_pi.data import dump
 
+from .eaf_records import append, eval_rows, fixed_tasks, tripwire_summary, SMOKE_UPDATES
 from . import student
+from .eaf_runtime import batch_tmp
 
 EVAL_BATCH_SIZE = 32
 EVAL_TURNS = 50
@@ -21,7 +23,6 @@ NEW_TOKENS = 96
 FORESTS_PER_UPDATE = 4
 ROLLOUT_BATCH = 8
 MILESTONE_UPDATES = 32
-SMOKE_UPDATES = 24
 
 
 @contextmanager
@@ -34,21 +35,8 @@ def evaluation_mode(model):
         model.train(was_training)
 
 
-def fixed_tasks(panels):
-    tasks = [*panels['valid_seen'], *panels['valid_unseen']]
-    tasks.sort(key=lambda task: (task.split, task.task_id))
-    if (len(panels['valid_seen']) != 140 or len(panels['valid_unseen']) != 134 or
-            len(tasks) != 274 or len({task.task_id for task in tasks}) != 274):
-        raise ValueError('EAF evaluation roster must contain exactly 274 unique tasks')
-    return tasks
-
-
-def evaluation_gpu_allowed(run, gpu):
-    return gpu == 0 or not (Path(run) / 'evaluation_gpu0_only.json').exists()
-
-
 @torch.inference_mode()
-def evaluate(run, policy, bench, output, panels, *, label, observed_forests=0, base_model=False):
+def evaluate(run, policy, bench, output, panels, *, label, observed_forests=0, base_model=False, reuse=False):
     torch.backends.cuda.matmul.allow_tf32 = False
     torch.backends.cudnn.allow_tf32 = False
     tasks = fixed_tasks(panels)
@@ -59,11 +47,19 @@ def evaluate(run, policy, bench, output, panels, *, label, observed_forests=0, b
     output.mkdir(parents=True, exist_ok=True)
     target = output / f'eval_{label}.jsonl'
     if target.exists():
-        raise FileExistsError(target)
-    with evaluation_mode(policy.model):
+        if not reuse:
+            raise FileExistsError(target)
+        try:
+            eval_rows(target, label, observed_forests, tasks)
+        except (ValueError, TypeError, KeyError):
+            pass  # Replace an invalid historical file only when a full new panel is ready.
+        else:
+            return target
+    part = target.with_name(target.name + '.part')
+    with part.open('w', encoding='utf-8') as stream, evaluation_mode(policy.model):
         for start in range(0, len(tasks), EVAL_BATCH_SIZE):
             batch = tasks[start:start + EVAL_BATCH_SIZE]
-            with ExitStack() as stack:
+            with batch_tmp(), ExitStack() as stack:
                 lanes = [student.lane_for(bench, stack, task, i, 0, greedy=True, seed=student.SEED)
                          for i, task in enumerate(batch, start)]
                 for lane in lanes:
@@ -76,11 +72,16 @@ def evaluate(run, policy, bench, output, panels, *, label, observed_forests=0, b
                 for task, lane in zip(batch, lanes):
                     raw = [token for turn in lane.turns for token in turn.raw]
                     invalid = sum(not turn.valid for turn in lane.turns)
-                    append(target, dict(task_id=task.task_id, split=task.split, family=task.kind,
+                    stream.write(json.dumps(dict(task_id=task.task_id, split=task.split, family=task.kind,
                         won=bool(lane.current.won), reward=lane.current.reward, tokens=lane.tokens,
                         turns=len(lane.turns), invalid_turns=invalid,
                         token_sha256=sha256(json.dumps(raw, separators=(',', ':')).encode()).hexdigest(),
-                        observed_forests=observed_forests, label=label))
+                        observed_forests=observed_forests, label=label), allow_nan=False) + '\n')
+            dump(output / f'eval_{label}.progress.json', dict(rows=start + len(batch), expected=len(tasks)))
+        stream.flush()
+        os.fsync(stream.fileno())
+    eval_rows(part, label, observed_forests, tasks)
+    part.replace(target)
     return target
 
 
@@ -92,20 +93,21 @@ def build_probe(run, policy, bench, output):
     if len(tasks) != 16:
         raise ValueError('Probe requires the first 16 training tasks')
     records = []
-    with ExitStack() as stack:
-        lanes = [student.lane_for(bench, stack, task, i, leaf, seed=student.SEED)
-                 for i, task in enumerate(tasks) for leaf in range(4)]
-        for lane in lanes:
-            if lane.token_limit != NEW_TOKENS:
-                raise ValueError(f'Unexpected probe lane token_limit: {lane.token_limit}')
-            lane.max_turns = TRAIN_TURNS
-        student.rollout(run, policy, lanes)
-        for lane in lanes:
-            turn = next((turn for turn in lane.turns if turn.rows), None)
-            if turn is None:
-                raise ValueError('Probe rollout produced no Action rows')
-            records.append(dict(task_id=tasks[lane.forest].task_id, forest=lane.forest,
-                leaf=lane.leaf, blind=turn.blind, raw=turn.raw, rows=list(turn.rows)))
+    for start in range(0, len(tasks), 8):
+        with batch_tmp(), ExitStack() as stack:
+            lanes = [student.lane_for(bench, stack, task, i, leaf, seed=student.SEED)
+                     for i, task in enumerate(tasks[start:start + 8], start) for leaf in range(4)]
+            for lane in lanes:
+                if lane.token_limit != NEW_TOKENS:
+                    raise ValueError(f'Unexpected probe lane token_limit: {lane.token_limit}')
+                lane.max_turns = TRAIN_TURNS
+            student.rollout(run, policy, lanes)
+            for lane in lanes:
+                turn = next((turn for turn in lane.turns if turn.rows), None)
+                if turn is None:
+                    raise ValueError('Probe rollout produced no Action rows')
+                records.append(dict(task_id=tasks[lane.forest].task_id, forest=lane.forest,
+                    leaf=lane.leaf, blind=turn.blind, raw=turn.raw, rows=list(turn.rows)))
     if len(records) != 64:
         raise ValueError(f'Probe requires exactly 64 turns, got {len(records)}')
     dump(path, records)
@@ -116,19 +118,12 @@ def build_probe(run, policy, bench, output):
 def probe_metrics(policy, records, output, *, scheduled_update, forests):
     entropies, kls = [], []
     with evaluation_mode(policy.model):
-        with policy.model.disable_adapter():
-            initial_logps = []
-            for item in records:
-                turn = student.Turn(item['blind'], item['blind'], item['raw'], [], tuple(item['rows']),
-                                    True, None, None, item['forest'], item['leaf'], 0, False)
-                hidden = policy.hidden_batch([turn])[0]
-                logits = policy.project(hidden) / .8
-                initial_logps.append(logits.log_softmax(-1))
-        for item, initial in zip(records, initial_logps):
+        for item in records:
             turn = student.Turn(item['blind'], item['blind'], item['raw'], [], tuple(item['rows']),
                                 True, None, None, item['forest'], item['leaf'], 0, False)
-            hidden = policy.hidden_batch([turn])[0]
-            logp = (policy.project(hidden) / .8).log_softmax(-1)
+            with policy.model.disable_adapter():
+                initial = (policy.project(policy.hidden_batch([turn])[0]) / .8).log_softmax(-1)
+            logp = (policy.project(policy.hidden_batch([turn])[0]) / .8).log_softmax(-1)
             probs = logp.exp()
             entropies.extend((-(probs * logp).sum(-1)).tolist())
             kls.extend((probs * (logp - initial)).sum(-1).tolist())
@@ -137,41 +132,6 @@ def probe_metrics(policy, records, output, *, scheduled_update, forests):
                   kl_from_init=sum(kls) / len(kls), action_rows=len(entropies))
     append(output / 'probe_metrics.jsonl', result)
     return result
-
-
-def mcnemar(left, right):
-    if len(left) != len(right) or any(a['task_id'] != b['task_id'] for a, b in zip(left, right)):
-        raise ValueError('McNemar inputs must contain the same ordered task roster')
-    discordant_left = sum(a['won'] and not b['won'] for a, b in zip(left, right))
-    discordant_right = sum(not a['won'] and b['won'] for a, b in zip(left, right))
-    n = discordant_left + discordant_right
-    if n == 0:
-        return dict(better_left=0, better_right=0, p_value=1.0)
-    tail = sum(math.comb(n, k) for k in range(min(discordant_left, discordant_right) + 1)) / 2**n
-    return dict(better_left=discordant_left, better_right=discordant_right, p_value=min(1.0, 2 * tail))
-
-
-def compare_smokes(run):
-    smokes = {}
-    for lr_name in ('5e-5', '1e-4'):
-        arm = run / ('smoke_lr_' + lr_name.replace('-', ''))
-        update_path, probe_path = arm / 'updates.jsonl', arm / 'probe_metrics.jsonl'
-        updates = ([json.loads(line) for line in update_path.read_text().splitlines()]
-                   if update_path.exists() else [])[:SMOKE_UPDATES]
-        probes = ([json.loads(line) for line in probe_path.read_text().splitlines()]
-                  if probe_path.exists() else [])
-        smokes[lr_name] = dict(updates=updates, probe_metrics=probes,
-            mean_wall_s_per_forest=sum(row['wall_s_per_forest'] for row in updates) / max(1, len(updates)),
-            exit_code=read_optional(arm / 'exit.json', {}).get('exit_code', 0))
-    decision = tripwire_summary(smokes)
-    winner_name = 'smoke_lr_' + decision['selected_lr'].replace('-', '')
-    result = dict(**decision, winner_role=winner_name, smoke=smokes)
-    dump(run / 'lr_decision.json', result)
-    return result
-
-
-def read_optional(path, default):
-    return json.loads(path.read_text(encoding='utf-8')) if path.exists() else default
 
 
 def train_arm(run, policy, bench, output, *, seed, learning_rate, initial_update=0,
@@ -202,16 +162,17 @@ def train_arm(run, policy, bench, output, *, seed, learning_rate, initial_update
             return None
         batch_tasks = [bench.train[(cursor + offset) % len(bench.train)] for offset in range(ROLLOUT_BATCH)]
         batch_start = time.monotonic()
-        groups = student.forests(run, policy, bench, batch_tasks, cursor,
-                                 base.Budget(1 << 60, 1 << 60), None,
-                                 privileged=False, fork_mode='root', seed=seed, max_turns=TRAIN_TURNS)
+        with batch_tmp():
+            groups = student.forests(run, policy, bench, batch_tasks, cursor,
+                                     base.Budget(1 << 60, 1 << 60), None,
+                                     privileged=False, fork_mode='root', seed=seed, max_turns=TRAIN_TURNS)
         cursor += ROLLOUT_BATCH
-        rollout_tokens = sum(len(turn.raw) for _, _, group, _, _ in groups for leaf in group for turn in leaf.turns)
-        cumulative_rollout_tokens += rollout_tokens
         if len(groups) != ROLLOUT_BATCH or any(len(group[2]) != 4 or
                                                not all(leaf.complete for leaf in group[2]) for group in groups):
             raise RuntimeError('Root rollout did not return eight complete four-leaf forests')
         for offset in (0, FORESTS_PER_UPDATE):
+            if forests_seen >= target_forests:
+                break
             block = groups[offset:offset + FORESTS_PER_UPDATE]
             inputs = [(student_rows(group[2]), [leaf.current.reward for leaf in group[2]])
                       for group in block]
@@ -223,12 +184,14 @@ def train_arm(run, policy, bench, output, *, seed, learning_rate, initial_update
             leaves = [leaf for _, _, group, _, _ in block for leaf in group]
             turns = [turn for _, _, group, _, _ in block for leaf in group for turn in leaf.turns]
             invalid = sum(not turn.valid for turn in turns)
+            rollout_tokens = sum(len(turn.raw) for turn in turns)
+            cumulative_rollout_tokens += rollout_tokens
             record = dict(scheduled_update=scheduled_update, delivered=bool(step['updated']), forests=forests_seen,
                 leaf_success_rate=sum(leaf.current.won for leaf in leaves) / max(1, len(leaves)),
                 mixed_rate=sum(len({leaf.current.won for leaf in group}) > 1 for _, _, group, _, _ in block) / 4,
                 k_zero_rate=sum(not any(leaf.current.won for leaf in group) for _, _, group, _, _ in block) / 4,
                 invalid_action_rate=invalid / max(1, len(turns)), g_R=step['g_R'],
-                rollout_tokens=rollout_tokens // 2,
+                rollout_tokens=rollout_tokens,
                 cumulative_rollout_tokens=cumulative_rollout_tokens,
                 cumulative_wall_seconds=time.monotonic() - start_time,
                 wall_s_per_forest=(time.monotonic() - batch_start) / ROLLOUT_BATCH)
@@ -245,7 +208,7 @@ def train_arm(run, policy, bench, output, *, seed, learning_rate, initial_update
             if smoke and forests_seen == 96:
                 save_eaf_checkpoint(output / 'checkpoint_96.pt', policy, named, optimizer, seed,
                                     scheduled_update, forests_seen, cursor, learning_rate, probe)
-            if not smoke and forests_seen in {128, target_forests}:
+            if not smoke and forests_seen in {n_match, target_forests}:
                 if callback is not None:
                     callback(output, forests_seen)
             if not smoke and n_match is not None and forests_seen == n_match:
@@ -283,7 +246,6 @@ def train_arm(run, policy, bench, output, *, seed, learning_rate, initial_update
                 initial_forests = forests_seen
                 shared_probe = output / 'probe_64.json'
                 smoke = False
-                start_time = time.monotonic()
                 dump(output / 'continuation.json', dict(source=str(smoke_output / 'latest_checkpoint.pt'),
                     scheduled_update=scheduled_update, forests=forests_seen, selected_lr=learning_rate,
                     target_forests=target_forests))
@@ -341,38 +303,4 @@ def load_eaf_checkpoint(path, policy, named, optimizer, *, expected_seed):
         torch.cuda.set_rng_state(checkpoint['rng_state']['cuda'])
     return state
 
-
-def tripwire_summary(smokes):
-    """Pure CPU LR arbitration used by the supervisor and focused tests."""
-    warnings = []
-    flags = {}
-    common = min((len(value.get('updates', [])) for value in smokes.values()), default=0)
-    for lr, rows in smokes.items():
-        probes = [row for row in rows.get('probe_metrics', []) if row['scheduled_update'] <= common]
-        updates = rows.get('updates', [])[:common]
-        trip = []
-        if rows.get('exit_code', 0) != 0:
-            trip.append('fatal_or_nonzero_exit')
-        if probes and probes[-1]['action_entropy'] < .5 * probes[0]['action_entropy']:
-            trip.append('probe_entropy_below_half_initial')
-        invalid = [row['invalid_action_rate'] for row in updates]
-        if len(invalid) >= 16 and sum(invalid[-8:]) / 8 - sum(invalid[:8]) / 8 >= .10:
-            trip.append('invalid_action_rate_increased_10pp')
-        flags[lr] = trip
-    high, low = smokes.get('1e-4', {}).get('updates', [])[:common], smokes.get('5e-5', {}).get('updates', [])[:common]
-    if len(high) >= 12 and len(low) >= 12:
-        high_rate = sum(row['leaf_success_rate'] for row in high[-12:]) / 12
-        low_rate = sum(row['leaf_success_rate'] for row in low[-12:]) / 12
-        if high_rate <= low_rate - .15:
-            flags['1e-4'].append('leaf_success_15pp_below_other_lr')
-    selected = '5e-5' if flags.get('1e-4') else '1e-4'
-    for lr, tripwires in flags.items():
-        for code in tripwires:
-            warnings.append(dict(level='WARNING', code=code, learning_rate=lr))
-    if not any(flags.values()):
-        warnings.append(dict(level='WARNING', code='no_lr_tripwire_default_to_1e4'))
-    speed = smokes[selected].get('mean_wall_s_per_forest', 0.0)
-    return dict(selected_lr=selected, flags=flags, warnings=warnings,
-                n_match=128, target_forests=400,
-                mean_wall_s_per_forest=speed)
 

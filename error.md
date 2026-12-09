@@ -377,3 +377,20 @@
   3. r03（PID 8241）在子进程启动后立即因 eaf_wave1.py 对只读属性 train.Lane.token_limit 赋值抛出 AttributeError，且 train.Lane.complete 硬编码 50 忽略 lane.max_turns=35，同时 worker() 传入 SOURCE_RUN 而非 RUN、未回读 lr_decision.json。
 - **根因**：单测使用自定义假 Lane 类替代了真实 w2s.unified_disagreement_opd.train.Lane，掩盖了只读 @property 与硬编码回合上限。
 - **硬性防复发条款**：所有涉及 Lane 的定向单测必须直接使用真实 train.Lane 实例；监督器等待子进程产出文件时必须同步检查子进程存活（poll() is None）做到秒级快速失败；r04 已同步修复并落地单测回归。
+
+
+## 2026-12-09 EAF Wave 1 r04 崩溃丢卡重大事故（三大根因）
+- **事实**：r04 于 19:18 在 GPU 0 / GPU 2 满载（100% util）稳定运行约 65 分钟、完成 192/274 题 0k 确定性基线（前 32 题跨卡 differing_tasks=0）后，于 20:23 双卡同时崩溃退出，监督器亦崩溃退出，导致 GPU 0 / GPU 2 空出并被他人 Ray 进程（9525 / 9526）占用。
+- **三大根因**：
+  1. **未设 TMPDIR 撑爆 30G 系统盘 /tmp**：gpu02_eaf_wave1_smoke_and_e.py 未将 TMPDIR 重定向至 /root/data2/w2s_mvp/tmp，32 并发 TextWorld/fast_downward 在两卡上反复拷贝 libdownward.so 至 /tmp 引发 OSError: [Errno 28] No space left on device；
+  2. **非原子写 eval_0k.jsonl 导致竞态误判**：eaf_wave1.evaluate() 逐批直接 append 到 eval_0k.jsonl，监督器在写完第 1 批（32 题）时即判文件存在并误将 32 != 274 判定为跨卡不确定性（实际上 32 题零差异），误写 evaluation_gpu0_only.json；
+  3. **gpt-6.2-sol 作用域漏导入**：eaf_wave1 仅在 worker() 内局部导入，supervise() 与 stage2_summary() 均未导入，导致收尾阶段必抛 NameError: name eaf_wave1 is not defined。
+- **硬性防复发条款**：
+  1. 全面停用 gpt-6.2-sol，所有实验设计/编码/审计统一使用常驻 gpt-6.2-astra (xhigh)，部署与一键唤醒启动全部由协调者亲自完成；
+  2. 所有实验在申请/等待 GPU 前必须提前完备全部代码、真实对象单测、全文件未定义符号静态检查、远端 staging 与单一唤醒脚本（wake.sh），确保一条命令即可零故障唤醒；
+  3. 所有 :34591 进程强制设置 TMPDIR=/root/data2/w2s_mvp/tmp，所有被监督器轮询的产物文件一律 .part 写完后原子 replace。
+
+## 2026-12-09 EAF r05 local audit
+
+- The first focused run caught a literal backslash-n in the atomic JSONL metric writer. Two tests failed on JSON decoding. Publish real newline-delimited records and read the result with an independent decoder in the focused tests.
+- The r04 tree contained F helper functions but no A/F training entry. Its constrained decoder passed an integer EOS to a parser expecting an iterable, the global four-leaf baseline ignored branch credit, and a nonzero contrast never reached the optimizer. Exercise the actual splice, optimizer and sequential worker queue before staging.

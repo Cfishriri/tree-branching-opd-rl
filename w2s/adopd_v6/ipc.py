@@ -174,7 +174,7 @@ def validate(request, contract, vocab):
 
 
 def serve(path, contract, forward, *, propose_action=None, vocab=VOCAB, ready=lambda: None,
-          record=lambda row: None, expected_clients=BENCHMARKS, forward_clients=BENCHMARKS):
+          record=lambda row: None, expected_clients=BENCHMARKS, forward_clients=BENCHMARKS, stopped=None):
     expected = set(expected_clients)
     supervisor_owned = expected == {SUPERVISOR}
     forward_clients = set(forward_clients)
@@ -186,9 +186,14 @@ def serve(path, contract, forward, *, propose_action=None, vocab=VOCAB, ready=la
         try:
             os.chmod(path, 0o600)
             listener.listen(8)
+            if stopped is not None:
+                listener.settimeout(.25)
             ready()
-            while done != expected:
-                conn, _ = listener.accept()
+            while done != expected and not (stopped and stopped()):
+                try:
+                    conn, _ = listener.accept()
+                except socket.timeout:
+                    continue
                 accepted = time.monotonic()
                 with conn:
                     if struct.unpack('3i', conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[1] != os.getuid():

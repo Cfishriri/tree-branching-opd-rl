@@ -33,10 +33,12 @@ class Lane:
     turns: list = field(default_factory=list)
     tokens: int = 0
 
+    max_turns: int = 50
+
     @property
     def complete(self):
         return self.current.done or (self.tokens >= 512 or len(self.turns) >= 7
-                                     if self.search else len(self.turns) >= getattr(self, 'max_turns', 50))
+                                     if self.search else len(self.turns) >= self.max_turns)
 
     @property
     def token_limit(self):

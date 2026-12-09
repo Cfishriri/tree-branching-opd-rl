@@ -55,7 +55,7 @@ def gate_error(row, updates, *, benchmark=None, fork_mode='disagreement', budget
     return None
 
 
-def optimize(policy, teacher, forests, named, optimizer, previous, *, turn_micro_batch=TURN_MICRO_BATCH):
+def optimize(policy, teacher, forests, named, optimizer, previous, *, turn_micro_batch=TURN_MICRO_BATCH, credit=None):
     count, rl_count = 0, 0
     inputs = []
     for turns, rewards in forests:
@@ -70,8 +70,13 @@ def optimize(policy, teacher, forests, named, optimizer, previous, *, turn_micro
                 advantage = 0.0
             else:
                 advantage = 0.0 if shared else rewards[leaf] - avg_reward
+            boost = 0.0
+            if credit is not None:
+                advantage, boost = credit[id(turn)]
+                if getattr(turn, 'is_teacher_intervention', False) and advantage != 0:
+                    raise AssertionError('Teacher intervention requires rl_mask=0')
             if turn.rows and (teacher is not None or advantage):
-                inputs.append((turn, advantage, len(forests) * rl_action_count, len(forests) * action_count))
+                inputs.append((turn, advantage, len(forests) * rl_action_count, len(forests) * action_count, boost / len(forests)))
     if teacher is not None and count == 0:
         return dict(g_R=0.0, g_D=0.0, weight=0.0, ratio=None, updated=False, changed=False,
                     clipping=None, cosine=None, action_rows=0, opd_rows=0, grpo_rows=0,
@@ -92,9 +97,9 @@ def optimize(policy, teacher, forests, named, optimizer, previous, *, turn_micro
     try:
         for start in range(0, len(inputs), turn_micro_batch):
             batch = inputs[start:start + turn_micro_batch]
-            hidden_rows = policy.hidden_batch([turn for turn, _, _, _ in batch])
+            hidden_rows = policy.hidden_batch([item[0] for item in batch])
             loss_rl, loss_opd = [], []
-            for (turn, advantage, rl_denominator, opd_denominator), hidden in zip(batch, hidden_rows):
+            for (turn, advantage, rl_denominator, opd_denominator, boost), hidden in zip(batch, hidden_rows):
                 if advantage:
                     assert not getattr(turn, 'is_teacher_intervention', False), \
                         'Teacher intervention tokens cannot enter the RL loss'
@@ -123,7 +128,7 @@ def optimize(policy, teacher, forests, named, optimizer, previous, *, turn_micro
                     if delivered != list(turn.rows):
                         raise RuntimeError('Teacher rows do not match action mask')
                     covered += len(delivered)
-                    loss_opd.append(loss / opd_denominator)
+                    loss_opd.append(loss * (1 / opd_denominator + boost))
             if loss_rl:
                 loss = sum(loss_rl)
                 loss_r += float(loss.detach())
@@ -137,7 +142,10 @@ def optimize(policy, teacher, forests, named, optimizer, previous, *, turn_micro
     nr, nd = grad_norm(gr), grad_norm(gd)
     if not all(map(math.isfinite, (nr, nd, loss_r, loss_d))):
         raise RuntimeError('Nonfinite Action-GRPO or Action-OPD loss/gradient')
-    weight = parity(nr, nd, previous) if teacher else 0.0
+    weight = 0.0
+    if teacher and (nd or credit is None):
+        weight = parity(nr, nd, previous)
+    warning = 'zero_opd_gradient' if teacher and credit is not None and not nd else None
     changed, clipping, cosine = False, None, None
     if nr and nd:
         cosine = sum(float(torch.sum(r * d)) for r, d in zip(gr, gd)) / (nr * nd)
@@ -147,15 +155,18 @@ def optimize(policy, teacher, forests, named, optimizer, previous, *, turn_micro
             for p, r, d in zip(params, gr, gd):
                 p.grad = r.add_(d, alpha=weight)
             total = float(torch.nn.utils.clip_grad_norm_(params, 1.0, error_if_nonfinite=True))
-            if not total:
+            if total:
+                clipping = min(1.0, 1.0 / (total + 1e-6))
+                optimizer.step()
+            elif credit is None:
                 raise RuntimeError('Combined gradient cancelled exactly')
-            clipping = min(1.0, 1.0 / (total + 1e-6))
-            optimizer.step()
+            else:
+                warning = 'combined_gradient_cancelled'
             optimizer.zero_grad(set_to_none=True)
             changed = not teacher or any(not torch.equal(old, p.view(torch.int32)) for old, p in zip(before, params))
         if teacher and not changed:
             warnings.warn('AdamW made no actual LoRA bit change', RuntimeWarning, stacklevel=2)
     return dict(g_R=nr, g_D=nd, weight=weight, ratio=weight * nd / nr if nr and nd else None,
-                updated=bool(nr or nd), changed=changed, clipping=clipping, cosine=cosine,
+                updated=clipping is not None, changed=changed, clipping=clipping, cosine=cosine,
                 action_rows=count, opd_rows=covered, grpo_rows=rl_count, forbidden_rows=0,
-                grpo_loss=loss_r, opd_loss=loss_d)
+                grpo_loss=loss_r, opd_loss=loss_d, **({'warning': warning} if warning else {}))
