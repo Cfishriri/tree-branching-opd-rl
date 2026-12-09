@@ -8,6 +8,7 @@ import torch
 
 from scripts import gpu02_eaf_wave1_smoke_and_e as supervisor
 from w2s.adopd_v6 import eaf_wave1
+from w2s.unified_disagreement_opd.train import Lane as TrainLane
 
 
 def _task(task_id, split='valid_seen'):
@@ -54,11 +55,11 @@ def test_fixed_batch_eval_hashes_all_274_tasks_deterministically(monkeypatch, tm
                   valid_unseen=[_task(i + 140, 'valid_unseen') for i in range(134)])
     calls = []
 
-    class Lane:
-        def __init__(self):
-            self.current = SimpleNamespace(won=True, reward=1.0)
-            self.tokens = 3
-            self.turns = []
+    def make_lane(*args, **kwargs):
+        state = SimpleNamespace(done=False, won=True, reward=1.0)
+        lane = TrainLane(game=None, current=state, initial=state, rng=None, search=False)
+        lane.tokens = 3
+        return lane
 
     class Model:
         training = True
@@ -75,14 +76,23 @@ def test_fixed_batch_eval_hashes_all_274_tasks_deterministically(monkeypatch, tm
     def rollout(run, policy, lanes, **kwargs):
         calls.append(len(lanes))
         for index, lane in enumerate(lanes):
+            assert lane.token_limit == eaf_wave1.NEW_TOKENS
+            assert lane.max_turns == eaf_wave1.EVAL_TURNS
             lane.turns = [SimpleNamespace(raw=[index, 4, 5], valid=True)]
 
-    monkeypatch.setattr(eaf_wave1.student, 'lane_for', lambda *args, **kwargs: Lane())
+    monkeypatch.setattr(eaf_wave1.student, 'lane_for', make_lane)
     monkeypatch.setattr(eaf_wave1.student, 'rollout', rollout)
     policy = SimpleNamespace(model=Model())
     first = eaf_wave1.evaluate(None, policy, None, tmp_path / 'first', panels, label='0k', base_model=True)
     calls.clear()
     second = eaf_wave1.evaluate(None, policy, None, tmp_path / 'second', panels, label='0k', base_model=True)
+
+    train_lane = make_lane()
+    train_lane.max_turns = eaf_wave1.TRAIN_TURNS
+    train_lane.turns = [None] * 34
+    assert not train_lane.complete
+    train_lane.turns.append(None)
+    assert train_lane.complete
 
     left = [json.loads(line) for line in first.read_text().splitlines()]
     right = [json.loads(line) for line in second.read_text().splitlines()]

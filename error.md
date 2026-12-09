@@ -368,3 +368,12 @@
 - Root cause: The GPU mismatch branch was logged but not connected to evaluator routing or checkpoint handoff.
 - Prevention: A mismatch marker now suppresses blind evals on GPU 2, persists the match and final checkpoints, and schedules missing evals sequentially on GPU 0 after both training workers exit.
 
+
+
+## 2026-12-09 EAF Wave 1 r01/r02/r03 启动连环故障（r04 已修复）
+- **事实**：
+  1. r01（PID 53981）在 wait_until(..., 120) 处超时退出，而 adopd_s0_resumed（PID 60751）在约 125s 才完成当前轮自然退出；
+  2. r02（PID 6256）在 gpu02_eaf_wave1_smoke_and_e.py 存在 time.mononic() 拼写错误导致启动子进程后监督器崩溃；
+  3. r03（PID 8241）在子进程启动后立即因 eaf_wave1.py 对只读属性 train.Lane.token_limit 赋值抛出 AttributeError，且 train.Lane.complete 硬编码 50 忽略 lane.max_turns=35，同时 worker() 传入 SOURCE_RUN 而非 RUN、未回读 lr_decision.json。
+- **根因**：单测使用自定义假 Lane 类替代了真实 w2s.unified_disagreement_opd.train.Lane，掩盖了只读 @property 与硬编码回合上限。
+- **硬性防复发条款**：所有涉及 Lane 的定向单测必须直接使用真实 train.Lane 实例；监督器等待子进程产出文件时必须同步检查子进程存活（poll() is None）做到秒级快速失败；r04 已同步修复并落地单测回归。

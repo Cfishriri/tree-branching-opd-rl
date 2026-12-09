@@ -36,7 +36,7 @@ class Lane:
     @property
     def complete(self):
         return self.current.done or (self.tokens >= 512 or len(self.turns) >= 7
-                                     if self.search else len(self.turns) >= 50)
+                                     if self.search else len(self.turns) >= getattr(self, 'max_turns', 50))
 
     @property
     def token_limit(self):

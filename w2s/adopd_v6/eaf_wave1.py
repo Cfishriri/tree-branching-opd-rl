@@ -67,7 +67,8 @@ def evaluate(run, policy, bench, output, panels, *, label, observed_forests=0, b
                 lanes = [student.lane_for(bench, stack, task, i, 0, greedy=True, seed=student.SEED)
                          for i, task in enumerate(batch, start)]
                 for lane in lanes:
-                    lane.token_limit = NEW_TOKENS
+                    if lane.token_limit != NEW_TOKENS:
+                        raise ValueError(f'Unexpected eval lane token_limit: {lane.token_limit}')
                     lane.max_turns = EVAL_TURNS
                 context = policy.model.disable_adapter() if base_model else nullcontext()
                 with context:
@@ -95,7 +96,8 @@ def build_probe(run, policy, bench, output):
         lanes = [student.lane_for(bench, stack, task, i, leaf, seed=student.SEED)
                  for i, task in enumerate(tasks) for leaf in range(4)]
         for lane in lanes:
-            lane.token_limit = NEW_TOKENS
+            if lane.token_limit != NEW_TOKENS:
+                raise ValueError(f'Unexpected probe lane token_limit: {lane.token_limit}')
             lane.max_turns = TRAIN_TURNS
         student.rollout(run, policy, lanes)
         for lane in lanes:

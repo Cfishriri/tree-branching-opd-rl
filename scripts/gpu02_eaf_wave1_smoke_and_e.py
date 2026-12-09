@@ -19,8 +19,8 @@ from w2s.musique_frontier_pi.data import dump, read
 from w2s.musique_frontier_pi.supervisor import HOST, ROOT, now, require
 
 SOURCE_RUN = ROOT / 'runs/alfworld_640k_2seed_20261209'
-RUN = ROOT / 'runs/eaf_val_20261209_r03'
-PROTECTED = {19156: 314708634, 12091: 318868771, 12092: 318868772}
+RUN = ROOT / 'runs/eaf_val_20261209_r04'
+PROTECTED = {12091: 318868771, 12092: 318868772}
 SMOKE_A, SMOKE_B = 'smoke_lr_1e4', 'smoke_lr_5e5'
 E0, E1 = 'E_s0', 'E_s1'
 EVAL_E0, EVAL_E1 = 'eval_E_s0', 'eval_E_s1'
@@ -111,24 +111,35 @@ def worker(role, cfg):
     fd = int(os.environ['GPU02_LOCK_FD'])
     require(os.path.samestat(os.fstat(fd), lock_path(GPUS[gpu]).stat()), 'Worker lock mismatch')
     fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    if (RUN / 'lr_decision.json').exists():
+        decision = read(RUN / 'lr_decision.json')
+        for key in ('selected_lr', 'target_forests', 'n_match'):
+            if key in decision:
+                cfg[key] = decision[key]
     seed_index = 1 if role in {E1, EVAL_E1} else 0
     policy = student.Student('alfworld', cfg['contract'], seed=cfg['seeds'][seed_index])
     (RUN / role / 'model.ready').parent.mkdir(parents=True, exist_ok=True)
     (RUN / role / 'model.ready').touch(exist_ok=False)
     bench, panels = student.load_alfworld_full(ROOT, policy.tokenizer, cfg['seeds'][seed_index])
     def evaluate_at(output, forests):
+        n_match = cfg.get('n_match', 128)
+        target_forests = cfg.get('target_forests', 400)
+        if (RUN / 'lr_decision.json').exists():
+            dec = read(RUN / 'lr_decision.json')
+            n_match = dec.get('n_match', n_match)
+            target_forests = dec.get('target_forests', target_forests)
         if forests not in ({96} if output.name.startswith('smoke_lr_') else
-                           {cfg['n_match'], cfg['target_forests']}):
+                           {n_match, target_forests}):
             return
         if not eaf_wave1.evaluation_gpu_allowed(RUN, gpu):
             return
         label = f'{output.name}@{forests}'
-        eaf_wave1.evaluate(SOURCE_RUN, policy, bench, output, panels, label=label,
+        eaf_wave1.evaluate(RUN, policy, bench, output, panels, label=label,
                            observed_forests=forests)
     policy.eaf_evaluate = evaluate_at
     base_dir = RUN / f'gpu{gpu}_base'
     if not (base_dir / 'eval_0k.jsonl').exists():
-        eaf_wave1.evaluate(SOURCE_RUN, policy, bench, base_dir, panels, label='0k', base_model=True)
+        eaf_wave1.evaluate(RUN, policy, bench, base_dir, panels, label='0k', base_model=True)
     if role in {EVAL_E0, EVAL_E1}:
         arm = E0 if role == EVAL_E0 else E1
         output = RUN / arm
@@ -144,20 +155,20 @@ def worker(role, cfg):
             state = eaf_wave1.load_eaf_checkpoint(checkpoint, policy, named, optimizer,
                                                   expected_seed=cfg['seeds'][seed_index])
             require(state['forests'] == forests, 'Evaluation checkpoint forest count mismatch')
-            eaf_wave1.evaluate(SOURCE_RUN, policy, bench, output, panels, label=label,
+            eaf_wave1.evaluate(RUN, policy, bench, output, panels, label=label,
                                observed_forests=forests)
         return
     if role == SMOKE_A:
         output, lr = RUN / SMOKE_A, 1e-4
-        result = eaf_wave1.train_arm(SOURCE_RUN, policy, bench, output, seed=cfg['seeds'][0],
+        result = eaf_wave1.train_arm(RUN, policy, bench, output, seed=cfg['seeds'][0],
             learning_rate=lr, target_forests=96, smoke=True, decision_dir=RUN)
     elif role == SMOKE_B:
         output, lr = RUN / SMOKE_B, 5e-5
-        result = eaf_wave1.train_arm(SOURCE_RUN, policy, bench, output, seed=cfg['seeds'][0],
+        result = eaf_wave1.train_arm(RUN, policy, bench, output, seed=cfg['seeds'][0],
             learning_rate=lr, target_forests=96, smoke=True, decision_dir=RUN)
     else:
         output, lr = RUN / E1, float(cfg['selected_lr'])
-        result = eaf_wave1.train_arm(SOURCE_RUN, policy, bench, output, seed=cfg['seeds'][1],
+        result = eaf_wave1.train_arm(RUN, policy, bench, output, seed=cfg['seeds'][1],
             learning_rate=lr, target_forests=cfg['target_forests'], shared_probe=RUN / 'probe_64.json',
             decision_dir=RUN, n_match=cfg['n_match'])
     if result is not None:
@@ -208,20 +219,28 @@ def supervise(nv, cfg):
     try:
         write('waiting_stage1')
         require(set(GPUS) == {0, 2}, 'GPU allowlist changed')
-        require(all(alive(pid) for pid in (19156, 12091, 12092)), 'Protected process invalid')
+        require(all(alive(pid) for pid in PROTECTED), 'Protected process invalid')
         require(not gpu_apps(nv, 2)[1], 'GPU 2 is not clear for the first smoke')
+        require(not gpu_apps(nv, 0)[1], 'GPU 0 is not clear for the second smoke')
         smoke_a = start(SMOKE_A, 2)
-        wait_until(lambda: smoke_a.poll() is None and (RUN / SMOKE_A / 'model.ready').exists()
-                   and gpu_apps(nv, 2)[1].get(smoke_a.pid, 0) >= 15_000, 900)
-        require(alive(19156), 'Teacher changed before GPU 2 Smoke A loaded')
-        Client(SOURCE_RUN / 'ipc/t.sock', read(SOURCE_RUN / 'launch.json')['contract'], 'supervisor').done()
-        wait_until(lambda: not alive(19156), 30)
         smoke_b = start(SMOKE_B, 0)
-        wait_until(lambda: smoke_b.poll() is None and (RUN / SMOKE_B / 'model.ready').exists()
-                   and gpu_apps(nv, 0)[1].get(smoke_b.pid, 0) >= 15_000, 900)
+        def both_loaded():
+            require(smoke_a.poll() is None, f'{SMOKE_A} exited early with code {smoke_a.returncode}')
+            require(smoke_b.poll() is None, f'{SMOKE_B} exited early with code {smoke_b.returncode}')
+            return ((RUN / SMOKE_A / 'model.ready').exists()
+                    and gpu_apps(nv, 2)[1].get(smoke_a.pid, 0) >= 15_000
+                    and (RUN / SMOKE_B / 'model.ready').exists()
+                    and gpu_apps(nv, 0)[1].get(smoke_b.pid, 0) >= 15_000)
+        wait_until(both_loaded, 900)
         write('smoke_running')
-        wait_until(lambda: (RUN / 'gpu0_base/eval_0k.jsonl').exists()
-                   and (RUN / 'gpu2_base/eval_0k.jsonl').exists(), 86_400)
+        def both_base_evals():
+            require(smoke_a.poll() is None or (RUN / 'gpu2_base/eval_0k.jsonl').exists(),
+                    f'{SMOKE_A} exited before completing 0k eval (code={smoke_a.returncode})')
+            require(smoke_b.poll() is None or (RUN / 'gpu0_base/eval_0k.jsonl').exists(),
+                    f'{SMOKE_B} exited before completing 0k eval (code={smoke_b.returncode})')
+            return ((RUN / 'gpu0_base/eval_0k.jsonl').exists()
+                    and (RUN / 'gpu2_base/eval_0k.jsonl').exists())
+        wait_until(both_base_evals, 86_400)
         base0 = [json.loads(line) for line in (RUN / 'gpu0_base/eval_0k.jsonl').read_text().splitlines()]
         base2 = [json.loads(line) for line in (RUN / 'gpu2_base/eval_0k.jsonl').read_text().splitlines()]
         identical = len(base0) == len(base2) == 274 and all(
@@ -290,7 +309,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--worker', choices=ROLES)
     args = parser.parse_args()
-    require(socket.gethostname() == HOST and RELEASE == ROOT / 'releases/eaf_val_wave1_20261209_r03',
+    require(socket.gethostname() == HOST and RELEASE == ROOT / 'releases/eaf_val_wave1_20261209_r04',
             'Wrong host or release path')
     cfg = read(RELEASE / 'eaf_launch.json')
     if args.worker:
