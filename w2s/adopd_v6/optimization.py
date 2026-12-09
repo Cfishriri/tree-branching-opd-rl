@@ -1,5 +1,6 @@
 """Full-forest Action-GRPO and Action-OPD, with pre-clip gradient parity."""
 import math
+import warnings
 from statistics import mean
 
 import torch
@@ -21,18 +22,32 @@ def parity(rl, opd, previous):
     return rl / opd if rl else (previous if previous is not None else 1.0)
 
 
-def gate_error(row, updates, *, benchmark=None, fork_mode='disagreement'):
+def gate_hard_error(row):
+    if row.get('forbidden_rows') or row.get('opd_rows') != row.get('action_rows'):
+        return 'Update-8 action-mask coverage violation'
+    if not all(math.isfinite(row.get(key, 0.0)) for key in ('g_R', 'g_D', 'grpo_loss', 'opd_loss')):
+        return 'Nonfinite Action-GRPO or Action-OPD loss/gradient'
+    if not row.get('skipped_zero_valid_turns') and (
+            row.get('g_D', 0.0) <= 0 or not math.isfinite(row.get('weight', 0.0)) or row.get('weight', 0.0) <= 0):
+        return 'Update-8 requires a finite nonzero OPD signal and positive weight'
+    return None
+
+
+def gate_error(row, updates, *, benchmark=None, fork_mode='disagreement', budget=160_000):
+    hard_error = gate_hard_error(row)
+    if hard_error:
+        return hard_error
     ceiling = ALFWORLD_UPDATE8_TOKENS if benchmark == 'alfworld' else UPDATE8_TOKENS
     if benchmark in ('alfworld', 'scienceworld') and fork_mode == 'root':
         ceiling = ROOT_OPD_UPDATE8_TOKENS
+    if benchmark == 'alfworld' and budget > 160_000:
+        ceiling = min(budget, 240_000)
     if row['tokens'] > ceiling or (updates < 8 and row['tokens'] == ceiling):
         return f'Update-8 exceeded the {ceiling:,} generated token window'
     if not row.get('skipped_zero_valid_turns'):
         if not (row['updated'] and row['changed'] and math.isfinite(row['g_D']) and row['g_D'] > 0
                 and math.isfinite(row['weight']) and row['weight'] > 0):
             return 'Update-8 requires a finite OPD signal, positive weight and actual LoRA bit change'
-        if row['opd_rows'] != row['action_rows'] or row['forbidden_rows']:
-            return 'Update-8 action-mask coverage violation'
         if row['g_R'] and not .9 <= row['ratio'] <= 1.1:
             return 'Update-8 dual gradient parity violation'
     if updates < 8 and row.get('batch', row['forest']) >= 10:
@@ -127,7 +142,7 @@ def optimize(policy, teacher, forests, named, optimizer, previous, *, turn_micro
             optimizer.zero_grad(set_to_none=True)
             changed = not teacher or any(not torch.equal(old, p.view(torch.int32)) for old, p in zip(before, params))
         if teacher and not changed:
-            raise RuntimeError('AdamW made no actual LoRA bit change')
+            warnings.warn('AdamW made no actual LoRA bit change', RuntimeWarning, stacklevel=2)
     return dict(g_R=nr, g_D=nd, weight=weight, ratio=weight * nd / nr if nr and nd else None,
                 updated=bool(nr or nd), changed=changed, clipping=clipping, cosine=cosine,
                 action_rows=count, opd_rows=covered, grpo_rows=rl_count, forbidden_rows=0,

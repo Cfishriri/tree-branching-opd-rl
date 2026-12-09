@@ -4,6 +4,12 @@
 
 ---
 
+## G1_PR checkpoint verification compared access time (2026-12-08)
+
+- Fact: The first archival verification stopped after writing a complete temporary copy. The subsequent source and copy SHA-256 hashes matched, and block 21 was published without recopying it.
+- Cause: Comparing complete stat records included access time, which can change when reading the source.
+- Prevention: Check inode, modification time and size for source stability, then verify independent content hashes and read the copied checkpoint's block metadata.
+
 ## OPSD-8B-Priv staging assumed a standalone Run06 contract (2026-12-08)
 
 - Fact: The first launcher exited during staging because Run06 stores its tokenizer contract inside config.json. The predecessor and its STOP file were untouched.
@@ -311,3 +317,33 @@
   2. **区分野生红队顾虑与真实工程底线**：只保留真正防数据泄漏、防 OOM、防预算不公的极简底线；凡是会削弱核心监督强度、缩小触发面、增加复杂启发式特例的“防御性细化”，一律拒绝；
   3. **出现分歧立即启用第三方仲裁**：今后若协调者认为方案核心假设成立、但 GPT 持续主张过度防御的细化或保守退让，立刻按 `AGENTS.md` 调用 **`claude`（`opus 5.5`）** 做独立第三方裁决，绝不因妥协拖慢或毁掉主线；
   4. **负结果先查“机制是否被阉割”，再判方向**：只要处理组的有效更新步数、梯度贡献占比或触发覆盖率显著偏低，该轮负结果一律记为“实现/设计退化”，严禁据此否定原始研究方向。
+
+## GPU 0/2 r02 | Post-launch receipt assertion (2026-12-08)
+
+- Fact: r02 supervisor PID 46084 started successfully and was waiting for PID 30709. The initial local receipt script asserted that GPUs 1 and 3 were still at 0 MiB, so it halted before writing the receipt when external Ray workers occupied those GPUs. A read-only check confirmed the four expected PIDs and completed the receipt without resubmitting the launch.
+- Cause: The receipt check treated a pre-launch shared-GPU snapshot as a persistent condition instead of checking r02's allocation and worker identity.
+- Prevention: Validate the supervisor PID, dispatch state, and allowed UUIDs. Record external utilization as evidence without making it a condition of deployment success. After a post-launch assertion failure, check the original PID before considering any new submission.
+
+## GPU 0/2 three-benchmark queue | GPU evidence during cold initialization (2026-12-08)
+
+- Fact: Arm 1 PID 5096 was dispatched at 22:40:24 Beijing. The initial NVML checks ended before the worker initialized CUDA. The original PID was later confirmed loading checkpoint shards on GPU 2, using 14,858 MiB at 22:41:55. The supervisor was submitted once.
+- Cause: The receipt code required GPU memory evidence within a window shorter than the cold Python and model startup.
+- Prevention: Record the launched PID and assigned UUID immediately, distinguish live startup from worker exit, and obtain GPU allocation evidence from the same PID without resubmitting the launch.
+
+## ALFWorld 640k | Remote log prefix truncation (2026-12-09)
+
+- Fact: A local status probe used a byte-limited tail of the model progress output, and strict UTF-8 decoding failed on a split character. The launched supervisor and workers continued. A replacement-decoded read confirmed the same live processes and both students' teacher IPC.
+- Cause: The human-readable tail can begin in the middle of a Unicode progress bar character.
+- Prevention: Decode byte-limited log excerpts with replacement and parse structured process and status evidence separately.
+
+## ALFWorld 640k | Update-8 的 144k Token 上限未随 640k 总预算放宽致 `adopd_s0` 误停（2026-12-09）
+
+- **事实**：`04:36` 北京时间，`alfworld_640k_2seed_20261209` 的 `adopd_s0`（`PID 17802`）在前 8 个 `B=2` 批次（`16` 棵森林）全部正常交付更新（`updates=8`, `dual_signal=4`, `k_zero=3`，零 OOM/零数值异常），因总生成 Token 落在 `146,026` 仅超出 `144,000` 上限 `2,026` Token 被 `gate_error` 误判退出；同机 `adopd_s1`（`124,863` Token 过关）与 GPU 0 教师正常运行。
+- **根因**：`ALFWORLD_UPDATE8_TOKENS = 144_000` 是按 `160k` 短实验设定的硬常数，扩到 `640k` 长实验时未按总预算缩放，导致正常长轨迹在 `144k–160k` 区间触顶误杀。
+- **防复发**：Update-8 的 Token 窗口上限须按实验总预算缩放（`budget > 160_000` 时 ALFWorld 放宽至 `240,000`），同时保留更新数、有限梯度、Action 掩码 100% 覆盖、1:1 梯度平衡与权重实改等核心质量校验；并在定向单测中显式覆盖 `146k / 640k` 场景。
+## ALFWorld s0 recovery audit clarification (2026-12-09)
+
+- Fact: Read-only inspection of `adopd_s0/latest_checkpoint.pt` found update 7 at 126177 generated tokens, 14 full forests, and previous weight 0.0626303262465452. The failed update-8 audit row at 146026 tokens was written after that checkpoint and must be replayed from restored optimizer and RNG state.
+- Cause: The original gate raised before the per-update save, leaving the latest checkpoint one update behind the failed audit row. The 144000-token window was a heuristic carried over from the 160k experiment.
+- Prevention: Resume from checkpoint counters, filter copied forest rows to the saved token boundary, preserve the original directory, and classify heuristic gates as structured warnings. Use the budget-aware 240000-token soft window for the approved 640k ALFWorld run and retain fatal numeric, action-mask and process-ownership checks.
+

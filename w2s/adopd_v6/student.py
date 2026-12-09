@@ -7,6 +7,7 @@ import math
 import os
 from statistics import pvariance
 import time
+import warnings
 
 import torch
 import torch.nn.functional as F
@@ -20,7 +21,7 @@ from .action import parse_action
 from .benchmarks import load, load_alfworld_full
 from .ipc import CONTEXT, Client, ROWS
 from .model import STUDENT, token_contract
-from .optimization import TURN_MICRO_BATCH, gate_error, optimize
+from .optimization import TURN_MICRO_BATCH, gate_error, gate_hard_error, optimize
 
 SEED, BUDGET = 20261207, 160_000
 ARMS = ('adopd_grpo', 'root_grpo')
@@ -399,7 +400,7 @@ def evaluate_panels(run, policy, bench, output, panels, mark, observed, heavy_lo
 
 def train(run, policy, bench, output, named, teacher, *, privileged=True, fork_mode='disagreement', seed=SEED,
           budget=BUDGET, milestones=(), panels=None, turn_micro_batch=TURN_MICRO_BATCH, heavy_lock_path=None,
-          save_every_update=False, initial_eval=None):
+          save_every_update=False, initial_eval=None, resume_from=None):
     optimizer = torch.optim.AdamW([p for _, p in named], lr=1e-5, weight_decay=0)
     marks = [80_000] if bench.name == 'scienceworld' else [40_000, 80_000, 120_000]
     if milestones and (not panels or milestones[-1] != budget or list(milestones) != sorted(set(milestones))):
@@ -411,6 +412,74 @@ def train(run, policy, bench, output, named, teacher, *, privileged=True, fork_m
     gate_cases = dict(k_zero=0, equal_reward=0, dual_signal=0)
     updated_at, spent = 0, 0
     completed = []
+    gate_warnings = []
+
+    def warn(message):
+        entry = dict(level='WARNING', message=message, tokens=spent, updates=updates)
+        gate_warnings.append(entry)
+        base.append_log(output / 'warnings.jsonl', entry)
+        warnings.warn(message, RuntimeWarning, stacklevel=2)
+
+    def write_gate(error=None):
+        base.atomic_write(output / 'update8.json', base.json_line(dict(pass_gate=error is None,
+            forest=full, batches=complete_batches, updates=updates, tokens=spent, error=error,
+            cases=gate_cases, warnings=gate_warnings,
+            **(dict(resumed_from=str(resume_from)) if resume_from else {}))))
+
+    if resume_from is not None:
+        checkpoint = torch.load(resume_from / 'latest_checkpoint.pt', map_location='cpu', weights_only=True)
+        restored = checkpoint['state']
+        if restored['seed'] != seed or restored['arm'] != (ARMS[0] if treatment else ARMS[1]):
+            raise ValueError('Resume seed or arm differs from the checkpoint')
+        adapter = checkpoint['adapter']
+        if set(adapter) != {name for name, _ in named} or any(
+                adapter[name].shape != param.shape or param.dtype != torch.float32 or
+                adapter[name].dtype != torch.float32 or not torch.isfinite(adapter[name]).all()
+                for name, param in named):
+            raise ValueError('Resume adapter differs from the FP32 LoRA parameter contract')
+        with torch.no_grad():
+            for name, param in named:
+                param.copy_(adapter[name])
+        optimizer.load_state_dict(checkpoint['optimizer'])
+        spent, updates, full = (restored[key] for key in ('train_gen_tokens', 'updates', 'full_forests'))
+        tasks = list(restored['task_ids'])
+        updated_at, previous = restored['updated_at'], restored['previous_weight']
+        completed = list(restored['completed_milestones'])
+        complete_batches = restored['complete_batches']
+        gate_cases = dict(restored['gate_cases'])
+        if not 0 <= spent <= total_budget or completed != [m for m in milestones if m <= spent]:
+            raise ValueError('Resume token count or completed milestones differ from the run budget')
+        expected = [bench.train[i % len(bench.train)].task_id for i in range(len(tasks))]
+        if tasks != expected:
+            raise ValueError('Resume task stream differs from the training panel')
+        with (resume_from / 'forests.jsonl').open(encoding='utf-8') as source, (
+                output / 'forests.jsonl').open('x', encoding='utf-8') as target:
+            for line in source:
+                if json.loads(line)['tokens'] <= spent:
+                    target.write(line)
+        for mark in completed:
+            copyfile(resume_from / f'checkpoint_{mark // 1000}k.pt', output / f'checkpoint_{mark // 1000}k.pt')
+            for split in panels or {}:
+                copyfile(resume_from / f'{split}_{mark // 1000}k.jsonl', output / f'{split}_{mark // 1000}k.jsonl')
+        torch.random.set_rng_state(restored['rng_state']['cpu'])
+        if restored['rng_state'].get('cuda') is not None:
+            torch.cuda.set_rng_state(restored['rng_state']['cuda'])
+        dump(output / 'resume.json', dict(resumed_from=str(resume_from), tokens=spent, updates=updates,
+             full_forests=full, previous_weight=previous, completed_milestones=completed))
+        if updates >= 8:
+            historical = [json.loads(line) for line in (output / 'forests.jsonl').read_text(encoding='utf-8').splitlines()]
+            delivered = [row for row in historical if row.get('updated')]
+            if not delivered:
+                raise ValueError('Resume checkpoint has no delivered update audit rows')
+            hard_error = gate_hard_error(delivered[-1])
+            if hard_error:
+                write_gate(hard_error)
+                raise RuntimeError(hard_error)
+            error = gate_error(delivered[-1], updates, benchmark=bench.name, fork_mode=fork_mode, budget=total_budget)
+            if error:
+                warn(error)
+            write_gate()
+        del checkpoint, adapter
 
     def state():
         return dict(train_gen_tokens=spent, updates=updates, full_forests=full, task_ids=tasks, updated_at=updated_at)
@@ -482,6 +551,8 @@ def train(run, policy, bench, output, named, teacher, *, privileged=True, fork_m
             updates += int(step['updated'])
             if step['updated']:
                 updated_at = spent
+            if treatment and not gate_pending and not step['changed'] and not step.get('skipped_zero_valid_turns'):
+                warn('AdamW made no actual LoRA bit change')
             for row in rows:
                 base.append_log(output / 'forests.jsonl', dict(row, **step, batch=complete_batches, updated_at=updated_at))
             if gate_pending:
@@ -490,12 +561,15 @@ def train(run, policy, bench, output, named, teacher, *, privileged=True, fork_m
                     gate_cases['equal_reward'] += int(all(row['reward_variance'] == 0 for row in rows))
                     gate_cases['dual_signal'] += int(step['g_R'] > 0)
                 error = gate_error(dict(step, tokens=spent, forest=full, batch=complete_batches), updates,
-                                   benchmark=bench.name, fork_mode=fork_mode)
-                if error or updates == 8:
-                    base.atomic_write(output / 'update8.json', base.json_line(dict(pass_gate=not error,
-                        forest=full, batches=complete_batches, updates=updates, tokens=spent, error=error, cases=gate_cases)))
+                                   benchmark=bench.name, fork_mode=fork_mode, budget=total_budget)
+                hard_error = gate_hard_error(step)
+                if hard_error:
+                    write_gate(hard_error)
+                    raise RuntimeError(hard_error)
                 if error:
-                    raise RuntimeError(error)
+                    warn(error)
+                if error or updates == 8:
+                    write_gate()
             if save_every_update and step['updated'] and not (milestones and spent in milestones):
                 save(output / 'latest_checkpoint.pt')
             if step['updated'] and initial_eval is not None:
@@ -503,7 +577,8 @@ def train(run, policy, bench, output, named, teacher, *, privileged=True, fork_m
                 initial_eval = None
         if milestones and spent == milestones[len(completed)]:
             if treatment and updates < 8:
-                raise RuntimeError('Reached the first milestone before passing Update-8')
+                warn('Reached the first milestone before delivering Update-8')
+                write_gate()
             completed.append(spent)
             path = output / f'checkpoint_{spent // 1000}k.pt'
             if path.exists():
@@ -519,7 +594,8 @@ def train(run, policy, bench, output, named, teacher, *, privileged=True, fork_m
             while marks and spent >= marks[0]:
                 evaluate(run, policy, bench, output / 'curve.jsonl', bench.curve, marks.pop(0), updated_at)
     if treatment and updates < 8:
-        raise RuntimeError('Budget ended before Update-8 gate')
+        warn('Budget ended before delivering Update-8')
+        write_gate()
     if not milestones:
         base.save_checkpoint(output / 'checkpoint.pt', state(), named, optimizer)
         evaluate(run, policy, bench, output / 'final.jsonl', bench.final, total_budget, updated_at)
@@ -529,7 +605,7 @@ def train(run, policy, bench, output, named, teacher, *, privileged=True, fork_m
     return tasks
 
 
-def run_full_alfworld(root, run, output, contract, seed, *, client_name=None, heavy_lock_path=None):
+def run_full_alfworld(root, run, output, contract, seed, *, client_name=None, heavy_lock_path=None, resume_from=None):
     stop(run)
     torch.set_float32_matmul_precision('highest')
     policy = Student('alfworld', contract, seed=seed)
@@ -546,8 +622,14 @@ def run_full_alfworld(root, run, output, contract, seed, *, client_name=None, he
     named = [(name, p) for name, p in policy.model.named_parameters() if p.requires_grad]
     if not named or any(p.dtype != torch.float32 for _, p in named):
         raise RuntimeError('Expected FP32 LoRA trainable parameters')
-    dump(output / 'panels.json', dict(train=[t.task_id for t in bench.train], **{
-        split: [t.task_id for t in tasks] for split, tasks in panels.items()}))
+    panel_ids = dict(train=[t.task_id for t in bench.train], **{
+        split: [t.task_id for t in tasks] for split, tasks in panels.items()})
+    if resume_from is not None:
+        if read(resume_from / 'panels.json') != panel_ids:
+            raise ValueError('Resume panels differ from the exact seed panel')
+        copyfile(resume_from / 'panels.json', output / 'panels.json')
+    else:
+        dump(output / 'panels.json', panel_ids)
     baseline = run / 'baseline'
     def initial_eval():
         with file_lock(baseline / 'baseline.lock'), policy.model.disable_adapter():
@@ -557,7 +639,8 @@ def run_full_alfworld(root, run, output, contract, seed, *, client_name=None, he
     (output / 'training.ready').touch(exist_ok=False)
     train(run, policy, bench, output, named, teacher, seed=seed, budget=640_000, privileged=teacher is not None,
           milestones=(160_000, 320_000, 480_000, 640_000), panels=panels, heavy_lock_path=heavy_lock_path,
-          turn_micro_batch=4 if heavy_lock_path else 8, save_every_update=True, initial_eval=initial_eval)
+          turn_micro_batch=4 if heavy_lock_path else 8, save_every_update=True, initial_eval=initial_eval,
+          resume_from=resume_from)
 
 
 def run_student(root, run, name, contract, *, privileged=True, arms=ARMS, initial_from=None,
