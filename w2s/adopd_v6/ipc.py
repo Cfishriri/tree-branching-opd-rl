@@ -127,6 +127,22 @@ class Client:
     def done(self):
         list(self.request('done'))
 
+    def propose_action(self, forest, turn, *, prompt, thought_prefix, legal_commands, excluded_command):
+        self.sequence += 1
+        header = dict(version=VERSION, benchmark=self.benchmark, forest=forest, turn=turn,
+                      request_id=f'{os.getpid()}:{self.sequence}', **self.contract)
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
+            conn.settimeout(300)
+            conn.connect(str(self.path))
+            send(conn, dict(header, op='propose_action', prompt=prompt, thought_prefix=thought_prefix,
+                            legal_commands=legal_commands, excluded_command=excluded_command))
+            reply, fd = receive(conn)
+        if fd is not None or any(reply.get(key) != value for key, value in header.items()):
+            raise ValueError('Invalid constrained-action response')
+        if reply.get('op') != 'propose_action_result':
+            raise ValueError('Teacher did not return a constrained action')
+        return reply
+
 
 def validate(request, contract, vocab):
     info = metadata(request)
@@ -136,6 +152,15 @@ def validate(request, contract, vocab):
             or type(info['turn']) is not int or not isinstance(info['request_id'], str)):
         raise ValueError('Invalid teacher request identity')
     if request.get('op') == 'done' and info['benchmark'] in (*BENCHMARKS, SUPERVISOR):
+        return info
+    if request.get('op') == 'propose_action' and info['benchmark'] == SUPERVISOR:
+        prompt, thought = request.get('prompt'), request.get('thought_prefix')
+        commands, excluded = request.get('legal_commands'), request.get('excluded_command')
+        if (not isinstance(prompt, list) or not prompt or not isinstance(thought, list)
+                or not isinstance(commands, list) or not commands or not all(isinstance(c, str) for c in commands)
+                or not isinstance(excluded, str) or len(prompt) + len(thought) > CONTEXT
+                or any(type(v) is not int or not 0 <= v < vocab for v in prompt + thought)):
+            raise ValueError('Invalid constrained-action request')
         return info
     if request.get('op') != 'forward' or info['benchmark'] == SUPERVISOR:
         raise ValueError('Unknown teacher request operation')
@@ -148,8 +173,8 @@ def validate(request, contract, vocab):
     return info
 
 
-def serve(path, contract, forward, *, vocab=VOCAB, ready=lambda: None, record=lambda row: None,
-          expected_clients=BENCHMARKS, forward_clients=BENCHMARKS):
+def serve(path, contract, forward, *, propose_action=None, vocab=VOCAB, ready=lambda: None,
+          record=lambda row: None, expected_clients=BENCHMARKS, forward_clients=BENCHMARKS):
     expected = set(expected_clients)
     supervisor_owned = expected == {SUPERVISOR}
     forward_clients = set(forward_clients)
@@ -180,6 +205,14 @@ def serve(path, contract, forward, *, vocab=VOCAB, ready=lambda: None, record=la
                                 raise ValueError('DONE from a non-owner')
                             done.add(bench)
                             send(conn, dict(info, op='done'))
+                            continue
+                        if req['op'] == 'propose_action':
+                            if bench != SUPERVISOR or propose_action is None:
+                                raise ValueError('Constrained action is unavailable to this client')
+                            result = propose_action(req)
+                            send(conn, dict(info, op='propose_action_result', **result))
+                            record(dict(info, event='propose_action', teacher_gen_tokens=len(result['raw_ids']),
+                                        no_deviation=result.get('no_deviation', False)))
                             continue
                         if bench in done:
                             raise ValueError('Request after DONE')

@@ -2,7 +2,7 @@
 import json
 import time
 
-from .ipc import BENCHMARKS, ROWS, serve
+from .ipc import BENCHMARKS, ROWS, SUPERVISOR, serve
 from .model import TEACHER, model_fingerprint, token_contract
 
 MIN_FREE = 2 << 30
@@ -15,7 +15,7 @@ def run_teacher(run, contract, *, expected_clients=BENCHMARKS, forward_clients=B
 
     if torch.cuda.device_count() != 1:
         raise RuntimeError('Teacher must see only GPU 0')
-    _, tokenizer_sha = token_contract(TEACHER)
+    tokenizer, tokenizer_sha = token_contract(TEACHER)
     if (tokenizer_sha, model_fingerprint(TEACHER)) != (contract['tokenizer_sha'], contract['model_sha']):
         raise RuntimeError('Teacher fingerprint does not match staging')
     torch.backends.cuda.matmul.allow_tf32 = False
@@ -75,8 +75,31 @@ def run_teacher(run, contract, *, expected_clients=BENCHMARKS, forward_clients=B
                             prefill_s=prefill, **worst))
                 first = False
 
+        @torch.inference_mode()
+        def propose_action(req):
+            from .eaf_wave2 import candidate_trie, constrained_greedy
+            from .action import parse_action
+
+            trie, candidates = candidate_trie(tokenizer, req['legal_commands'], req['excluded_command'],
+                                               tokenizer.eos_token_id)
+            if candidates is None:
+                return dict(no_deviation=True, command=None, raw_ids=[], action_rows=[], teacher_gen_tokens=0)
+            prefix = req['prompt'] + req['thought_prefix']
+
+            def next_logits(generated):
+                ids = torch.tensor([prefix + generated], device='cuda', dtype=torch.long)
+                return model(input_ids=ids, use_cache=False).logits[0, -1].float().cpu().tolist()
+
+            command, raw = constrained_greedy(next_logits, trie)
+            parsed = parse_action(tokenizer, raw, tokenizer.eos_token_id, benchmark='alfworld', legal=candidates)
+            if not parsed.valid or parsed.command != command:
+                raise ValueError('Constrained teacher action failed legal-action parsing')
+            return dict(no_deviation=False, command=command, raw_ids=raw,
+                        action_rows=list(parsed.rows), teacher_gen_tokens=len(raw))
+
         record(dict(event='startup', **metrics()))
         serve(run / 'ipc' / 't.sock', contract, project_turn, record=record,
+              propose_action=propose_action if expected_clients == (SUPERVISOR,) else None,
               ready=lambda: (run / 'teacher.ready').touch(exist_ok=False), expected_clients=expected_clients,
               forward_clients=forward_clients)
     finally:

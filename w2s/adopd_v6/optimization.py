@@ -60,12 +60,16 @@ def optimize(policy, teacher, forests, named, optimizer, previous, *, turn_micro
     inputs = []
     for turns, rewards in forests:
         action_count = sum(len(turn.rows) for turn, _, _ in turns)
-        rl_action_count = sum(len(turn.rows) for turn, _, shared in turns if not shared)
+        rl_action_count = sum(len(turn.rows) for turn, _, shared in turns
+                              if not shared and not getattr(turn, 'is_teacher_intervention', False))
         count += action_count
         rl_count += rl_action_count
         avg_reward = mean(rewards)
         for turn, leaf, shared in turns:
-            advantage = 0.0 if shared else rewards[leaf] - avg_reward
+            if getattr(turn, 'is_teacher_intervention', False):
+                advantage = 0.0
+            else:
+                advantage = 0.0 if shared else rewards[leaf] - avg_reward
             if turn.rows and (teacher is not None or advantage):
                 inputs.append((turn, advantage, len(forests) * rl_action_count, len(forests) * action_count))
     if teacher is not None and count == 0:
@@ -92,6 +96,8 @@ def optimize(policy, teacher, forests, named, optimizer, previous, *, turn_micro
             loss_rl, loss_opd = [], []
             for (turn, advantage, rl_denominator, opd_denominator), hidden in zip(batch, hidden_rows):
                 if advantage:
+                    assert not getattr(turn, 'is_teacher_intervention', False), \
+                        'Teacher intervention tokens cannot enter the RL loss'
                     loss = hidden.new_zeros((), dtype=torch.float32)
                     for off in range(0, len(turn.rows), ROWS):
                         rows = turn.rows[off:off + ROWS]
@@ -106,7 +112,13 @@ def optimize(policy, teacher, forests, named, optimizer, previous, *, turn_micro
                     for rows, q in teacher(turn, policy.temperature):
                         offset = len(delivered)
                         block = hidden[offset:offset + len(rows)]
-                        loss = loss + checkpoint(kl_chunk, block, q, use_reentrant=False)
+                        if getattr(turn, 'is_teacher_intervention', False):
+                            def forward_kl_chunk(h, target):
+                                logp = (policy.project(h) / policy.temperature).log_softmax(-1)
+                                return (target.exp() * (target - logp)).sum()
+                            loss = loss + checkpoint(forward_kl_chunk, block, q, use_reentrant=False)
+                        else:
+                            loss = loss + checkpoint(kl_chunk, block, q, use_reentrant=False)
                         delivered.extend(rows)
                     if delivered != list(turn.rows):
                         raise RuntimeError('Teacher rows do not match action mask')

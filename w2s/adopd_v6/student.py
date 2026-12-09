@@ -152,6 +152,8 @@ class Turn:
     cropped: int
     legal_truncated: bool
     has_facts: bool = False
+    is_teacher_intervention: bool = False
+    intervention_contrast: float = 0.0
 
 
 def stop(run):
