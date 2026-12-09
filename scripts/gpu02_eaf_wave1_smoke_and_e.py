@@ -43,7 +43,7 @@ def snapshot(nv, gpu):
 
 
 def idle(row):
-    return not row['pids'] and row['used'] <= 512 * 2**20 and row['utilization'] < 3
+    return not row['pids'] and row['used'] <= 512 * 2**20
 
 
 def lock_path(uuid):
@@ -121,7 +121,8 @@ def worker(role, cfg):
     check_stop()
     if role == 'teacher':
         from w2s.adopd_v6.teacher import run_teacher
-        run_teacher(RUN, cfg['contract'], expected_clients=(SUPERVISOR,), forward_clients=('alfworld',))
+        run_teacher(RUN, cfg['contract'], expected_clients=(SUPERVISOR,), forward_clients=('alfworld',),
+                    warn_low_headroom=True)
         return
     import torch
     from w2s.adopd_v6 import student

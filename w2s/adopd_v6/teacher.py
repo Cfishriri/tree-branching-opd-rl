@@ -8,7 +8,7 @@ from .model import TEACHER, model_fingerprint, token_contract
 MIN_FREE = 2 << 30
 
 
-def run_teacher(run, contract, *, expected_clients=BENCHMARKS, forward_clients=BENCHMARKS):
+def run_teacher(run, contract, *, expected_clients=BENCHMARKS, forward_clients=BENCHMARKS, warn_low_headroom=False):
     import pynvml as nv
     import torch
     from transformers import AutoModelForCausalLM
@@ -38,11 +38,12 @@ def run_teacher(run, contract, *, expected_clients=BENCHMARKS, forward_clients=B
         def metrics():
             torch.cuda.synchronize()
             mem = nv.nvmlDeviceGetMemoryInfo(handle)
-            if mem.free < MIN_FREE:
+            if mem.free < MIN_FREE and not warn_low_headroom:
                 raise RuntimeError(f'Teacher has only {mem.free / (1 << 30):.3f} GiB device headroom')
             return dict(nvml_free=mem.free, nvml_used=mem.used, allocated=torch.cuda.memory_allocated(),
                         reserved=torch.cuda.memory_reserved(), peak_allocated=torch.cuda.max_memory_allocated(),
-                        peak_reserved=torch.cuda.max_memory_reserved())
+                        peak_reserved=torch.cuda.max_memory_reserved(),
+                        **({'warning': 'teacher_headroom_below_2_gib'} if mem.free < MIN_FREE else {}))
 
         def record(row):
             with (run / 'teacher_server_metrics.jsonl').open('a', encoding='utf-8') as output:
