@@ -19,7 +19,7 @@ from w2s.musique_frontier_pi.data import dump, read
 from w2s.musique_frontier_pi.supervisor import HOST, ROOT, now, require
 
 SOURCE_RUN = ROOT / 'runs/alfworld_640k_2seed_20261209'
-RUN = ROOT / 'runs/eaf_val_20261209_r02'
+RUN = ROOT / 'runs/eaf_val_20261209_r03'
 PROTECTED = {19156: 314708634, 12091: 318868771, 12092: 318868772}
 SMOKE_A, SMOKE_B = 'smoke_lr_1e4', 'smoke_lr_5e5'
 E0, E1 = 'E_s0', 'E_s1'
@@ -202,7 +202,7 @@ def supervise(nv, cfg):
             child = children[role] = launch(role, fd, gpu_override)
         status['workers'][role] = dict(pid=child.pid, gpu=gpu, uuid=GPUS[gpu], started_beijing=now())
         status['handoffs'][role] = dict(exit_observed_to_spawn_ms=round((time.monotonic() - observed) * 1000, 2),
-            eligible_to_spawn_ms=round((time.mononic() - eligible) * 1000, 2))
+            eligible_to_spawn_ms=round((time.monotonic() - eligible) * 1000, 2))
         write(f'loading_{role}')
         return child
     try:
@@ -290,7 +290,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--worker', choices=ROLES)
     args = parser.parse_args()
-    require(socket.gethostname() == HOST and RELEASE == ROOT / 'releases/eaf_val_wave1_20261209_r02',
+    require(socket.gethostname() == HOST and RELEASE == ROOT / 'releases/eaf_val_wave1_20261209_r03',
             'Wrong host or release path')
     cfg = read(RELEASE / 'eaf_launch.json')
     if args.worker:
