@@ -261,7 +261,7 @@ class Lane:
 
     @property
     def complete(self):
-        return self.current.done or len(self.turns) >= LIMIT
+        return self.current.done or len(self.turns) >= getattr(self, 'max_turns', LIMIT)
 
     def user_text(self):
         return json.dumps({"starting_observation": self.initial.observation,

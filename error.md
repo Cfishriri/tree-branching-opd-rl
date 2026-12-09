@@ -347,3 +347,10 @@
 - Cause: The original gate raised before the per-update save, leaving the latest checkpoint one update behind the failed audit row. The 144000-token window was a heuristic carried over from the 160k experiment.
 - Prevention: Resume from checkpoint counters, filter copied forest rows to the saved token boundary, preserve the original directory, and classify heuristic gates as structured warnings. Use the budget-aware 240000-token soft window for the approved 640k ALFWorld run and retain fatal numeric, action-mask and process-ownership checks.
 
+
+## 2026-12-09 ¡ª EAF Wave 1 handoff audit
+
+- Facts: Focused review found mismatched smoke decision directories, GPU baseline evaluations sharing one output file, E_s1 hard-coded to GPU 0, and continued E_s0 work reporting its former smoke output directory. The CPU test also exposed a non-JSON-serializable Path in continuation metadata.
+- Root cause: The orchestration code was added without exercising its zero-restart continuation and alternate-LR/GPU handoff paths end to end.
+- Prevention: Focused tests now cover the decision handshake, same-optimizer continuation, per-GPU evaluation outputs, fixed 274-task hashes, and strict {0, 2} cutover routing before staging.
+

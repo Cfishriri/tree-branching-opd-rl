@@ -50,6 +50,8 @@ class Student(base.Policy):
             lora_alpha=32, lora_dropout=0., target_modules=['q_proj', 'v_proj']))
         self.model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={'use_reentrant': False})
         self.model.eval()
+        torch.backends.cuda.matmul.allow_tf32 = False
+        torch.backends.cudnn.allow_tf32 = False
         self.weight = self.base.get_output_embeddings().weight.detach().float()
         eos = self.base.generation_config.eos_token_id
         self.eos = set(eos if isinstance(eos, list) else [eos])
@@ -253,12 +255,19 @@ def score_turn(policy, teacher, turn):
                 mask_pieces=policy.tokenizer.convert_ids_to_tokens(mask))
 
 
-def forests(run, policy, bench, tasks, start, budget, teacher, *, privileged=True, fork_mode='disagreement', seed=SEED):
+def forests(run, policy, bench, tasks, start, budget, teacher, *, privileged=True, fork_mode='disagreement',
+            seed=SEED, max_turns=None):
     use_facts = privileged and teacher is not None
     with ExitStack() as stack:
         if fork_mode == 'root':
-            groups = [[lane_for(bench, stack, task, index, leaf, privilege=use_facts, seed=seed) for leaf in range(4)]
-                      for index, task in enumerate(tasks, start)]
+            groups = []
+            for index, task in enumerate(tasks, start):
+                lanes = [lane_for(bench, stack, task, index, leaf, privilege=use_facts, seed=seed)
+                         for leaf in range(4)]
+                for lane in lanes:
+                    if max_turns is not None:
+                        lane.max_turns = max_turns
+                groups.append(lanes)
             tails = rollout(run, policy, [lane for group in groups for lane in group if not lane.complete], budget)
             return [(0, [], group, tails.get(group[0].forest, []), None) for group in groups]
         trunks = [lane_for(bench, stack, task, index, 0, privilege=use_facts, seed=seed)
