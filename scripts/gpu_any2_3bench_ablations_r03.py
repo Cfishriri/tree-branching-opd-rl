@@ -20,8 +20,8 @@ from w2s.adopd_v6.model import process_title
 from w2s.musique_frontier_pi.data import dump, read
 from w2s.musique_frontier_pi.supervisor import HOST, ROOT, now, require
 
-RUN = ROOT / 'runs/3bench_ablations_20261210_r03'
-RELEASE_NAME = '3bench_ablations_20261210_r03'
+RUN = ROOT / 'runs/3bench_ablations_20261210_r04'
+RELEASE_NAME = '3bench_ablations_20261210_r04'
 TMP = ROOT / 'tmp' / RUN.name
 BIN = ROOT / '.venv-agentic/bin'
 REFERENCE = ROOT / 'runs/adopd_v6_qwen3_32b_bf16_to_8b_3bench/20261208_run06'
@@ -159,7 +159,8 @@ def admit(nv, requested, wait, guard_run=None):
                     yield pair, {i: (second[i]['uuid'], fds[i]) for i in pair}
                     return
         if not wait or not (RUN / 'admission.json').exists():
-            dump(RUN / 'admission.json', dict(at=now(), guarded=sorted(excluded), observations=first))
+            dump(RUN / 'admission.json', dict(at=now(), requested=list(requested) if requested else None,
+                                             guarded=sorted(excluded), observations=first))
         require(wait, f'Two idle unlocked GPUs unavailable: {first}')
         time.sleep(POLL)
 
@@ -426,7 +427,7 @@ def main():
     if args.worker:
         worker(args.worker, cfg)
         return
-    requested = None if args.wait_for_gpus == 2 else parse_gpus(args.gpus)
+    requested = parse_gpus(args.gpus)
     wait = args.wait_for_gpus == 2
     if args.dry_run:
         dry_run(cfg, requested, wait, args.guard_run)

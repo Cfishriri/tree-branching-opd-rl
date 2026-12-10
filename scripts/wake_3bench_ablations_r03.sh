@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root=/root/data2/w2s_mvp
-release=$root/releases/3bench_ablations_20261210_r03
-run=$root/runs/3bench_ablations_20261210_r03
+release=$root/releases/3bench_ablations_20261210_r04
+run=$root/runs/3bench_ablations_20261210_r04
 guard=$root/runs/eaf_val_20261209_r05
-export CUDA_VISIBLE_DEVICES='' TMPDIR=$root/tmp/3bench_ablations_20261210_r03/supervisor
+export CUDA_VISIBLE_DEVICES='' TMPDIR=$root/tmp/3bench_ablations_20261210_r04/supervisor
 export HF_HOME="$root/cache/huggingface" XDG_CACHE_HOME="$root/cache" TORCH_HOME="$root/cache/torch"
 export TMP="$TMPDIR" TEMP="$TMPDIR"
 mkdir -p -- "$TMPDIR"
@@ -13,11 +13,11 @@ entry=$release/scripts/gpu_any2_3bench_ablations_r03.py
 dry=0
 if [[ ${1:-} == --dry-run ]]; then dry=1; shift; fi
 case $# in
-  0) args=(--wait-for-gpus 2 --guard-run "$guard");;
-  2) if [[ $1 == --wait && $2 == 2 ]]; then args=(--wait-for-gpus 2 --guard-run "$guard")
-     elif [[ $1 =~ ^[0-9]+$ && $2 =~ ^[0-9]+$ && $1 != "$2" ]]; then args=(--gpus "$1,$2")
+  0) args=(--gpus 1,3 --wait-for-gpus 2 --guard-run "$guard");;
+  2) if [[ $1 == --wait && $2 == 2 ]]; then args=(--gpus 1,3 --wait-for-gpus 2 --guard-run "$guard")
+     elif [[ $1 =~ ^[0-9]+$ && $2 =~ ^[0-9]+$ && $1 != "$2" ]]; then args=(--gpus "$1,$2" --wait-for-gpus 2 --guard-run "$guard")
      else echo 'Expected two different GPU indices or --wait 2' >&2; exit 2; fi;;
-  *) echo 'Usage: wake_3bench_ablations_r03.sh [--dry-run] [--wait 2 | GPU_T GPU_S]' >&2; exit 2;;
+  *) echo 'Usage: wake_3bench_ablations_r03.sh [--dry-run] [GPU_T GPU_S | --wait 2]' >&2; exit 2;;
 esac
 cd -- "$release"
 "$py" -B -u "$entry" --dry-run "${args[@]}"

@@ -106,6 +106,17 @@ def test_admit_skips_guarded_r05_gpus_and_takes_other_idle_pair(monkeypatch, tmp
         assert pair == (0, 2)
         assert leases[0][0] == 'GPU-0' and leases[2][0] == 'GPU-2'
 
+    # Strictly pinned to (1, 3): NEVER touches idle GPU 0/2 while r05 guards (1, 3)!
+    with pytest.raises(RuntimeError, match='unavailable'):
+        with abl.admit(FakeNV(), (1, 3), False, guard_run=guard):
+            pass
+
+    # Once r05 exits, pinned (1, 3) is immediately admitted.
+    monkeypatch.setattr(abl, 'proc_alive', lambda pid: False)
+    with abl.admit(FakeNV(), (1, 3), False, guard_run=guard) as (pair, leases):
+        assert pair == (1, 3)
+        assert leases[1][0] == 'GPU-1' and leases[3][0] == 'GPU-3'
+
 
 def test_ensure_assets_stages_manifests_and_ipc(monkeypatch, tmp_path):
     src = tmp_path / 'ref'
