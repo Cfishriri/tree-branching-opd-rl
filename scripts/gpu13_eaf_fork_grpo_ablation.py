@@ -36,25 +36,32 @@ def stop_check():
 
 
 def launch(role, uuid, fd):
-    scratch = TMP / role
+    return launch_worker(RUN, TMP, Path(__file__).resolve(), role, TITLES[role], uuid, fd)
+
+
+def launch_worker(run, tmp, entry, role, title, uuid, fd):
+    scratch = tmp / role
     scratch.mkdir(mode=0o700, parents=True, exist_ok=False)
     env = dict(os.environ, CUDA_VISIBLE_DEVICES=uuid, EAF_LOCK_FD=str(fd), __PYVENV_LAUNCHER__=sys.executable,
                TMPDIR=str(scratch), TMP=str(scratch), TEMP=str(scratch), EAF_ROLE_TMP=str(scratch))
-    with (RUN / f'{role}.log').open('xb') as log:
-        return subprocess.Popen([TITLES[role], '-B', '-u', str(Path(__file__).resolve()), '--worker', role],
+    with (run / f'{role}.log').open('xb') as log:
+        return subprocess.Popen([title, '-B', '-u', str(entry), '--worker', role],
                                 executable=sys.executable, env=env, pass_fds=(fd,), stdout=log,
                                 stderr=subprocess.STDOUT, start_new_session=True)
 
 
-def worker(role, nv, cfg):
+def verify_worker(run, nv, gpu):
     import fcntl
-    gpu = GPUS[role]
     uuid, fd = os.environ['CUDA_VISIBLE_DEVICES'], int(os.environ['EAF_LOCK_FD'])
-    require(read(RUN / 'gpu_plan.json')['uuids'][str(gpu)] == uuid and
+    require(read(run / 'gpu_plan.json')['uuids'][str(gpu)] == uuid and
             os.path.samestat(os.fstat(fd), lock_path(uuid).stat()), 'GPU UUID/lock mismatch')
     fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     row = snapshot(nv, gpu)
     require(row['uuid'] == uuid and idle(row), 'Target GPU changed or acquired a compute process')
+
+
+def worker(role, nv, cfg):
+    verify_worker(RUN, nv, GPUS[role])
     process_title('GPU13_0245_' + ('t' if role == 'teacher' else 'D'), TITLES[role])
     stop_check()
     if role == 'teacher':
@@ -148,7 +155,7 @@ def supervise(nv, cfg):
         raise
 
 
-def ipc_check(contract):
+def ipc_check(contract, role=D, turn=7):
     import numpy as np
     ready, stopped = Event(), Event()
     served = []
@@ -158,26 +165,25 @@ def ipc_check(contract):
     with tempfile.TemporaryDirectory(dir=os.environ['TMPDIR']) as tmp, ThreadPoolExecutor(max_workers=1) as pool:
         path = Path(tmp) / 't.sock'
         server = pool.submit(serve, path, contract, score, vocab=4, ready=ready.set, stopped=stopped.is_set,
-                             expected_clients=(SUPERVISOR,), forward_clients=(D,))
+                             expected_clients=(SUPERVISOR,), forward_clients=(role,))
         try:
             require(ready.wait(5), 'CPU IPC preflight failed to bind')
-            client = Client(path, contract, D, vocab=4)
-            reply = list(client.request('forward', 0, 7, prompt=[1], raw=[2], rows=[0], temperature=.8))
-            require((reply[0][1] == 1).all() and served == [(D, 0, 7)], 'D_s0 fork score IPC failed')
+            client = Client(path, contract, role, vocab=4)
+            reply = list(client.request('forward', 0, turn, prompt=[1], raw=[2], rows=[0], temperature=.8))
+            require((reply[0][1] == 1).all() and served == [(role, 0, turn)], f'{role} forward IPC failed')
             try:
                 client.propose_action(0, 7, prompt=[1], thought_prefix=[], legal_commands=['look'], excluded_command='look')
             except ValueError:
                 pass
             else:
-                raise AssertionError('Arm D teacher action request succeeded')
+                raise AssertionError(f'{role} teacher action request succeeded')
             Client(path, contract, SUPERVISOR).done()
             server.result(timeout=5)
         finally:
             stopped.set()
 
 
-def preflight(cfg):
-    import torch
+def verified_baseline(cfg):
     from w2s.adopd_v6 import eaf_wave1, student, teacher
     from w2s.adopd_v6.model import STUDENT, TEACHER, model_fingerprint, token_contract
     frozen(SOURCE, cfg)
@@ -191,6 +197,12 @@ def preflight(cfg):
     require((student.DEPTH['alfworld'], eaf_wave1.TRAIN_TURNS, eaf_wave1.EVAL_TURNS, eaf_wave1.NEW_TOKENS,
              eaf_wave1.EVAL_BATCH_SIZE, eaf_wave1.ROLLOUT_BATCH, eaf_wave1.FORESTS_PER_UPDATE) == (8,35,50,96,32,8,4),
             'Frozen ALFWorld protocol changed')
+    return baseline
+
+
+def preflight(cfg):
+    import torch
+    baseline = verified_baseline(cfg)
     ipc_check(cfg['contract'])
     require(not torch.cuda.is_initialized(), 'CPU preflight initialized CUDA')
     print(json.dumps(dict(cpu_preflight='passed', cuda_initialized=False, cuda_visible_devices=os.environ['CUDA_VISIBLE_DEVICES'],

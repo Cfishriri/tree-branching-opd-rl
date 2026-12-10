@@ -175,6 +175,8 @@ def test_wave2_training_calls_real_prefetch_and_update_entry(tmp_path, monkeypat
     model = torch.nn.Linear(1, 2, bias=False)
     policy = SimpleNamespace(model=model, temperature=.8, project=model,
         hidden_batch=lambda turns: [torch.ones(1,1)]*len(turns))
+    # Align the rewarded action and the teacher so the two toy gradients do not cancel.
+    torch.nn.init.zeros_(model.weight)
     class Event:
         def record(self): pass
         def wait(self): pass
@@ -191,7 +193,7 @@ def test_wave2_training_calls_real_prefetch_and_update_entry(tmp_path, monkeypat
         for f in range(8):
             leaves = []
             for i in range(4):
-                turn = student.Turn([1],[1,2],[0],[-1.],(0,),True,'look',None,f,i*50,0,False)
+                turn = student.Turn([1],[1,2],[int(i==2)],[-.69314718],(0,),True,'look',None,f,i*50,0,False)
                 state = SimpleNamespace(done=True, reward=float(i==2))
                 leaves.append(Lane(None,state,state,None,False,turns=[turn],max_turns=35))
             groups.append((0,[],leaves,[],None))

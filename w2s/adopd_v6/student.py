@@ -200,6 +200,8 @@ def remote_teacher(run, contract, name, *, privileged=True, teacher_run=None, cl
     def query(turn, temperature):
         if not privileged:
             assert turn.privileged == turn.blind, 'Public-only teacher prompt must equal the blind prompt'
+            if turn.has_facts:
+                raise AssertionError('Public-only teacher received a turn marked with privileged facts')
         for rows, q, metrics in client.request('forward', turn.forest, turn.identifier,
                 prompt=turn.privileged, raw=turn.raw, rows=list(turn.rows), temperature=temperature):
             started = time.monotonic()

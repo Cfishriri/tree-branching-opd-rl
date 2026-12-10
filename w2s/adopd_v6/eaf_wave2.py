@@ -1,12 +1,13 @@
 """CPU-testable policy helpers for the E/A/F validation wave."""
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from dataclasses import replace
 import time
 
 from w2s.musique_frontier_pi.data import dump, read
 from . import eaf_records
 from .action import ACTION, parse_action
-from .ipc import EAF_CLIENTS, FORK_GRPO_CLIENT
+from .ipc import EAF_CLIENTS, FORK_GRPO_CLIENT, NOPRIV_CLIENT
 
 
 def action_line(command):
@@ -84,6 +85,7 @@ def intervention_objective(logp, q, *, delta, lambda_f=1.0):
 
 
 WAVE2_CHAIN = EAF_CLIENTS
+OPSD_ROLE = 'O_s0'
 
 
 def validate_gpu_plan(gpus):
@@ -132,8 +134,11 @@ def forest_input(group, arm):
         raise ValueError('Expected a complete four-leaf forest')
     rewards = [lane.current.reward for lane in leaves]
     deviated = bool(getattr(leaves[0], 'teacher_tokens', 0))
-    if arm == 'D' and (deviated or any(turn.is_teacher_intervention for leaf in leaves for turn in leaf.turns)):
-        raise AssertionError('Arm D requires four blind student leaves and zero teacher action tokens')
+    if arm in ('D', 'N', 'O') and (any(getattr(leaf, 'teacher_tokens', 0) for leaf in leaves)
+                                   or any(t.is_teacher_intervention for leaf in leaves for t in leaf.turns)):
+        raise AssertionError(f'Arm {arm} requires four blind student leaves and zero teacher action tokens')
+    if arm == 'N' and any(t.has_facts or t.privileged != t.blind for leaf in leaves for t in leaf.turns):
+        raise AssertionError('Arm N received privileged evidence or a non-blind prompt')
     blind, intervention, delta = branch_advantages(rewards)
     delta = delta if deviated else 0.0
     turns, credit, fork_rows = [], {}, []
@@ -159,26 +164,39 @@ def forest_input(group, arm):
     n = sum(len(t.rows) for t in fork_rows)
     for turn in fork_rows:
         credit[id(turn)] = (credit[id(turn)][0], max(0.0, delta) / n if n else 0.0)
-    qualifying, rescued = conversion_counts(rewards) if (deviated or arm in ('A', 'D')) else (0, 0)
+    qualifying, rescued = conversion_counts(rewards) if (deviated or arm != 'F') else (0, 0)
     return (turns, rewards), credit, dict(fork=fork, rewards=rewards, delta=delta,
         no_deviation=arm == 'F' and not deviated, qualifying=qualifying, rescued=rescued,
         student_tokens=student_tokens, teacher_tokens=getattr(leaves[0], 'teacher_tokens', 0))
+
+
+def training_teacher(run, policy, role, contract, legacy=False):
+    from . import student
+    from .ipc import Client, SUPERVISOR
+
+    if role == OPSD_ROLE:
+        return None, student.local_frozen_self_teacher(policy)
+    if role == NOPRIV_CLIENT:
+        return student.remote_teacher(run, contract, role, privileged=False, client_name=role)
+    client, query = student.remote_teacher(run, contract, role, client_name='alfworld' if legacy else role)
+    if legacy:
+        client = Client(run / 'ipc/t.sock', contract, SUPERVISOR)
+    return client, query
 
 
 def train(run, policy, bench, panels, role, cfg, *, require_wave1_complete=True):
     import torch
     from colab import alfworld_disagreement_opd as base
     from . import student, eaf_wave1
-    from .ipc import Client, SUPERVISOR
     from .eaf_runtime import batch_tmp
 
     arm = role[0]
     decision = read(run / 'lr_decision.json')
-    if role not in (*WAVE2_CHAIN, FORK_GRPO_CLIENT):
+    if role not in (*WAVE2_CHAIN, FORK_GRPO_CLIENT, NOPRIV_CLIENT, OPSD_ROLE):
         raise ValueError('Unknown Wave 2 client')
-    if role == FORK_GRPO_CLIENT:
+    if role not in WAVE2_CHAIN:
         if (cfg['seeds'][0], float(decision['selected_lr']), decision['n_match']) != (20261207, 1e-4, 128):
-            raise ValueError('Arm D seed, LR or matched budget differs from r06')
+            raise ValueError(f'{role} seed, LR or matched budget differs from r06')
     elif require_wave1_complete:
         if not read(run / 'wave1_complete.json')['completed']:
             raise ValueError('Wave 1 completion missing')
@@ -191,10 +209,7 @@ def train(run, policy, bench, panels, role, cfg, *, require_wave1_complete=True)
     out = run / role
     named = [(n, p) for n, p in policy.model.named_parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW([p for _, p in named], lr=lr, weight_decay=0)
-    legacy_client = require_wave1_complete and arm != 'D'
-    client, query = student.remote_teacher(run, cfg['contract'], role, client_name='alfworld' if legacy_client else role)
-    if legacy_client:
-        client = Client(run / 'ipc/t.sock', cfg['contract'], SUPERVISOR)
+    client, query = training_teacher(run, policy, role, cfg['contract'], legacy=require_wave1_complete and role in WAVE2_CHAIN)
     def intervene(trunk, siblings, fork):
         splice(policy, client, trunk, siblings, fork)
     probe = read(run / 'probe_64.json')
@@ -203,12 +218,13 @@ def train(run, policy, bench, panels, role, cfg, *, require_wave1_complete=True)
     previous = None
     started = time.monotonic()
     # At most one turn of full-vocabulary targets ahead of the consumer.
-    with ThreadPoolExecutor(max_workers=1) as pool:
+    with (nullcontext() if arm in ('O', 'D') else ThreadPoolExecutor(max_workers=1)) as pool:
         for offset in range(0, target, 8):
             tasks = [bench.train[i % len(bench.train)] for i in range(offset, offset + 8)]
             with batch_tmp():
                 groups = student.forests(run, policy, bench, tasks, offset, base.Budget(1 << 60, 1 << 60),
-                    query, seed=seed, max_turns=35, intervene=intervene if arm == 'F' else None)
+                    query, seed=seed, max_turns=35, intervene=intervene if arm == 'F' else None,
+                    **({'privileged': arm == 'O'} if arm in ('N', 'O') else {}))
                 if len(groups) != len(tasks):
                     raise ValueError('Rollout batch did not return one forest per task')
             for block_start in (0, 4):
@@ -244,6 +260,9 @@ def train(run, policy, bench, panels, role, cfg, *, require_wave1_complete=True)
                     step = student.optimize(policy, None, inputs, named, optimizer, None, credit=credit)
                     if any(step[k] != 0 for k in ('g_D', 'opd_rows', 'opd_loss', 'weight')):
                         raise AssertionError('Arm D produced an OPD gradient, row, loss or weight')
+                elif arm == 'O':
+                    # The teacher and optimizer share the adapter and train/eval flags.
+                    step = student.optimize(policy, query, inputs, named, optimizer, previous, credit=credit)
                 else:
                     pending = next_target()
                     step = student.optimize(policy, prefetched, inputs, named, optimizer, previous, credit=credit)

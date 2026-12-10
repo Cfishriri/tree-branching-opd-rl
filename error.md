@@ -420,3 +420,8 @@
 
 - STOP during an ALFWorld rollout raises InterruptedError inside the batch. The process can exit before the next checkpoint even when newer update rows exist.
 - Resume from published weights, trim copied update/probe ledgers to their counters, preserve the winning smoke prefix for E_s0, and start E_s1 from its frozen seed if no checkpoint exists. Keep the source weights and ledgers intact.
+
+## 2026-12-10 EAF CPU update fixtures and gradient cancellation
+
+- In the two-action micro-model, opposite RL and OPD gradients at exact norm parity can legitimately cancel. A test requiring every such update to be delivered was seed dependent.
+- In delivery-path tests pin the starting logits and use a teacher favoring the rewarded action. Keep exact cancellation as the existing warning-only production behavior.

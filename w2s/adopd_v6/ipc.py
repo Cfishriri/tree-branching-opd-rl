@@ -15,6 +15,7 @@ SUPERVISOR = 'supervisor'
 SEED_CLIENTS = ('alfworld_s0', 'alfworld_s1')
 EAF_CLIENTS = ('A_s0', 'F_s0', 'A_s1', 'F_s1')
 FORK_GRPO_CLIENT = 'D_s0'
+NOPRIV_CLIENT = 'N_s0'
 REQUESTS = count(1)
 MAX_FRAME = 256 * 1024
 
@@ -151,7 +152,7 @@ def validate(request, contract, vocab):
     info = metadata(request)
     if info['version'] != VERSION or any(info.get(key) != value for key, value in contract.items()):
         raise ValueError('Teacher protocol or fingerprint mismatch')
-    if (info['benchmark'] not in (*BENCHMARKS, *SEED_CLIENTS, *EAF_CLIENTS, FORK_GRPO_CLIENT, 'health', SUPERVISOR) or type(info['forest']) is not int
+    if (info['benchmark'] not in (*BENCHMARKS, *SEED_CLIENTS, *EAF_CLIENTS, FORK_GRPO_CLIENT, NOPRIV_CLIENT, 'health', SUPERVISOR) or type(info['forest']) is not int
             or type(info['turn']) is not int or not isinstance(info['request_id'], str)):
         raise ValueError('Invalid teacher request identity')
     if request.get('op') == 'done' and info['benchmark'] in (*BENCHMARKS, SUPERVISOR):
