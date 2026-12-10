@@ -14,6 +14,7 @@ BENCHMARKS = ('alfworld', 'scienceworld', 'musique')
 SUPERVISOR = 'supervisor'
 SEED_CLIENTS = ('alfworld_s0', 'alfworld_s1')
 EAF_CLIENTS = ('A_s0', 'F_s0', 'A_s1', 'F_s1')
+FORK_GRPO_CLIENT = 'D_s0'
 REQUESTS = count(1)
 MAX_FRAME = 256 * 1024
 
@@ -150,7 +151,7 @@ def validate(request, contract, vocab):
     info = metadata(request)
     if info['version'] != VERSION or any(info.get(key) != value for key, value in contract.items()):
         raise ValueError('Teacher protocol or fingerprint mismatch')
-    if (info['benchmark'] not in (*BENCHMARKS, *SEED_CLIENTS, *EAF_CLIENTS, 'health', SUPERVISOR) or type(info['forest']) is not int
+    if (info['benchmark'] not in (*BENCHMARKS, *SEED_CLIENTS, *EAF_CLIENTS, FORK_GRPO_CLIENT, 'health', SUPERVISOR) or type(info['forest']) is not int
             or type(info['turn']) is not int or not isinstance(info['request_id'], str)):
         raise ValueError('Invalid teacher request identity')
     if request.get('op') == 'done' and info['benchmark'] in (*BENCHMARKS, SUPERVISOR):
@@ -166,6 +167,8 @@ def validate(request, contract, vocab):
         return info
     if request.get('op') != 'forward' or info['benchmark'] == SUPERVISOR:
         raise ValueError('Unknown teacher request operation')
+    if info['benchmark'] == FORK_GRPO_CLIENT and (not 0 <= info['turn'] < 8 or request['temperature'] != .8):
+        raise ValueError('Arm D only scores the first eight trunk turns at T=0.8')
     prompt, raw, rows = (request[key] for key in ('prompt', 'raw', 'rows'))
     if (not all(isinstance(x, list) for x in (prompt, raw, rows)) or not all((prompt, raw, rows))
             or len(prompt) + len(raw) > CONTEXT or request['temperature'] not in (0.8, 1.0)
