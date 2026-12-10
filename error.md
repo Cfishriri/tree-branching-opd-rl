@@ -415,3 +415,8 @@
 - **硬性防复发条款**：
   1. 严禁向正在运行严防撞卡监督器的 GPU 上投放任何第二个 CUDA 进程（包括轻量占位/提示进程）；任何提示进程只能纯 CPU 运行；
   2. 任何含 ScienceWorld 的唤醒脚本必须强制注入 JAVA_HOME=/root/data2/w2s_mvp/tools/jdk 与 PATH=$JAVA_HOME/bin:$PATH，并在 CPU 预检中显式校验 `which java` 可执行。
+
+## 2026-12-10 EAF r06 STOP and checkpoint boundaries
+
+- STOP during an ALFWorld rollout raises InterruptedError inside the batch. The process can exit before the next checkpoint even when newer update rows exist.
+- Resume from published weights, trim copied update/probe ledgers to their counters, preserve the winning smoke prefix for E_s0, and start E_s1 from its frozen seed if no checkpoint exists. Keep the source weights and ledgers intact.

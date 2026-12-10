@@ -187,17 +187,18 @@ def student_work(role, gpu, cfg, policy, bench, panels, seed):
         dump(result / 'complete.json', dict(role=result.name, retry=False))
 
 
-def stage2_summary(gpu):
-    decision = read(RUN / 'lr_decision.json')
-    base = records.baseline(RUN, gpu)
+def stage2_summary(gpu, run=None):
+    run = RUN if run is None else run
+    decision = read(run / 'lr_decision.json')
+    base = records.baseline(run, gpu)
     arms = {}
     for role in (E0, E1):
-        records.checkpoint_rows(RUN, role, decision['n_match'])
-        rows = records.checkpoint_rows(RUN, role, decision['target_forests'])
+        records.checkpoint_rows(run, role, decision['n_match'])
+        rows = records.checkpoint_rows(run, role, decision['target_forests'])
         result = records.paired(rows, base)
         arms[role] = dict(**result, plus_6pp_gate='INFO' if result['delta_pp'] >= 6 else 'WARNING')
-    dump(RUN / 'wave1_summary.json', dict(arms=arms, baseline=dict(count=len(base), won=sum(r['won'] for r in base))))
-    dump(RUN / 'wave1_complete.json', dict(completed=True, **{k: decision[k] for k in ('selected_lr','n_match','target_forests')}))
+    dump(run / 'wave1_summary.json', dict(arms=arms, baseline=dict(count=len(base), won=sum(r['won'] for r in base))))
+    dump(run / 'wave1_complete.json', dict(completed=True, **{k: decision[k] for k in ('selected_lr','n_match','target_forests')}))
 
 
 

@@ -1,6 +1,7 @@
 """One synchronous connection per request, served in Unix listen-queue order."""
 import array
 import ctypes
+from itertools import count
 import json
 import mmap
 import os
@@ -12,6 +13,8 @@ VERSION, VOCAB, ROWS, CONTEXT = 1, 151_936, 8, 6_144
 BENCHMARKS = ('alfworld', 'scienceworld', 'musique')
 SUPERVISOR = 'supervisor'
 SEED_CLIENTS = ('alfworld_s0', 'alfworld_s1')
+EAF_CLIENTS = ('A_s0', 'F_s0', 'A_s1', 'F_s1')
+REQUESTS = count(1)
 MAX_FRAME = 256 * 1024
 
 
@@ -84,12 +87,13 @@ def metadata(request):
 class Client:
     def __init__(self, path, contract, benchmark, vocab=VOCAB):
         self.path, self.contract, self.benchmark, self.vocab = path, contract, benchmark, vocab
-        self.sequence = 0
+
+    def header(self, forest, turn):
+        return dict(version=VERSION, benchmark=self.benchmark, forest=forest, turn=turn,
+                    request_id=f'{self.benchmark}:{os.getpid()}:{next(REQUESTS)}', **self.contract)
 
     def request(self, op, forest=-1, turn=-1, **body):
-        self.sequence += 1
-        header = dict(version=VERSION, benchmark=self.benchmark, forest=forest, turn=turn,
-                      request_id=f'{os.getpid()}:{self.sequence}', **self.contract)
+        header = self.header(forest, turn)
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
             conn.settimeout(300)
             conn.connect(str(self.path))
@@ -128,9 +132,7 @@ class Client:
         list(self.request('done'))
 
     def propose_action(self, forest, turn, *, prompt, thought_prefix, legal_commands, excluded_command):
-        self.sequence += 1
-        header = dict(version=VERSION, benchmark=self.benchmark, forest=forest, turn=turn,
-                      request_id=f'{os.getpid()}:{self.sequence}', **self.contract)
+        header = self.header(forest, turn)
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
             conn.settimeout(300)
             conn.connect(str(self.path))
@@ -148,12 +150,12 @@ def validate(request, contract, vocab):
     info = metadata(request)
     if info['version'] != VERSION or any(info.get(key) != value for key, value in contract.items()):
         raise ValueError('Teacher protocol or fingerprint mismatch')
-    if (info['benchmark'] not in (*BENCHMARKS, *SEED_CLIENTS, 'health', SUPERVISOR) or type(info['forest']) is not int
+    if (info['benchmark'] not in (*BENCHMARKS, *SEED_CLIENTS, *EAF_CLIENTS, 'health', SUPERVISOR) or type(info['forest']) is not int
             or type(info['turn']) is not int or not isinstance(info['request_id'], str)):
         raise ValueError('Invalid teacher request identity')
     if request.get('op') == 'done' and info['benchmark'] in (*BENCHMARKS, SUPERVISOR):
         return info
-    if request.get('op') == 'propose_action' and info['benchmark'] == SUPERVISOR:
+    if request.get('op') == 'propose_action' and info['benchmark'] in (SUPERVISOR, 'F_s0', 'F_s1'):
         prompt, thought = request.get('prompt'), request.get('thought_prefix')
         commands, excluded = request.get('legal_commands'), request.get('excluded_command')
         if (not isinstance(prompt, list) or not prompt or not isinstance(thought, list)
@@ -212,7 +214,7 @@ def serve(path, contract, forward, *, propose_action=None, vocab=VOCAB, ready=la
                             send(conn, dict(info, op='done'))
                             continue
                         if req['op'] == 'propose_action':
-                            if bench != SUPERVISOR or propose_action is None:
+                            if not supervisor_owned or propose_action is None:
                                 raise ValueError('Constrained action is unavailable to this client')
                             result = propose_action(req)
                             send(conn, dict(info, op='propose_action_result', **result))

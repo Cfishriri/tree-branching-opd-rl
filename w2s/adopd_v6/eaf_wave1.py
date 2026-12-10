@@ -134,9 +134,46 @@ def probe_metrics(policy, records, output, *, scheduled_update, forests):
     return result
 
 
+def resume_ledgers(output, state):
+    """Align the copied logs with committed weights. E_s0 has a separate smoke prefix."""
+    last = state['scheduled_update']
+    if state['forests'] != last * FORESTS_PER_UPDATE or state['forests'] % ROLLOUT_BATCH:
+        raise ValueError('Checkpoint is not at a complete rollout batch boundary')
+    paths = [output]
+    if output.name == 'E_s0':
+        decision = json.loads((output.parent / 'lr_decision.json').read_bytes())
+        paths.insert(0, output.parent / decision['winner_role'])
+    tail = None
+    for filename, expected in [('updates.jsonl', range(1, last + 1)),
+                               ('probe_metrics.jsonl', range(0, last + 1, 4))]:
+        steps = []
+        for directory in paths:
+            path = directory / filename
+            lines = path.read_bytes().splitlines(keepends=True) if path.exists() else []
+            kept = []
+            for line in lines:
+                row = json.loads(line)
+                update = row['scheduled_update']
+                if update > last:
+                    continue
+                if row['forests'] != FORESTS_PER_UPDATE * update:
+                    raise ValueError(f'Forest counter mismatch in {path}')
+                steps.append(update)
+                kept.append(line)
+                if filename == 'updates.jsonl':
+                    tail = row
+            if directory == output and len(kept) != len(lines):
+                part = path.with_name(path.name + '.part')
+                part.write_bytes(b''.join(kept))
+                part.replace(path)
+        if steps != list(expected):
+            raise ValueError(f'Incomplete {filename} at checkpoint update {last}')
+    return tail or dict(cumulative_rollout_tokens=0, cumulative_wall_seconds=0.)
+
+
 def train_arm(run, policy, bench, output, *, seed, learning_rate, initial_update=0,
               initial_forests=0, target_forests=128, smoke=False, shared_probe=None,
-              decision_dir=None, n_match=None):
+              decision_dir=None, n_match=None, resume_checkpoint=None):
     """Train pure root-GRPO in eight-forest rollout batches and four-forest updates."""
     output.mkdir(parents=True, exist_ok=True)
     named = [(name, parameter) for name, parameter in policy.model.named_parameters() if parameter.requires_grad]
@@ -153,12 +190,42 @@ def train_arm(run, policy, bench, output, *, seed, learning_rate, initial_update
         probe = build_probe(run, policy, bench, output) if shared_probe is None else json.loads(
             shared_probe.read_text(encoding='utf-8'))
     dump(output / 'probe_64.json', probe)
-    if initial_update == 0:
+    if resume_checkpoint is not None:
+        state = load_eaf_checkpoint(resume_checkpoint, policy, named, optimizer, expected_seed=seed)
+        if state['probe'] != probe or state['learning_rate'] != learning_rate:
+            raise ValueError('Checkpoint differs from the frozen probe or selected learning rate')
+        scheduled_update, forests_seen, cursor = (state[k] for k in ('scheduled_update', 'forests', 'task_cursor'))
+        if not 0 <= forests_seen <= target_forests or cursor < forests_seen:
+            raise ValueError('Invalid EAF checkpoint progress')
+        tail = resume_ledgers(output, state)
+        cumulative_rollout_tokens = tail['cumulative_rollout_tokens']
+        if state.get('cumulative_rollout_tokens', cumulative_rollout_tokens) != cumulative_rollout_tokens:
+            raise ValueError('Checkpoint and update ledger token totals differ')
+        start_time -= state.get('cumulative_wall_seconds', tail['cumulative_wall_seconds'])
+        # r06 saves the weights before evaluation. STOP may have interrupted that panel.
+        for mark in sorted({m for m in (n_match, target_forests) if m is not None and m <= forests_seen}):
+            if callback is None:
+                continue
+            if (output / f'eval_{output.name}@{mark}.jsonl').exists():
+                eval_rows(output / f'eval_{output.name}@{mark}.jsonl', f'{output.name}@{mark}', mark)
+                continue
+            if mark != forests_seen:
+                milestone = load_eaf_checkpoint(output / f'checkpoint_{mark}.pt', policy, named, optimizer,
+                                                expected_seed=seed)
+                if milestone['forests'] != mark:
+                    raise ValueError('Wrong E evaluation checkpoint')
+            callback(output, mark)
+            load_eaf_checkpoint(resume_checkpoint, policy, named, optimizer, expected_seed=seed)
+    elif initial_update == 0:
         probe_metrics(policy, probe, output, scheduled_update=0, forests=0)
+    def save(path):
+        save_eaf_checkpoint(path, policy, named, optimizer, seed, scheduled_update, forests_seen, cursor,
+                            learning_rate, probe, cumulative_rollout_tokens=cumulative_rollout_tokens,
+                            cumulative_wall_seconds=time.monotonic() - start_time)
+
     while forests_seen < target_forests:
         if stop_path.exists():
-            save_eaf_checkpoint(output / 'latest_checkpoint.pt', policy, named, optimizer, seed,
-                                scheduled_update, forests_seen, cursor, learning_rate, probe)
+            save(output / 'latest_checkpoint.pt')
             return None
         batch_tasks = [bench.train[(cursor + offset) % len(bench.train)] for offset in range(ROLLOUT_BATCH)]
         batch_start = time.monotonic()
@@ -199,26 +266,20 @@ def train_arm(run, policy, bench, output, *, seed, learning_rate, initial_update
             if scheduled_update % 4 == 0:
                 probe_metrics(policy, probe, output, scheduled_update=scheduled_update, forests=forests_seen)
             if scheduled_update % MILESTONE_UPDATES == 0 or forests_seen == target_forests:
-                save_eaf_checkpoint(output / 'latest_checkpoint.pt', policy, named, optimizer, seed,
-                                    scheduled_update, forests_seen, cursor, learning_rate, probe)
+                save(output / 'latest_checkpoint.pt')
                 if scheduled_update % MILESTONE_UPDATES == 0:
-                    save_eaf_checkpoint(output / f'checkpoint_{forests_seen}.pt', policy, named, optimizer,
-                                        seed, scheduled_update, forests_seen, cursor,
-                                        learning_rate, probe)
+                    save(output / f'checkpoint_{forests_seen}.pt')
             if smoke and forests_seen == 96:
-                save_eaf_checkpoint(output / 'checkpoint_96.pt', policy, named, optimizer, seed,
-                                    scheduled_update, forests_seen, cursor, learning_rate, probe)
+                save(output / 'checkpoint_96.pt')
             if not smoke and forests_seen in {n_match, target_forests}:
                 if callback is not None:
                     callback(output, forests_seen)
             if not smoke and n_match is not None and forests_seen == n_match:
-                save_eaf_checkpoint(output / f'checkpoint_{n_match}.pt', policy, named, optimizer, seed,
-                                    scheduled_update, forests_seen, cursor, learning_rate, probe)
+                save(output / f'checkpoint_{n_match}.pt')
             if smoke and forests_seen == 96 and callback is not None:
                 callback(output, forests_seen)
             if smoke and scheduled_update >= SMOKE_UPDATES:
-                save_eaf_checkpoint(output / 'latest_checkpoint.pt', policy, named, optimizer, seed,
-                                    scheduled_update, forests_seen, cursor, learning_rate, probe)
+                save(output / 'latest_checkpoint.pt')
                 dump(output / 'smoke_ready.json', dict(scheduled_updates=scheduled_update,
                     forests=forests_seen, wall_s=time.monotonic() - start_time,
                     wall_s_per_forest=record['wall_s_per_forest']))
@@ -226,8 +287,7 @@ def train_arm(run, policy, bench, output, *, seed, learning_rate, initial_update
                 decision_path = decision_root / f'{output.name}.decision.json'
                 while not decision_path.exists():
                     if stop_path.exists():
-                        save_eaf_checkpoint(output / 'latest_checkpoint.pt', policy, named, optimizer, seed,
-                                            scheduled_update, forests_seen, cursor, learning_rate, probe)
+                        save(output / 'latest_checkpoint.pt')
                         return None
                     time.sleep(.1)
                 decision = json.loads(decision_path.read_text(encoding='utf-8'))
@@ -250,8 +310,7 @@ def train_arm(run, policy, bench, output, *, seed, learning_rate, initial_update
                     scheduled_update=scheduled_update, forests=forests_seen, selected_lr=learning_rate,
                     target_forests=target_forests))
                 optimizer.param_groups[0]['lr'] = learning_rate
-                save_eaf_checkpoint(output / 'latest_checkpoint.pt', policy, named, optimizer, seed,
-                                    scheduled_update, forests_seen, cursor, learning_rate, probe)
+                save(output / 'latest_checkpoint.pt')
                 if n_match is not None and n_match < forests_seen:
                     checkpoint = smoke_output / f'checkpoint_{n_match}.pt'
                     if checkpoint.exists():
@@ -262,11 +321,9 @@ def train_arm(run, policy, bench, output, *, seed, learning_rate, initial_update
                         load_eaf_checkpoint(smoke_output / 'latest_checkpoint.pt', policy, named,
                                             optimizer, expected_seed=seed)
                 elif n_match == forests_seen:
-                    save_eaf_checkpoint(output / f'checkpoint_{n_match}.pt', policy, named, optimizer,
-                                        seed, scheduled_update, forests_seen, cursor, learning_rate, probe)
+                    save(output / f'checkpoint_{n_match}.pt')
         if stop_path.exists() and forests_seen < target_forests:
-            save_eaf_checkpoint(output / 'latest_checkpoint.pt', policy, named, optimizer, seed,
-                                scheduled_update, forests_seen, cursor, learning_rate, probe)
+            save(output / 'latest_checkpoint.pt')
             return None
     return output
 
@@ -276,9 +333,9 @@ def student_rows(leaves):
             for turn in lane.turns]
 
 
-def save_eaf_checkpoint(path, policy, named, optimizer, seed, updates, forests, cursor, lr, probe):
+def save_eaf_checkpoint(path, policy, named, optimizer, seed, updates, forests, cursor, lr, probe, **counters):
     state = dict(seed=seed, scheduled_update=updates, forests=forests, task_cursor=cursor,
-                 learning_rate=lr, probe=probe)
+                 learning_rate=lr, probe=probe, **counters)
     temp = path.with_suffix('.pt.part')
     torch.save(dict(state=state, adapter={name: p.detach().cpu() for name, p in named},
                     optimizer=optimizer.state_dict(), rng_state=dict(cpu=torch.random.get_rng_state(),

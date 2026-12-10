@@ -6,6 +6,7 @@ import time
 from w2s.musique_frontier_pi.data import dump, read
 from . import eaf_records
 from .action import ACTION, parse_action
+from .ipc import EAF_CLIENTS
 
 
 def action_line(command):
@@ -82,7 +83,7 @@ def intervention_objective(logp, q, *, delta, lambda_f=1.0):
     return forward_kl, max(0.0, delta) * lambda_f
 
 
-WAVE2_CHAIN = ('A_s0', 'F_s0', 'A_s1', 'F_s1')
+WAVE2_CHAIN = EAF_CLIENTS
 
 
 def validate_gpu_plan(gpus):
@@ -162,7 +163,7 @@ def forest_input(group, arm):
         student_tokens=student_tokens, teacher_tokens=getattr(leaves[0], 'teacher_tokens', 0))
 
 
-def train(run, policy, bench, panels, role, cfg):
+def train(run, policy, bench, panels, role, cfg, *, require_wave1_complete=True):
     import torch
     from colab import alfworld_disagreement_opd as base
     from . import student, eaf_wave1
@@ -171,8 +172,13 @@ def train(run, policy, bench, panels, role, cfg):
 
     arm = role[0]
     decision = read(run / 'lr_decision.json')
-    if not read(run / 'wave1_complete.json')['completed']:
-        raise ValueError('Wave 1 completion missing')
+    if role not in WAVE2_CHAIN:
+        raise ValueError('Unknown Wave 2 client')
+    if require_wave1_complete:
+        if not read(run / 'wave1_complete.json')['completed']:
+            raise ValueError('Wave 1 completion missing')
+    elif not read(run / 'wave1_paused.json')['paused']:
+        raise ValueError('Wave 1 handoff missing')
     seed = cfg['seeds'][int(role[-1])]
     lr, target = float(decision['selected_lr']), decision['n_match']
     if target % eaf_wave1.ROLLOUT_BATCH:
@@ -180,8 +186,10 @@ def train(run, policy, bench, panels, role, cfg):
     out = run / role
     named = [(n, p) for n, p in policy.model.named_parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW([p for _, p in named], lr=lr, weight_decay=0)
-    _, query = student.remote_teacher(run, cfg['contract'], role, client_name='alfworld')
-    client = Client(run / 'ipc/t.sock', cfg['contract'], SUPERVISOR)
+    client, query = student.remote_teacher(run, cfg['contract'], role,
+                                          client_name='alfworld' if require_wave1_complete else role)
+    if require_wave1_complete:
+        client = Client(run / 'ipc/t.sock', cfg['contract'], SUPERVISOR)
     def intervene(trunk, siblings, fork):
         splice(policy, client, trunk, siblings, fork)
     probe = read(run / 'probe_64.json')
