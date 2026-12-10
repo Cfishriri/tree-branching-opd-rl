@@ -406,3 +406,12 @@
 - 事实：此前将 zhangminyu/OPRD 外部队列误当作用户 w2s_mvp 队列解释；初次撞卡判断未先提供共存快照。
 - 核查证据：外部gpu_profile.csv在08:59:18显示GPU0/2约65GB且68%/70%利用率；08:59:30我方10GiB占位启动后08:59:48升至约75GB；09:00:00 eaf r05 admission.json明确记录9525+43549及9526+43552同卡共存；09:00:19 GPU2又增加10GiB占位44612；09:01:25外部vLLM恢复KV cache报OOM，09:01:30队列blocked，未完成1024步。尚无用户当时无进程查询的原始记录，不能断言用户误看或唯一因果。
 - 防复发：先按绝对路径和父进程核验归属；区分训练、评测与监督器退出；因果解释须给同卡快照和显存时间线，缺少观察来源须明确。只读调查不擅自终止他人或用户进程。
+
+
+## 2026-12-10 GPU 1 道歉 CUDA 进程误触 EAF r05 撞卡熔断 & ScienceWorld 漏配 JDK PATH
+- **事实**：
+  1. 在 GPU 1/3 上启动极小 CUDA 道歉进程（PID 47799）触发了 EAF r05 监督器 check_devices() 的 Foreign compute on GPU 1 硬熔断（09:27:20），导致 r05 退出；所幸 GPU 1/3 专属兜底排队 PID 47632 在 0.25s 内无缝接管 1/3 卡并拉起 3bench_ablations_r04；
+  2. 3bench_ablations_r04 启动时未将 /root/data2/w2s_mvp/tools/jdk/bin 注入 PATH，导致 scienceworld_32b_nopriv 与 scienceworld_root_opd 报 FileNotFoundError: 'java' 跳过，随后 musique_root_opd 正常上卡并在 GPU 1/3 满速训练。
+- **硬性防复发条款**：
+  1. 严禁向正在运行严防撞卡监督器的 GPU 上投放任何第二个 CUDA 进程（包括轻量占位/提示进程）；任何提示进程只能纯 CPU 运行；
+  2. 任何含 ScienceWorld 的唤醒脚本必须强制注入 JAVA_HOME=/root/data2/w2s_mvp/tools/jdk 与 PATH=$JAVA_HOME/bin:$PATH，并在 CPU 预检中显式校验 `which java` 可执行。

@@ -19,8 +19,8 @@ from w2s.adopd_v6.model import process_title
 from w2s.musique_frontier_pi.data import dump, read
 from w2s.musique_frontier_pi.supervisor import HOST, ROOT, now, require
 
-RUN = ROOT / 'runs/eaf_val_20261209_r05'
-RELEASE_NAME = 'eaf_val_wave1_20261209_r05'
+RUN = ROOT / 'runs/eaf_val_20261210_r06'
+RELEASE_NAME = 'eaf_val_wave1_20261210_r06'
 TMP = ROOT / 'tmp' / RUN.name
 SMOKE_A, SMOKE_B = 'smoke_lr_1e4', 'smoke_lr_5e5'
 E0, E1 = 'E_s0', 'E_s1'
@@ -118,7 +118,7 @@ def worker(role, cfg):
         require(snap['uuid'] == uuid and not (set(snap['pids']) - {os.getpid()}), 'Worker GPU collision')
     finally:
         nv.nvmlShutdown()
-    process_title('eaf-' + role, 'eaf-r05-' + role)
+    process_title('sorry-' + role, 'sorry_02oom_freed_eaf_' + role)
     check_stop()
     if role == 'teacher':
         from w2s.adopd_v6.teacher import run_teacher

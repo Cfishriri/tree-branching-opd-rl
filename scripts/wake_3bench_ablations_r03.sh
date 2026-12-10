@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root=/root/data2/w2s_mvp
-release=$root/releases/3bench_ablations_20261210_r04
-run=$root/runs/3bench_ablations_20261210_r04
-guard=$root/runs/eaf_val_20261209_r05
-export CUDA_VISIBLE_DEVICES='' TMPDIR=$root/tmp/3bench_ablations_20261210_r04/supervisor
+release=$root/releases/3bench_ablations_20261210_r05
+run=$root/runs/3bench_ablations_20261210_r05
+guard=$root/runs/eaf_val_20261210_r06
+export CUDA_VISIBLE_DEVICES='' TMPDIR=$root/tmp/3bench_ablations_20261210_r05/supervisor
+export JAVA_HOME="$root/tools/jdk" PATH="$root/tools/jdk/bin:$PATH"
 export HF_HOME="$root/cache/huggingface" XDG_CACHE_HOME="$root/cache" TORCH_HOME="$root/cache/torch"
 export TMP="$TMPDIR" TEMP="$TMPDIR"
 mkdir -p -- "$TMPDIR"

@@ -20,10 +20,11 @@ from w2s.adopd_v6.model import process_title
 from w2s.musique_frontier_pi.data import dump, read
 from w2s.musique_frontier_pi.supervisor import HOST, ROOT, now, require
 
-RUN = ROOT / 'runs/3bench_ablations_20261210_r04'
-RELEASE_NAME = '3bench_ablations_20261210_r04'
+RUN = ROOT / 'runs/3bench_ablations_20261210_r05'
+RELEASE_NAME = '3bench_ablations_20261210_r05'
 TMP = ROOT / 'tmp' / RUN.name
 BIN = ROOT / '.venv-agentic/bin'
+JDK_HOME = ROOT / 'tools/jdk'
 REFERENCE = ROOT / 'runs/adopd_v6_qwen3_32b_bf16_to_8b_3bench/20261208_run06'
 MANIFEST_SOURCE = REFERENCE / 'scienceworld_manifest.json'
 EXPECTED_MANIFEST_SHA256 = 'd638395af674b23830129a5035659ab4a66d138ad0d41b880e053b73300d9d9a'
@@ -188,11 +189,16 @@ def launch(role, gpu, uuid, fd):
     alias = ALIASES[role]
     cand = BIN / alias
     executable = str(cand if cand.exists() else Path(sys.executable))
+    java_bin = str(JDK_HOME / 'bin')
+    cur_path = os.environ.get('PATH', '')
+    merged_path = f'{java_bin}:{cur_path}' if java_bin not in cur_path.split(':') else cur_path
     env = dict(
         os.environ,
         CUDA_VISIBLE_DEVICES=uuid,
         GPU_LOCK_FD=str(fd),
         ABLATION_GPU=str(gpu),
+        JAVA_HOME=str(JDK_HOME),
+        PATH=merged_path,
         TMPDIR=str(scratch),
         TMP=str(scratch),
         TEMP=str(scratch),
@@ -393,6 +399,8 @@ def dry_run(cfg, requested, wait, guard_run):
     probe.write_text('ok', encoding='utf-8')
     probe.unlink()
     ensure_assets()
+    java_path = shutil.which('java') or (str(JDK_HOME / 'bin/java') if (JDK_HOME / 'bin/java').is_file() else None)
+    require(bool(java_path), f'Java binary missing for ScienceWorld (checked PATH and {JDK_HOME}/bin/java)')
     from w2s.adopd_v6 import benchmarks, student, teacher
     _ = (student, teacher)
     sci = benchmarks.load('scienceworld', ROOT, RUN / 'scienceworld_32b_nopriv', None, 20261207)
