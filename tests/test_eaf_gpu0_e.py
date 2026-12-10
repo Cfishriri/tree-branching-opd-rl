@@ -37,23 +37,25 @@ def test_ast_no_undefined_symbols():
 
 
 def test_titles_compact_and_clear():
-    for role in mod.E_ROLES:
-        t = mod.title_for(role)
-        assert t.startswith(f'eaf_{role}_')
-        assert '1211_0400' in t
-        assert len(t.encode('utf-8')) <= 36
+    assert mod.E_ROLES == ('E_s0',)
+    t = mod.title_for('E_s0')
+    assert t == 'GPU123_free_by_2130_GPU0_2330'
+    assert len(t.encode('utf-8')) <= 36
 
 
-def test_stop_r07_triggers_only_at_restoring_E(tmp_path):
+def test_stop_r07_triggers_after_seed0_A_and_F(tmp_path):
     r07 = tmp_path / 'r07'
     r07.mkdir()
-    (r07 / 'status.json').write_text(json.dumps(dict(phase='running_A_s1_and_F_s1')), encoding='utf-8')
+    (r07 / 'status.json').write_text(json.dumps(dict(phase='running_A_s0_and_F_s0')), encoding='utf-8')
     notes = []
     ev = threading.Event()
     t = threading.Thread(target=mod.stop_r07_after_af, args=(r07, ev, notes.append), daemon=True)
     t.start()
     assert not (r07 / 'STOP').exists()
-    (r07 / 'status.json').write_text(json.dumps(dict(phase='restoring_E')), encoding='utf-8')
+    (r07 / 'A_s0').mkdir()
+    (r07 / 'F_s0').mkdir()
+    (r07 / 'A_s0' / 'complete.json').write_text('{}', encoding='utf-8')
+    (r07 / 'F_s0' / 'complete.json').write_text('{}', encoding='utf-8')
     t.join(timeout=5.0)
     assert (r07 / 'STOP').is_file()
-    assert notes == ['stopped_r07_at_restoring_E']
+    assert notes == ['stopped_r07_after_seed0_A_and_F']

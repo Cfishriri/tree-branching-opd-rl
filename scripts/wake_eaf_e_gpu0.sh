@@ -2,8 +2,8 @@
 set -euo pipefail
 root=/root/data2/w2s_mvp
 release=$root/releases/eaf_val_3gpu_20261210_r07
-run=$root/runs/eaf_val_20261210_r07_gpu0_e
-export CUDA_VISIBLE_DEVICES='' TMPDIR=$root/tmp/eaf_val_20261210_r07_gpu0_e/supervisor
+run=$root/runs/eaf_val_20261210_r07_gpu0_e_s0
+export CUDA_VISIBLE_DEVICES='' TMPDIR=$root/tmp/eaf_val_20261210_r07_gpu0_e_s0/supervisor
 export HF_HOME=$root/cache/huggingface XDG_CACHE_HOME=$root/cache TORCH_HOME=$root/cache/torch
 export TMP="$TMPDIR" TEMP="$TMPDIR" PYTHONDONTWRITEBYTECODE=1
 mkdir -p -- "$TMPDIR"

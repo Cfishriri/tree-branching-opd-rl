@@ -21,18 +21,18 @@ from w2s.adopd_v6.model import process_title
 from w2s.musique_frontier_pi.data import dump, read
 from w2s.musique_frontier_pi.supervisor import HOST, ROOT, now, require
 
-RUN = ROOT / 'runs/eaf_val_20261210_r07_gpu0_e'
+RUN = ROOT / 'runs/eaf_val_20261210_r07_gpu0_e_s0'
 SOURCE_R06 = ROOT / 'runs/eaf_val_20261210_r06'
 LIVE_R07 = ROOT / 'runs/eaf_val_20261210_r07'
 TMP = ROOT / 'tmp' / RUN.name
 RELEASE_NAME = 'eaf_val_3gpu_20261210_r07'
 GPU_INDEX = 0
-E_ROLES = ('E_s0', 'E_s1')
-ETA_TAG = 'eta_1211_0400_exit'
+E_ROLES = ('E_s0',)
+ETA_TITLE = 'GPU123_free_by_2130_GPU0_2330'
 
 
 def title_for(role):
-    return f'eaf_{role}_{ETA_TAG}'
+    return ETA_TITLE
 
 
 def launch_worker(role, gpu, uuid, fd):
@@ -102,23 +102,26 @@ def worker(role, cfg, nv):
 
 
 def stop_r07_after_af(live_r07, stop_event, state_cb):
-    """Once live r07 finishes all A/F arms and releases GPU 2 teacher (phase == 'restoring_E'),
-    touch r07/STOP so GPUs 1/2/3 exit immediately without duplicating E."""
+    """Seed-0-only mode: once live r07 finishes BOTH A_s0 and F_s0 (complete.json present
+    or r07 advances to running_A_s1_and_F_s1), touch r07/STOP so GPUs 1, 2, 3 exit immediately
+    at ~21:30 without starting seed1."""
+    r07 = Path(live_r07)
     while not stop_event.is_set():
-        status_path = Path(live_r07) / 'status.json'
+        both_s0_done = (r07 / 'A_s0' / 'complete.json').is_file() and (r07 / 'F_s0' / 'complete.json').is_file()
+        status_path = r07 / 'status.json'
+        phase = None
         if status_path.is_file():
             try:
-                st = read(status_path)
+                phase = read(status_path).get('phase')
             except (OSError, json.JSONDecodeError):
-                st = {}
-            phase = st.get('phase')
-            if phase == 'restoring_E':
-                (Path(live_r07) / 'STOP').touch(exist_ok=True)
-                state_cb('stopped_r07_at_restoring_E')
-                return
-            if phase in ('completed', 'failed', 'stopped', 'incomplete'):
-                return
-        stop_event.wait(2.0)
+                phase = None
+        if both_s0_done or phase in ('running_A_s1_and_F_s1', 'restoring_E'):
+            (r07 / 'STOP').touch(exist_ok=True)
+            state_cb('stopped_r07_after_seed0_A_and_F')
+            return
+        if phase in ('completed', 'failed', 'stopped', 'incomplete'):
+            return
+        stop_event.wait(1.0)
 
 
 def merge_final_report(run_e, live_r07):
@@ -139,7 +142,7 @@ def merge_final_report(run_e, live_r07):
 
 def supervise(nv, cfg, source_r06, live_r07):
     workers, failures = {}, []
-    state = dict(pid=os.getpid(), gpu=GPU_INDEX, eta_tag=ETA_TAG, retry=False,
+    state = dict(pid=os.getpid(), gpu=GPU_INDEX, eta_title=ETA_TITLE, seed0_only=True, retry=False,
                  workers=workers, failures=failures, notes=[])
 
     def write(phase):
@@ -162,7 +165,7 @@ def supervise(nv, cfg, source_r06, live_r07):
         with uuid_lock(uuid) as fd:
             after = snapshot(nv, GPU_INDEX)
             require(after['uuid'] == uuid and idle(after), 'GPU 0 changed during admission')
-            dump(RUN / 'gpu_plan.json', dict(gpu=GPU_INDEX, uuid=uuid, eta_tag=ETA_TAG, at=now()))
+            dump(RUN / 'gpu_plan.json', dict(gpu=GPU_INDEX, uuid=uuid, eta_title=ETA_TITLE, at=now()))
             frozen(source_r06, cfg)
             for name in FROZEN:
                 copy_file(source_r06 / name, RUN / name)
@@ -201,9 +204,7 @@ def supervise(nv, cfg, source_r06, live_r07):
                     time.sleep(0.25)
 
             if not failures:
-                stage2_summary(BASE_GPU, RUN)
-                if merge_final_report(RUN, live_r07):
-                    note('combined_final_report_written')
+                dump(RUN / 'seed0_e_complete.json', dict(role='E_s0', completed=True, at=now()))
         write('incomplete' if failures else 'completed')
     except InterruptedError:
         write('stopped')
@@ -232,7 +233,8 @@ def preflight(source_r06, cfg):
     print(json.dumps(dict(
         cpu_preflight='passed',
         gpu=GPU_INDEX,
-        eta_tag=ETA_TAG,
+        eta_title=ETA_TITLE,
+        seed0_only=True,
         titles=[title_for(r) for r in E_ROLES],
         e_s0_checkpoint=str(source_r06 / 'E_s0/latest_checkpoint.pt'),
         scratch=os.environ['TMPDIR'],
