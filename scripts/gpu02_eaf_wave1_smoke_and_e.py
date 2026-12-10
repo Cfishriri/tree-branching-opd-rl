@@ -43,7 +43,8 @@ def snapshot(nv, gpu):
 
 
 def idle(row):
-    return not row['pids'] and row['used'] <= 512 * 2**20
+    # A800 80GB NVML memory.used reports ~767 MiB driver/ECC baseline even when 0 compute PIDs exist.
+    return not row['pids'] and row['used'] <= 2048 * 2**20
 
 
 def lock_path(uuid):

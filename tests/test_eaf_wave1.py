@@ -287,8 +287,8 @@ def test_wait_pair_rechecks_with_both_locks_and_releases_on_collision(monkeypatc
         assert gpus == (1, 3) and set(held) == {'GPU-1', 'GPU-3'}
         assert set(leases) == {1, 3} and protected[2]['pids'] == [900]
     assert not held and sleeps == [.25]
-    assert supervisor.idle(dict(pids=[], used=512 * 2**20, utilization=87))
-    nv.used[1] = 513 * 2**20
+    assert supervisor.idle(dict(pids=[], used=767 * 2**20, utilization=87))
+    nv.used[1] = 2049 * 2**20
     with pytest.raises(RuntimeError, match='unavailable'):
         with supervisor.admit(nv, (1, 3), False):
             pass

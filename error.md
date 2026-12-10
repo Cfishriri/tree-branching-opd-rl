@@ -394,3 +394,9 @@
 
 - The first focused run caught a literal backslash-n in the atomic JSONL metric writer. Two tests failed on JSON decoding. Publish real newline-delimited records and read the result with an independent decoder in the focused tests.
 - The r04 tree contained F helper functions but no A/F training entry. Its constrained decoder passed an integer EOS to a parser expecting an iterable, the global four-leaf baseline ignored branch credit, and a nonzero contrast never reached the optimizer. Exercise the actual splice, optimizer and sequential worker queue before staging.
+
+
+## 2026-12-10 EAF r05 排队进程未识别 A800 空卡（NVML 767 MiB 基线）
+- **事实**：GPU 1 与 GPU 3 在 nvidia-smi 显示 0 MiB 且计算进程为空，但 r05 排队进程 PID 46333 仍停留在 waiting_for_2_gpus 未接管。
+- **根因**：A800 80GB 的 nvmlDeviceGetMemoryInfo().used 在无计算进程时仍包含约 767 MiB 驱动/ECC 保留基线，而 gpu02_eaf_wave1_smoke_and_e.py::idle() 硬编码阈值 512 MiB（767 > 512）导致永久误判为忙卡。
+- **防复发**：空卡判定阈值统一放宽为 `not pids and used <= 2048 MiB`（2 GiB），并在远端空卡/非空卡真实 NVML 查询下实测校验。
