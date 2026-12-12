@@ -147,8 +147,9 @@ def test_e256_checkpoint(tmp_path):
         queue.load_e256(path, model)
 
 
-@pytest.mark.parametrize('first,second_free', [(1, 2), (1, 5), (3, 2), (3, 5)])
-def test_staggered_queue(tmp_path, monkeypatch, first, second_free):
+@pytest.mark.parametrize('first,second_free,lag', [(1, 2, 0), (1, 5, 0), (3, 2, 0), (3, 5, 0),
+                                                   (1, 2, 1), (1, 6, 2)])
+def test_staggered_queue(tmp_path, monkeypatch, first, second_free, lag):
     from test_eaf_wave1 import eval_fixture
     ev, teacher, student_role = queue.EVAL, queue.TEACHER, queue.STUDENT
     second = 4 - first
@@ -165,16 +166,19 @@ def test_staggered_queue(tmp_path, monkeypatch, first, second_free):
         nonlocal tick
         assert dt < 1 and tick < 10
         for gpu, release in ((first, 1), (second, second_free)):
-            if tick >= release:
+            if tick >= release and not (gpu == first and 3 <= tick < 3+lag):
                 assert gpu in active
         tick += 1
     monkeypatch.setattr(queue, 'time', SimpleNamespace(sleep=sleep))
     def snapshot(nv, gpu):
         assert gpu in (1, 3)
+        if gpu == first and gpu not in active and 3 <= tick < 3+lag:
+            return dict(uuid=f'GPU-{gpu}', pids=[100] if tick == 3 else [], used=3 << 30)
         busy = tick < (1 if gpu == first else second_free)
         pids = [999] if busy else ([active[gpu].pid] if gpu in active else [])
         return dict(uuid=f'GPU-{gpu}', pids=pids, used=1024)
     monkeypatch.setattr(queue, 'snapshot', snapshot)
+    monkeypatch.setattr(queue, 'pid_token', lambda pid: None if pid == 100 else 'live')
     @contextmanager
     def lock(uuid):
         assert uuid not in leases
@@ -216,8 +220,8 @@ def test_staggered_queue(tmp_path, monkeypatch, first, second_free):
     monkeypatch.setattr(queue, 'launch_worker', launch)
     monkeypatch.setattr(queue, 'Client', lambda path, contract, owner: SimpleNamespace(done=lambda: done.append(owner)))
     queue.supervise(None, dict(contract={}, git_commit_sha='abc'))
-    assert launches == [(ev, first, 1), (teacher, second if second_free < 3 else first, min(3, second_free)),
-                        (student_role, first if second_free < 3 else second, max(3, second_free))]
+    assert launches == [(ev, first, 1), (teacher, second if second_free < 3 else first, min(3+lag, second_free)),
+                        (student_role, first if second_free < 3 else second, max(3+lag, second_free))]
     status = read(tmp_path / 'status.json')
     assert status['phase'] == 'completed' and not status['retry'] and not active and not leases
     assert set(status['paired']) == {'E_s0@256_vs_0k', 'E_s0@256_vs_E_s0@128', 'P1F_s0@128_vs_0k'}
@@ -241,3 +245,12 @@ def test_admission_rechecks_and_releases_on_race(monkeypatch):
         assert not queue.available(None, 1, {}, stack) and not held
     with pytest.raises(RuntimeError, match='Only GPUs'):
         queue.supervise(None, {}, (1, 2))
+
+
+@pytest.mark.parametrize('uuid,pids,token', [('GPU-1', [100, 200], None), ('GPU-1', [100], 'reused'),
+                                             ('GPU-3', [], None)])
+def test_leased_gpu_rejects_foreign_or_reused_pid_and_uuid_change(monkeypatch, uuid, pids, token):
+    monkeypatch.setattr(queue, 'snapshot', lambda nv, gpu: dict(uuid=uuid, pids=pids, used=0))
+    monkeypatch.setattr(queue, 'pid_token', lambda pid: token)
+    with pytest.raises(RuntimeError, match='Foreign|UUID'):
+        queue.available(None, 1, {1: ('GPU-1', 42)}, None, 100)

@@ -430,3 +430,8 @@
 
 - The initial fixture passed an 8-forest budget and omitted the role directory created by the real worker. The frozen-budget check and metrics writer rejected those inputs.
 - Use the frozen seed-zero LR decision, 128 forests and a prepared role directory when testing the training entry. Keep the CPU model and environment small.
+
+## 2026-12-12 E@256 to P1F handoff
+
+- Pre-launch review found that a reaped E worker's PID could still appear in NVML and be misclassified as foreign. A successful wait does not mean the driver has finished reclaiming the context.
+- Retain the UUID lease, remember the departed PID per GPU and confirm it is no longer live before tolerating it. Recheck until both PID and memory satisfy idle; fail on UUID drift, foreign or reused PIDs. Test delayed reclamation before deployment.

@@ -17,7 +17,7 @@ import time
 RELEASE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RELEASE))
 from scripts.gpu02_eaf_wave1_smoke_and_e import idle, snapshot, uuid_lock
-from scripts.gpu3_eaf_wave2_first_r07 import FROZEN, SOURCE, copy_file, frozen
+from scripts.gpu3_eaf_wave2_first_r07 import FROZEN, SOURCE, copy_file, frozen, pid_token
 from scripts.gpu13_eaf_fork_grpo_ablation import launch_worker, verified_baseline, verify_worker
 from w2s.adopd_v6 import eaf_records as records, eaf_wave2
 from w2s.adopd_v6.ipc import Client, P1F_HARD_GATE_CLIENT, SUPERVISOR, serve
@@ -117,10 +117,14 @@ def prepare(cfg):
     return records.baseline(RUN, 1), e128_rows()
 
 
-def available(nv, gpu, leases, held):
+def available(nv, gpu, leases, held, departing_pid=None):
     row = snapshot(nv, gpu)
     if gpu in leases:
-        require(row['uuid'] == leases[gpu][0] and not row['pids'], 'Leased GPU changed or occupied')
+        require(row['uuid'] == leases[gpu][0], 'Leased GPU UUID changed')
+        # NVML can retain a reaped worker's context. A reused PID is not ours.
+        if row['pids']:
+            require(departing_pid is not None and set(row['pids']) == {departing_pid} and
+                    pid_token(departing_pid) is None, 'Foreign process on leased GPU')
         return idle(row)
     if not idle(row):
         return False
@@ -141,6 +145,7 @@ def available(nv, gpu, leases, held):
 def supervise(nv, cfg, gpus=GPUS):
     require(tuple(sorted(gpus)) == GPUS, 'Only GPUs 1 and 3 allowed')
     children, leases, assigned, titles = {}, {}, {}, {}
+    departed = {}
     state = dict(pid=os.getpid(), retry=False, git_commit_sha=cfg['git_commit_sha'], workers={}, paired={}, wins={})
 
     def phase(name):
@@ -174,6 +179,7 @@ def supervise(nv, cfg, gpus=GPUS):
                         continue
                     require(rc == 0 and role != TEACHER, f'{role} unexpected exit {rc}')
                     del children[role]
+                    departed[gpu] = child.pid
                     state['workers'][role]['finished'] = now()
                     if role == EVAL:
                         rows = records.eval_rows(RUN / EVAL / 'eval_E_s0@256.jsonl', 'E_s0@256', 256)
@@ -206,7 +212,7 @@ def supervise(nv, cfg, gpus=GPUS):
                         role = STUDENT
                     else:
                         continue
-                    if available(nv, gpu, leases, held):
+                    if available(nv, gpu, leases, held, departed.get(gpu)):
                         launch(role, gpu)
                 if not training and STUDENT in children and (RUN / 'teacher.ready').is_file() and (
                         RUN / STUDENT / 'model.ready').is_file():
