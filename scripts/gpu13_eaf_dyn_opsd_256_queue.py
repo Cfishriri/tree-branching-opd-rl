@@ -1,6 +1,6 @@
-"""Independent GPU 1 and 3 handoff for online privileged self-distillation."""
+"""Dispatch dynamic OF then OR to independently leased idle GPUs."""
 import argparse
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, suppress
 from datetime import datetime, timedelta
 import json
 import os
@@ -25,10 +25,11 @@ from w2s.adopd_v6.model import process_title
 from w2s.musique_frontier_pi.data import dump, read
 from w2s.musique_frontier_pi.supervisor import BJ, HOST, ROOT, now, require, stop
 
-NAME = 'eaf_dyn_opsd_256_20261212_r01'
+NAME = 'eaf_dyn_opsd_256_20261213_r02'
 RUN = ROOT / 'runs' / NAME
 TMP = ROOT / 'tmp' / NAME
-GPUS = {eaf_wave2.DYN_OPSD_ROOT_ROLE: 1, eaf_wave2.DYN_OPSD_F_ROLE: 3}
+GPUS = (0, 1, 2, 3)
+ROLES = (eaf_wave2.DYN_OPSD_F_ROLE, eaf_wave2.DYN_OPSD_ROOT_ROLE)
 MARKS = (128, 256)
 
 
@@ -40,8 +41,10 @@ def title(role):
 
 def worker(role, nv, cfg):
     plan = read(RUN / 'gpu_plan.json')
-    require(plan['assignments'] == GPUS, 'Unexpected GPU assignment')
-    verify_worker(RUN, nv, GPUS[role])
+    gpu = plan['assignments'][role]
+    require(gpu in plan['allowed_gpus'] and gpu in cfg['allowed_student_gpus'] and gpu in GPUS and
+            list(plan['assignments'].values()).count(gpu) == 1, 'Unexpected GPU assignment')
+    verify_worker(RUN, nv, gpu)
     process_title(plan['titles'][role], plan['titles'][role])
     stop(RUN)
     train_student(RUN, role, cfg)
@@ -91,17 +94,37 @@ def cleanup(role, child):
         shutil.rmtree(scratch)
 
 
-def supervise(nv, cfg):
-    state = dict(pid=os.getpid(), retry=False, git_commit_sha=cfg['git_commit_sha'], workers={}, results={}, errors={})
-    plan = dict(assignments=GPUS, uuids={}, titles={})
-    pending, children = dict(GPUS), {}
+def supervise(nv, cfg, allowed_gpus=GPUS):
+    state = dict(pid=os.getpid(), retry=False, git_commit_sha=cfg['git_commit_sha'], workers={}, results={},
+                 errors={}, warnings=[], allowed_gpus=list(allowed_gpus))
+    plan = dict(allowed_gpus=list(allowed_gpus), assignments={}, uuids={}, titles={})
+    pending, children = list(ROLES), {}
+    warned = {role: set() for role in ROLES}
 
     def phase(name):
         dump(RUN / 'status.json', dict(state, phase=name, at=now(), pending=list(pending),
-                                       held_gpus=sorted(GPUS[r] for r in children)))
+                                       held_gpus=sorted(plan['assignments'].values())))
+
+    def monitor(role, child):
+        gpu = plan['assignments'][role]
+        row = snapshot(nv, gpu)
+        expected = plan['uuids'][str(gpu)]
+        require(row['uuid'] == expected, f'GPU {gpu} UUID changed: {expected} -> {row["uuid"]}')
+        # A compute PID appearing after admission is diagnostic, not grounds for termination.
+        foreign = set(row['pids']) - {child.pid} - warned[role]
+        if foreign:
+            warned[role].update(foreign)
+            warning = dict(level='WARNING', code='foreign_compute_pid', at=now(), role=role, gpu=gpu,
+                           uuid=expected, worker_pid=child.pid, foreign_pids=sorted(foreign),
+                           observed_pids=sorted(row['pids']))
+            state['warnings'].append(warning)
+            with suppress(OSError):
+                print(json.dumps(warning), flush=True)
+            with suppress(OSError):
+                phase('running')
 
     with ExitStack() as owned:
-        locks = {role: owned.enter_context(ExitStack()) for role in GPUS}
+        locks = {role: owned.enter_context(ExitStack()) for role in ROLES}
 
         def release(role):
             child = children.pop(role, None)
@@ -111,6 +134,10 @@ def supervise(nv, cfg):
                     state['workers'][role].update(exit_code=child.poll(), finished=now())
             finally:
                 locks[role].close()
+                gpu = plan['assignments'].pop(role, None)
+                if gpu is not None:
+                    del plan['uuids'][str(gpu)], plan['titles'][role]
+                    dump(RUN / 'gpu_plan.json', plan)
 
         try:
             phase('preparing')
@@ -119,42 +146,45 @@ def supervise(nv, cfg):
                 copy_file(SOURCE / name, RUN / name)
             frozen(RUN, cfg)
             baseline = records.baseline(RUN, 1)
+            dump(RUN / 'gpu_plan.json', plan)
             phase('waiting')
             while pending or children:
-                for role, gpu in GPUS.items():
+                for role, child in list(children.items()):
                     stop(RUN)
-                    if role not in pending and role not in children:
-                        continue
                     try:
-                        if role in pending:
-                            lease = try_lock(nv, gpu, locks[role])
-                            if lease is None:
-                                continue
-                            stop(RUN)
-                            uuid, fd = lease
-                            argv0 = title(role)
-                            plan['uuids'][str(gpu)] = uuid
-                            plan['titles'][role] = argv0
-                            dump(RUN / 'gpu_plan.json', plan)
-                            child = launch_worker(RUN, TMP, ENTRY, role, argv0, uuid, fd)
-                            children[role] = child
-                            del pending[role]
-                            state['workers'][role] = dict(pid=child.pid, gpu=gpu, uuid=uuid, title=argv0, started=now())
-                        else:
-                            child = children[role]
-                            rc = child.poll()
-                            if rc is None:
-                                row = snapshot(nv, gpu)
-                                require(row['uuid'] == plan['uuids'][str(gpu)] and set(row['pids']) <= {child.pid},
-                                        f'GPU {gpu} UUID changed or foreign compute process appeared')
-                                continue
-                            require(rc == 0, f'{role} exited with code {rc}')
-                            state['results'].update(collect(role, baseline))
-                            release(role)
-                    except InterruptedError:
-                        raise
+                        rc = child.poll()
+                        if rc is None:
+                            monitor(role, child)
+                            continue
+                        require(rc == 0, f'{role} exited with code {rc}')
+                        state['results'].update(collect(role, baseline))
                     except Exception as exc:
-                        pending.pop(role, None)
+                        state['errors'][role] = repr(exc)
+                    release(role)
+                    phase('running' if children else 'waiting')
+                for gpu in allowed_gpus:
+                    if not pending:
+                        break
+                    if str(gpu) in plan['uuids']:
+                        continue
+                    stop(RUN)
+                    role = pending[0]
+                    lease = try_lock(nv, gpu, locks[role])
+                    if lease is None:
+                        continue
+                    stop(RUN)
+                    pending.pop(0)
+                    uuid, fd = lease
+                    argv0 = title(role)
+                    plan['assignments'][role] = gpu
+                    plan['uuids'][str(gpu)] = uuid
+                    plan['titles'][role] = argv0
+                    dump(RUN / 'gpu_plan.json', plan)
+                    try:
+                        child = launch_worker(RUN, TMP, ENTRY, role, argv0, uuid, fd)
+                        children[role] = child
+                        state['workers'][role] = dict(pid=child.pid, gpu=gpu, uuid=uuid, title=argv0, started=now())
+                    except Exception as exc:
                         state['errors'][role] = repr(exc)
                         release(role)
                     phase('running' if children else 'waiting')
@@ -270,7 +300,7 @@ def check_root():
     return dict(role=role, fork=ledger['fork'], leaves=len(turns), score_turn_calls=score.call_count, **options)
 
 
-def preflight(cfg):
+def preflight(cfg, allowed_gpus):
     import torch
     baseline = verified_baseline(cfg)
     checks = check_dynamic()
@@ -279,23 +309,25 @@ def preflight(cfg):
     print(json.dumps(dict(cpu_preflight='passed', cuda_initialized=False, run_started=False,
                           git_commit_sha=cfg['git_commit_sha'], r06_sha256=cfg['r06_sha256'],
                           baseline_rows=len(baseline), baseline_won=sum(r['won'] for r in baseline),
-                          assignments=GPUS, milestones=MARKS, scheduled_updates=64, dynamic=checks, root_check=root,
+                          allowed_gpus=allowed_gpus, priority=ROLES, foreign_pid_policy='warning_only',
+                          milestones=MARKS, scheduled_updates=64, dynamic=checks, root_check=root,
                           scratch=os.environ['TMPDIR'])), flush=True)
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--gpus', type=int, nargs=2, choices=tuple(GPUS.values()), default=(1, 3))
+    parser.add_argument('--gpus', type=int, nargs='+', choices=GPUS, default=GPUS)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--dry-run', action='store_true')
-    mode.add_argument('--worker', choices=GPUS)
+    mode.add_argument('--worker', choices=ROLES)
     args = parser.parse_args()
-    require(tuple(args.gpus) == (1, 3), 'Only --gpus 1 3 allowed')
+    require(len(set(args.gpus)) == len(args.gpus), 'Duplicate GPU indices')
     require(socket.gethostname() == HOST and RELEASE == ROOT / 'releases' / NAME, 'Wrong host or release')
     cfg = read(RELEASE / 'eaf_launch.json')
     require(cfg['release'] == cfg['contract']['run_id'] == NAME and cfg['retry'] is False and
             cfg['seeds'] == [20261207] and cfg['git_commit_sha'] == cfg['GIT_COMMIT_SHA'] and
-            cfg['assignments'] == GPUS and cfg['target_forests'] == 256 and cfg['milestones'] == list(MARKS) and
+            cfg['allowed_student_gpus'] == list(GPUS) and cfg['roles'] == list(ROLES) and
+            cfg['target_forests'] == 256 and cfg['milestones'] == list(MARKS) and
             cfg['n_match'] == 128 and float(cfg['selected_lr']) == 1e-4, 'Invalid launch configuration')
     scratch = TMP / (args.worker or 'supervisor')
     require(scratch.resolve() == scratch and scratch.is_dir() and os.access(scratch, os.W_OK) and
@@ -303,7 +335,7 @@ def main():
     if not args.worker:
         require(os.environ.get('CUDA_VISIBLE_DEVICES') == '', 'CPU supervisor requires hidden CUDA devices')
         if args.dry_run:
-            preflight(cfg)
+            preflight(cfg, args.gpus)
             return
     import fcntl
     import pynvml as nv
@@ -318,7 +350,7 @@ def main():
             require(not (RUN / 'status.json').exists(), 'Run already started, retry=false')
             stop(RUN)
             signal.signal(signal.SIGTERM, lambda *_: (RUN / 'STOP').touch(exist_ok=True))
-            supervise(nv, cfg)
+            supervise(nv, cfg, args.gpus)
     finally:
         nv.nvmlShutdown()
 

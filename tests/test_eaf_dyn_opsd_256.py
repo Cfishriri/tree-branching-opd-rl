@@ -1,4 +1,4 @@
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import replace
 from datetime import datetime
 import json
@@ -210,8 +210,9 @@ def test_milestones_and_live_training(tmp_path, monkeypatch, role, short):
         assert [f['delta'] for f in row['forest_metrics']] == ([-.5, .5]*2 if is_f else [0.]*4)
 
 
-@pytest.mark.parametrize('first,fail_first', [(1, False), (3, False), (1, True)])
-def test_independent_admission_exit_and_release(tmp_path, monkeypatch, first, fail_first):
+@pytest.mark.parametrize('first,second,fail_first', [(0, 2, False), (3, 0, False), (2, 1, False),
+                                                     (1, 3, False), (1, 2, True)])
+def test_independent_admission_exit_and_release(tmp_path, monkeypatch, capsys, first, second, fail_first):
     from test_eaf_wave1 import eval_fixture
     run, tmp = tmp_path / 'run', tmp_path / 'scratch'
     run.mkdir()
@@ -222,12 +223,14 @@ def test_independent_admission_exit_and_release(tmp_path, monkeypatch, first, fa
     monkeypatch.setattr(queue, 'FROZEN', ())
     fixed = datetime(2026, 12, 12, 20, 30, tzinfo=queue.BJ)
     monkeypatch.setattr(queue, 'datetime', SimpleNamespace(now=lambda tz: fixed))
-    second = 4 - first
     tick = 0
-    locks, launched, watched = set(), [], []
+    locks, launched = set(), []
+    of, root = 'dyn_OF_s0', 'dyn_OR_s0'
 
     @contextmanager
     def lock(uuid):
+        assert uuid in {f'GPU-{first}', f'GPU-{second}'}
+        assert tick >= (1 if uuid == f'GPU-{first}' else 3)
         if uuid in locks:
             raise BlockingIOError
         locks.add(uuid)
@@ -240,9 +243,15 @@ def test_independent_admission_exit_and_release(tmp_path, monkeypatch, first, fa
     def sleep(dt):
         nonlocal tick
         assert dt == .25 and tick < 8
+        if tick == 2:
+            status = read(run / 'status.json')
+            assert status['phase'] == 'running' and status['warnings'][0]['foreign_pids'] == [888]
         if tick == 4:
             assert locks == {f'GPU-{second}'}
             assert read(run / 'status.json')['held_gpus'] == [second]
+            plan = read(run / 'gpu_plan.json')
+            assert plan['assignments'] == {root: second} and set(plan['titles']) == {root}
+            assert plan['uuids'] == {str(second): f'GPU-{second}'}
             with lock(f'GPU-{first}'):
                 assert len(locks) == 2
             assert not (tmp / launched[0][0]).exists() and (tmp / launched[1][0]).exists()
@@ -250,17 +259,22 @@ def test_independent_admission_exit_and_release(tmp_path, monkeypatch, first, fa
     monkeypatch.setattr(queue, 'time', SimpleNamespace(sleep=sleep))
 
     def snapshot(nv, gpu):
-        assert gpu in (1, 3) and not (gpu == first and tick > 4)
-        watched.append(gpu)
-        busy = tick < (1 if gpu == first else 3)
-        return dict(uuid=f'GPU-{gpu}', used=0, pids=[777] if busy else [])
+        assert gpu in (0, 1, 2, 3) and not (gpu == first and tick > 4)
+        if any(g == gpu for _, g, _ in launched):
+            # The first warning arrives while our model is loading, before our own PID appears.
+            pids = [888] if tick == 2 else [100+gpu, 888]
+        else:
+            busy = gpu not in (first, second) or tick < (1 if gpu == first else 3)
+            pids = [777] if busy else []
+        return dict(uuid=f'GPU-{gpu}', used=0, pids=pids)
     monkeypatch.setattr(queue, 'snapshot', snapshot)
 
     def launch(where, scratch, entry, role, title, uuid, fd):
-        gpu = queue.GPUS[role]
+        gpu = first if role == of else second
         assert where == run and entry == queue.ENTRY and uuid == f'GPU-{gpu}' and uuid in locks and fd == 33
-        assert title == ('dynOR_end_06_18' if gpu == 1 else 'dynOF_end_06_18') and len(title.encode()) == 15
-        assert read(run / 'gpu_plan.json')['assignments'] == {'dyn_OR_s0': 1, 'dyn_OF_s0': 3}
+        assert title == ('dynOF_end_06_18' if role == of else 'dynOR_end_06_18') and len(title.encode()) == 15
+        expected = {of: first} if role == of else {of: first, root: second}
+        assert read(run / 'gpu_plan.json')['assignments'] == expected
         launched.append((role, gpu, tick))
         (scratch / role).mkdir(parents=True)
         out = run / role
@@ -273,18 +287,60 @@ def test_independent_admission_exit_and_release(tmp_path, monkeypatch, first, fa
             if tick < (4 if gpu == first else 6):
                 return None
             return int(fail_first and gpu == first)
-        return SimpleNamespace(pid=100+gpu, poll=poll)
+        def forbidden():
+            pytest.fail('A foreign PID must never terminate or kill a healthy worker')
+        return SimpleNamespace(pid=100+gpu, poll=poll, terminate=forbidden, kill=forbidden)
     monkeypatch.setattr(queue, 'launch_worker', launch)
     if fail_first:
         with pytest.raises(RuntimeError, match='retry=false'):
             queue.supervise(None, dict(git_commit_sha='abc'))
     else:
         queue.supervise(None, dict(git_commit_sha='abc'))
-    assert [row[1:] for row in launched] == [(first, 1), (second, 3)]
+    assert launched == [(of, first, 1), (root, second, 3)]
     status = read(run / 'status.json')
+    assert read(run / 'gpu_plan.json') == dict(allowed_gpus=[0, 1, 2, 3], assignments={}, titles={}, uuids={})
+    assert status['warnings'] == list(map(json.loads, capsys.readouterr().out.splitlines()))
+    assert [(w['role'], w['gpu'], w['level'], w['foreign_pids']) for w in status['warnings']] == [
+        (of, first, 'WARNING', [888]), (root, second, 'WARNING', [888])]
     assert status['phase'] == ('failed' if fail_first else 'completed') and not status['retry']
     assert not status['held_gpus'] and not locks and not list(tmp.iterdir()) and not (run / 'STOP').exists()
     assert len(status['results']) == (2 if fail_first else 4)
     for result in status['results'].values():
         assert result['count'] == 274 and result['versus_0k']['p_value'] == 1.
         assert result['versus_0k']['splits']['valid_unseen']['count'] == 134
+
+
+def test_worker_verifies_actual_assignment(tmp_path, monkeypatch):
+    role = 'dyn_OF_s0'
+    calls = []
+    monkeypatch.setattr(queue, 'RUN', tmp_path)
+    monkeypatch.setattr(queue, 'verify_worker', lambda run, nv, gpu: calls.append(gpu))
+    monkeypatch.setattr(queue, 'process_title', lambda short, full: calls.append(short))
+    monkeypatch.setattr(queue, 'train_student', lambda run, name, cfg: calls.append(name))
+    cfg = dict(allowed_student_gpus=[0, 1, 2, 3])
+    plan = dict(allowed_gpus=[0, 2], assignments={role: 2}, titles={role: 'dynOF_end_06_18'})
+    dump(tmp_path / 'gpu_plan.json', plan)
+    queue.worker(role, None, cfg)
+    assert calls == [2, 'dynOF_end_06_18', role]
+    plan['assignments'][role] = 1
+    dump(tmp_path / 'gpu_plan.json', plan)
+    with pytest.raises(RuntimeError, match='assignment'):
+        queue.worker(role, None, cfg)
+    assert len(calls) == 3
+
+
+def test_prelaunch_race_releases_lease(monkeypatch):
+    events = []
+    @contextmanager
+    def lock(uuid):
+        events.append('lock')
+        try:
+            yield 33
+        finally:
+            events.append('unlock')
+    rows = iter([dict(uuid='GPU-0', pids=[], used=0), dict(uuid='GPU-0', pids=[777], used=0)])
+    monkeypatch.setattr(queue, 'uuid_lock', lock)
+    monkeypatch.setattr(queue, 'snapshot', lambda nv, gpu: next(rows))
+    with ExitStack() as held:
+        assert queue.try_lock(None, 0, held) is None
+        assert events == ['lock', 'unlock']

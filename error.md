@@ -435,3 +435,20 @@
 
 - Pre-launch review found that a reaped E worker's PID could still appear in NVML and be misclassified as foreign. A successful wait does not mean the driver has finished reclaiming the context.
 - Retain the UUID lease, remember the departed PID per GPU and confirm it is no longer live before tolerating it. Recheck until both PID and memory satisfy idle; fail on UUID drift, foreign or reused PIDs. Test delayed reclamation before deployment.
+
+
+## 2026-12-13 Dynamic OPSD cross-project admission collision
+
+- Facts: P1F completed Dec 12 23:31:51; our dyn_OR/dyn_OF started on GPU 1/3 at 23:31:52. External PowerOPD ddp_v2 recorded smoke_running on identical UUIDs at 23:31:55. Our foreign-compute guard terminated our workers at 23:33:04-05 during model loading; retry=false left no running experiment queue. Original Dec 13 09:19 ETA is invalid.
+- Cause: independent reservation locks do not exclude another project during pre-CUDA startup. Zero NVML PIDs and low VRAM are insufficient to establish cross-project ownership. Our failure log also omitted the offending PID snapshot. External UUID/timing/log evidence strongly supports concurrent admission; later current Ray PIDs must not be identified as the original offenders.
+- Prevention: agree on mutually recognized reservations spanning startup; never modify external project files without authorization. Preserve collision hard stops and retry=false. Future diagnostics must retain expected/actual UUIDs and offending PIDs. Check live supervisor state before reporting an ETA; preserve failed runs and use a fresh identifier for authorized recovery.
+- Evidence and limits: reports/20261213_dyn_opsd_interruption.md. This investigation performed no restart, GPU allocation, external-process signal or remote modification.
+
+## 2026-12-13 P1F_hard_gate 收尾双卡同时释放 + 外部进程硬熔断自杀导致 dyn_OR/dyn_OF 退出
+- **事实**：`2026-12-12 23:31:51` `P1F_hard_gate` 顺利完结（`128/274 = 46.72%`）时 `held.close()` 同时释放了 GPU 1 与 GPU 3；`23:31:52` `dyn_OR_s0`（GPU 1）与 `dyn_OF_s0`（GPU 3）虽在 1 秒内接管，但在加载权重显存尚低期间外部 `ray::WorkerDict` 进程进入 GPU 1 / GPU 3，随后 `23:33:04–05` 我方监督器触发严苛的 `GPU UUID changed or foreign compute process appeared` 硬熔断，主动 `SIGTERM`（`exit_code=-15`）杀掉了刚启动的两路实验进程，导致双卡丢失。
+- **根因**：
+  1. 多卡实验收尾时在有后续排队的情况下一次性同时释放了两张卡，制造了双卡同时空窗；
+  2. 监督器在运行中对同卡出现任何外部 PID 一律执行硬熔断自杀（此前连用户自己的轻量通知进程也会触发该熔断挤掉健康实验），策略过于严苛。
+- **硬性防复发条款**：
+  1. **删除运行中“检测到外部进程即退出”的硬熔断**：启动前仍严格做 `idle + uuid_lock` 准入检查（绝不触碰外部忙卡），但进程运行中检测到外部 PID 一律只记录去重 `WARNING` 并继续运行，严禁主动 `terminate/kill` 我方 worker；
+  2. **有后续队列时严禁同时释放多卡**：多卡实验结束准备交接后续队列时，必须先释放第一张卡并确认后续任务已上卡接管，再释放第二张卡（逐卡错峰交接）。
