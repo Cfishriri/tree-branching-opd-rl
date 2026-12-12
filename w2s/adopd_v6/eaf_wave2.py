@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from w2s.musique_frontier_pi.data import dump, read
 from . import eaf_records
 from .action import ACTION, parse_action
-from .ipc import EAF_CLIENTS, FORK_GRPO_CLIENT, NOPRIV_CLIENT
+from .ipc import EAF_CLIENTS, FORK_GRPO_CLIENT, NOPRIV_CLIENT, P1F_HARD_GATE_CLIENT
 
 
 def action_line(command):
@@ -166,7 +166,7 @@ def local_frozen_self_proposer(policy):
     return SimpleNamespace(propose_action=propose_action)
 
 
-def forest_input(group, arm):
+def forest_input(group, arm, *, hard_gate=False):
     fork, _, leaves, tails, _ = group
     if len(leaves) != 4 or tails or not all(lane.complete for lane in leaves):
         raise ValueError('Expected a complete four-leaf forest')
@@ -200,10 +200,16 @@ def forest_input(group, arm):
             if not turn.is_teacher_intervention:
                 student_tokens += len(turn.raw)
     n = sum(len(t.rows) for t in fork_rows)
+    gated = hard_gate and deviated and delta < 0
+    gated_rows = 0
     for turn in fork_rows:
         credit[id(turn)] = (credit[id(turn)][0], max(0.0, delta) / n if n else 0.0)
+        if gated and turn.is_teacher_intervention:
+            credit[id(turn)] = (0.0, 0.0, 0.0)
+            gated_rows += len(turn.rows)
     qualifying, rescued = conversion_counts(rewards) if (deviated or arm != 'F') else (0, 0)
     return (turns, rewards), credit, dict(fork=fork, rewards=rewards, delta=delta,
+        hard_gated_zero=gated, gated_teacher_rows=gated_rows,
         no_deviation=arm == 'F' and not deviated, qualifying=qualifying, rescued=rescued,
         student_tokens=student_tokens, teacher_tokens=getattr(leaves[0], 'teacher_tokens', 0))
 
@@ -227,12 +233,14 @@ def train(run, policy, bench, panels, role, cfg, *, require_wave1_complete=True)
     from colab import alfworld_disagreement_opd as base
     from . import student, eaf_wave1
     from .eaf_runtime import batch_tmp
+    from .optimization import gated_opd
 
     is_opsd = role in (OPSD_ROLE, OPSD_F_ROLE)
-    is_intervention = role.startswith('F_') or role == OPSD_F_ROLE
+    hard_gate = role == P1F_HARD_GATE_CLIENT
+    is_intervention = role.startswith('F_') or role == OPSD_F_ROLE or hard_gate
     arm = 'F' if is_intervention else role.split('_')[0]
     decision = read(run / 'lr_decision.json')
-    if role not in (*WAVE2_CHAIN, FORK_GRPO_CLIENT, NOPRIV_CLIENT, OPSD_ROLE, OPSD_F_ROLE):
+    if role not in (*WAVE2_CHAIN, FORK_GRPO_CLIENT, NOPRIV_CLIENT, OPSD_ROLE, OPSD_F_ROLE, P1F_HARD_GATE_CLIENT):
         raise ValueError('Unknown Wave 2 client')
     if role not in WAVE2_CHAIN:
         if (cfg['seeds'][0], float(decision['selected_lr']), decision['n_match']) != (20261207, 1e-4, 128):
@@ -256,6 +264,7 @@ def train(run, policy, bench, panels, role, cfg, *, require_wave1_complete=True)
     probe = read(run / 'probe_64.json')
     eaf_wave1.probe_metrics(policy, probe, out, scheduled_update=0, forests=0)
     updated = tokens = qualifying = rescued = 0
+    total_gated_forests = total_gated_rows = 0
     previous = None
     started = time.monotonic()
     # At most one turn of full-vocabulary targets ahead of the consumer.
@@ -271,11 +280,12 @@ def train(run, policy, bench, panels, role, cfg, *, require_wave1_complete=True)
             for block_start in (0, 4):
                 inputs, credit, ledger = [], {}, []
                 for group in groups[block_start:block_start + 4]:
-                    data, weights, row = forest_input(group, arm)
+                    data, weights, row = forest_input(group, arm, hard_gate=hard_gate)
                     inputs.append(data)
                     credit.update(weights)
                     ledger.append(row)
-                turns = iter(t for entries, _ in inputs for t, _, _ in entries if t.rows)
+                turns = iter(t for entries, _ in inputs for t, _, _ in entries
+                             if t.rows and not gated_opd(credit[id(t)]))
                 def fetch(turn):
                     # Run the IPC + H2D on the producer thread. The consumer
                     # waits on the CUDA event before using any target.
@@ -307,6 +317,13 @@ def train(run, policy, bench, panels, role, cfg, *, require_wave1_complete=True)
                 else:
                     pending = next_target()
                     step = student.optimize(policy, prefetched, inputs, named, optimizer, previous, credit=credit)
+                gated_forests = sum(r['hard_gated_zero'] for r in ledger)
+                gated_rows = sum(r['gated_teacher_rows'] for r in ledger)
+                if hard_gate and (step['gated_opd_rows'] != gated_rows or
+                                  step['opd_rows'] + gated_rows != step['action_rows']):
+                    raise AssertionError('P1F action-mask coverage mismatch')
+                total_gated_forests += gated_forests
+                total_gated_rows += gated_rows
                 if step['g_R'] and step['g_D']:
                     previous = step['weight']
                 updated += 1
@@ -317,6 +334,8 @@ def train(run, policy, bench, panels, role, cfg, *, require_wave1_complete=True)
                 eaf_records.append(out / 'updates.jsonl', dict(scheduled_update=updated, forests=updated * 4,
                     delivered=step['updated'], rollout_tokens=consumed, cumulative_rollout_tokens=tokens,
                     cumulative_wall_seconds=time.monotonic() - started, forest_metrics=ledger,
+                    hard_gated_forests=gated_forests, hard_gated_rows=gated_rows,
+                    cumulative_hard_gated_forests=total_gated_forests, cumulative_hard_gated_rows=total_gated_rows,
                     qualifying=qualifying, rescued=rescued, conversion_rate=conversion_rate(qualifying, rescued),
                     **step))
                 if updated % 4 == 0:

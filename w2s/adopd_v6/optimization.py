@@ -23,7 +23,7 @@ def parity(rl, opd, previous):
 
 
 def gate_hard_error(row):
-    if row.get('forbidden_rows') or row.get('opd_rows') != row.get('action_rows'):
+    if row.get('forbidden_rows') or row.get('opd_rows', 0) + row.get('gated_opd_rows', 0) != row.get('action_rows'):
         return 'Update-8 action-mask coverage violation'
     if not all(math.isfinite(row.get(key, 0.0)) for key in ('g_R', 'g_D', 'grpo_loss', 'opd_loss')):
         return 'Nonfinite Action-GRPO or Action-OPD loss/gradient'
@@ -55,8 +55,12 @@ def gate_error(row, updates, *, benchmark=None, fork_mode='disagreement', budget
     return None
 
 
+def gated_opd(values):
+    return len(values) == 3 and values[2] == 0 and values[1] == 0
+
+
 def optimize(policy, teacher, forests, named, optimizer, previous, *, turn_micro_batch=TURN_MICRO_BATCH, credit=None):
-    count, rl_count = 0, 0
+    count, rl_count, gated = 0, 0, 0
     inputs = []
     for turns, rewards in forests:
         action_count = sum(len(turn.rows) for turn, _, _ in turns)
@@ -70,16 +74,26 @@ def optimize(policy, teacher, forests, named, optimizer, previous, *, turn_micro
                 advantage = 0.0
             else:
                 advantage = 0.0 if shared else rewards[leaf] - avg_reward
-            boost = 0.0
+            boost, base_scale = 0.0, 1.0
             if credit is not None:
-                advantage, boost = credit[id(turn)]
+                values = credit[id(turn)]
+                advantage, boost = values[:2]
+                if len(values) == 3:
+                    base_scale = values[2]
                 if getattr(turn, 'is_teacher_intervention', False) and advantage != 0:
                     raise AssertionError('Teacher intervention requires rl_mask=0')
+                if gated_opd(values):
+                    if not getattr(turn, 'is_teacher_intervention', False):
+                        raise AssertionError('Only a teacher intervention can be gated')
+                    # Keep F's original denominator for every surviving student row.
+                    gated += len(turn.rows)
+                    continue
             if turn.rows and (teacher is not None or advantage):
-                inputs.append((turn, advantage, len(forests) * rl_action_count, len(forests) * action_count, boost / len(forests)))
+                inputs.append((turn, advantage, len(forests) * rl_action_count, len(forests) * action_count,
+                               boost / len(forests), base_scale))
     if teacher is not None and count == 0:
         return dict(g_R=0.0, g_D=0.0, weight=0.0, ratio=None, updated=False, changed=False,
-                    clipping=None, cosine=None, action_rows=0, opd_rows=0, grpo_rows=0,
+                    clipping=None, cosine=None, action_rows=0, opd_rows=0, gated_opd_rows=0, grpo_rows=0,
                     forbidden_rows=0, grpo_loss=0.0, opd_loss=0.0, skipped_zero_valid_turns=True)
     params = [p for _, p in named]
     gr, gd = ([torch.zeros_like(p) for p in params] for _ in range(2))
@@ -99,7 +113,7 @@ def optimize(policy, teacher, forests, named, optimizer, previous, *, turn_micro
             batch = inputs[start:start + turn_micro_batch]
             hidden_rows = policy.hidden_batch([item[0] for item in batch])
             loss_rl, loss_opd = [], []
-            for (turn, advantage, rl_denominator, opd_denominator, boost), hidden in zip(batch, hidden_rows):
+            for (turn, advantage, rl_denominator, opd_denominator, boost, base_scale), hidden in zip(batch, hidden_rows):
                 if advantage:
                     assert not getattr(turn, 'is_teacher_intervention', False), \
                         'Teacher intervention tokens cannot enter the RL loss'
@@ -128,7 +142,7 @@ def optimize(policy, teacher, forests, named, optimizer, previous, *, turn_micro
                     if delivered != list(turn.rows):
                         raise RuntimeError('Teacher rows do not match action mask')
                     covered += len(delivered)
-                    loss_opd.append(loss * (1 / opd_denominator + boost))
+                    loss_opd.append(loss * (base_scale / opd_denominator + boost))
             if loss_rl:
                 loss = sum(loss_rl)
                 loss_r += float(loss.detach())
@@ -168,5 +182,5 @@ def optimize(policy, teacher, forests, named, optimizer, previous, *, turn_micro
             warnings.warn('AdamW made no actual LoRA bit change', RuntimeWarning, stacklevel=2)
     return dict(g_R=nr, g_D=nd, weight=weight, ratio=weight * nd / nr if nr and nd else None,
                 updated=clipping is not None, changed=changed, clipping=clipping, cosine=cosine,
-                action_rows=count, opd_rows=covered, grpo_rows=rl_count, forbidden_rows=0,
+                action_rows=count, opd_rows=covered, gated_opd_rows=gated, grpo_rows=rl_count, forbidden_rows=0,
                 grpo_loss=loss_r, opd_loss=loss_d, **({'warning': warning} if warning else {}))
