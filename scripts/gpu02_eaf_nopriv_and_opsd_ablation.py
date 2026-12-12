@@ -19,7 +19,7 @@ from w2s.adopd_v6 import eaf_records, eaf_wave2
 from w2s.adopd_v6.ipc import Client, NOPRIV_CLIENT, SUPERVISOR
 from w2s.adopd_v6.model import process_title
 from w2s.musique_frontier_pi.data import dump, read
-from w2s.musique_frontier_pi.supervisor import HOST, ROOT, now, require
+from w2s.musique_frontier_pi.supervisor import HOST, ROOT, now, require, stop
 
 NAME = 'eaf_nopriv_opsd_20261210_r01'
 RUN = ROOT / 'runs' / NAME
@@ -42,6 +42,10 @@ def worker(role, nv, cfg):
         from w2s.adopd_v6.teacher import run_teacher
         run_teacher(RUN, cfg['contract'], expected_clients=(SUPERVISOR,), forward_clients=(N,), warn_low_headroom=True)
         return
+    train_student(RUN, role, cfg)
+
+
+def train_student(run, role, cfg):
     import torch
     from w2s.adopd_v6 import student
     from w2s.adopd_v6.eaf_runtime import pooled_benchmark
@@ -49,14 +53,14 @@ def worker(role, nv, cfg):
     seed = cfg['seeds'][0]
     policy = student.Student('alfworld', cfg['contract'], seed=seed)
     bench, panels = student.load_alfworld_full(ROOT, policy.tokenizer, seed)
-    (RUN / role).mkdir()
-    dump(RUN / role / 'model.ready', dict(pid=os.getpid()))
+    (run / role).mkdir()
+    dump(run / role / 'model.ready', dict(pid=os.getpid()))
     if role == N:
-        while not (RUN / 'teacher.ready').is_file():
-            check_stop()
+        while not (run / 'teacher.ready').is_file():
+            stop(run)
             time.sleep(.25)
     with pooled_benchmark(bench, os.environ['TMPDIR']) as bench:
-        eaf_wave2.train(RUN, policy, bench, panels, role, cfg)
+        eaf_wave2.train(run, policy, bench, panels, role, cfg)
 
 
 def supervise(nv, cfg):
@@ -159,7 +163,7 @@ def supervise(nv, cfg):
         raise
 
 
-def local_teacher_check(cfg):
+def local_teacher_check(cfg, run=RUN):
     import torch
     from w2s.adopd_v6.student import Turn
     model = torch.nn.Linear(1, 2, bias=False)
@@ -174,7 +178,7 @@ def local_teacher_check(cfg):
         require(prompt == [2, 3], 'Local teacher requires the privileged prompt')
         return torch.ones(len(rows), 1)
     policy = SimpleNamespace(model=model, hidden=hidden, project=model)
-    client, query = eaf_wave2.training_teacher(RUN, policy, O, cfg['contract'])
+    client, query = eaf_wave2.training_teacher(run, policy, O, cfg['contract'])
     turn = Turn([1], [2, 3], [0], [], (0,), True, 'look', None, 0, 0, 0, False, True)
     target, = list(query(turn, .8))
     require(client is None and seen == ['adapter_disabled'] and model.training and

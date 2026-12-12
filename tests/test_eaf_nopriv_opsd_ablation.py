@@ -7,6 +7,8 @@ import pytest
 import torch
 
 from scripts import gpu02_eaf_nopriv_and_opsd_ablation as queue
+from scripts import gpu1_eaf_opsd_only_ablation as solo
+from scripts import gpu3_eaf_wave2_first_r07 as r07
 from w2s.adopd_v6 import eaf_wave1, eaf_wave2, ipc, student
 from w2s.musique_frontier_pi.data import dump, read
 from w2s.unified_disagreement_opd.train import Lane
@@ -214,3 +216,98 @@ def test_queue_order_lock_release_and_failures(tmp_path, monkeypatch, scenario):
     if reached_o:
         assert events.index('DONE') < events.index(('unlock',0)) < events.index(queue.O) < events.index(('unlock',2))
         locks[0].release()
+
+
+def test_single_card_cli_and_worker_assignment(tmp_path, monkeypatch):
+    assert solo.parse_args([]).student_gpu == 1
+    assert solo.parse_args(['--dry-run', '--student-gpu', '3']).student_gpu == 3
+    for bad in ('0', '2'):
+        with pytest.raises(SystemExit):
+            solo.parse_args(['--student-gpu', bad])
+    monkeypatch.setattr(solo, 'RUN', tmp_path)
+    calls = []
+    monkeypatch.setattr(solo, 'verify_worker', lambda run, nv, gpu: calls.append(gpu))
+    monkeypatch.setattr(solo, 'process_title', lambda short, full: calls.append(full))
+    monkeypatch.setattr(solo, 'train_student', lambda run, role, cfg: calls.append((run, role)))
+    dump(tmp_path / 'gpu_plan.json', dict(assignments={solo.O: 2}))
+    with pytest.raises(RuntimeError, match='assignment'):
+        solo.worker(None, {})
+    assert calls == []
+    dump(tmp_path / 'gpu_plan.json', dict(assignments={solo.O: 3}))
+    solo.worker(None, {})
+    assert calls == [3, 'GPU3_free_1700_O_s0', (tmp_path, solo.O)]
+
+
+@pytest.mark.parametrize('gpu,scenario', [(1, 'complete'), (3, 'complete'), (1, 'foreign'),
+                                           (3, 'busy_after_lock'), (1, 'wrong_roster')])
+def test_single_card_supervisor(tmp_path, monkeypatch, gpu, scenario):
+    run, source, tmp = (tmp_path / name for name in ('run', 'source', 'scratch'))
+    run.mkdir()
+    base = source / 'gpu1_base'
+    base.mkdir(parents=True)
+    rows = [dict(task_id=i, split='valid_seen' if i < 140 else 'valid_unseen', label='0k', observed_forests=0,
+                 won=i < 92, reward=int(i < 92), family='pick', tokens=1, turns=1, invalid_turns=0, token_sha256='0'*64)
+            for i in range(274)]
+    def write_rows(path, data):
+        path.write_text(''.join(json.dumps(row) + '\n' for row in data), encoding='utf-8')
+    write_rows(base / 'eval_0k.jsonl', rows)
+    monkeypatch.setattr(solo, 'RUN', run)
+    monkeypatch.setattr(solo, 'SOURCE', source)
+    monkeypatch.setattr(solo, 'TMP', tmp)
+    monkeypatch.setattr(solo, 'FROZEN', ('gpu1_base/eval_0k.jsonl',))
+    verified = []
+    monkeypatch.setattr(solo, 'frozen', lambda where, cfg: verified.append(where))
+    lease = Lock()
+    @contextmanager
+    def lock(uuid):
+        assert uuid == f'GPU-{gpu}' and lease.acquire(blocking=False)
+        try:
+            yield 10
+        finally:
+            lease.release()
+    monkeypatch.setattr(r07, 'uuid_lock', lock)
+    polls, snapshots = [], []
+    def snapshot(nv, device):
+        assert device == gpu
+        snapshots.append(lease.locked())
+        pids = [555] if scenario == 'busy_after_lock' and lease.locked() else []
+        if polls:
+            pids = [111, 555] if scenario == 'foreign' else [111]
+        return dict(uuid=f'GPU-{gpu}', pids=pids, used=767 * 2**20)
+    monkeypatch.setattr(r07, 'snapshot', snapshot)
+    monkeypatch.setattr(solo, 'snapshot', snapshot)
+    monkeypatch.setattr(solo.time, 'sleep', lambda seconds: None)
+    class Child:
+        pid = 111
+        def poll(self):
+            polls.append(True)
+            return None if len(polls) == 1 or scenario == 'foreign' else 0
+        def wait(self):
+            assert lease.locked() and (run / 'STOP').exists() == (scenario == 'foreign')
+            return int(scenario == 'foreign')
+    def launch(run, tmp, entry, role, title, uuid, fd):
+        assert (role, title, uuid, fd) == (solo.O, f'GPU{gpu}_free_1700_O_s0', f'GPU-{gpu}', 10)
+        assert lease.locked() and read(run / 'gpu_plan.json')['assignments'] == {solo.O: gpu}
+        (run / role).mkdir()
+        (tmp / role).mkdir(parents=True)
+        (run / role / 'latest_checkpoint.pt').touch()
+        dump(run / role / 'complete.json', dict(forests=128))
+        evaluated = [dict(r, label='O_s0@128', observed_forests=128, won=r['task_id'] < 94,
+                          reward=int(r['task_id'] < 94)) for r in rows]
+        if scenario == 'wrong_roster':
+            evaluated[-1]['task_id'] = 999
+        write_rows(run / role / 'eval_O_s0@128.jsonl', evaluated)
+        return Child()
+    monkeypatch.setattr(solo, 'launch_worker', launch)
+    if scenario == 'complete':
+        solo.supervise(None, {}, gpu)
+        status = read(run / 'status.json')
+        assert status['phase'] == 'completed' and status['won'] == 94
+        assert (status['versus_0k']['count'], status['versus_0k']['better_left'], status['versus_0k']['p_value']) == (274, 2, .5)
+    else:
+        reason = {'foreign': 'foreign compute', 'busy_after_lock': 'unavailable', 'wrong_roster': 'ordered task roster'}[scenario]
+        with pytest.raises((ValueError, RuntimeError), match=reason):
+            solo.supervise(None, {}, gpu)
+        assert read(run / 'status.json')['phase'] == 'failed'
+    assert verified == [source, run] and snapshots[:2] == [False, True] and not lease.locked()
+    assert not (tmp / solo.O).exists() and not read(run / 'status.json')['retry']
