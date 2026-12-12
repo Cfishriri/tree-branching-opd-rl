@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 from dataclasses import replace
 import time
+from types import SimpleNamespace
 
 from w2s.musique_frontier_pi.data import dump, read
 from . import eaf_records
@@ -86,6 +87,7 @@ def intervention_objective(logp, q, *, delta, lambda_f=1.0):
 
 WAVE2_CHAIN = EAF_CLIENTS
 OPSD_ROLE = 'O_s0'
+OPSD_F_ROLE = 'OF_s0'
 
 
 def validate_gpu_plan(gpus):
@@ -95,6 +97,8 @@ def validate_gpu_plan(gpus):
 
 def splice(policy, client, trunk, siblings, fork):
     turn = trunk.turns[fork]
+    if turn.has_facts and turn.privileged == turn.blind:
+        raise ValueError('Teacher intervention requires privileged evidence')
     legal = list(siblings[1].current.legal)
     if not turn.valid or not any(cmd.casefold() != turn.command.casefold() for cmd in legal):
         return
@@ -126,6 +130,40 @@ def splice(policy, client, trunk, siblings, fork):
                                   following=lane.current, identifier=lane.leaf * 50 + fork,
                                   is_teacher_intervention=True))
     trunk.teacher_tokens = len(reply['raw_ids'])
+
+
+def local_frozen_self_proposer(policy):
+    """Build a synchronous constrained proposer from the frozen base model."""
+    import torch
+
+    def propose_action(forest, fork, *, prompt, thought_prefix, legal_commands, excluded_command):
+        trie, candidates = candidate_trie(policy.tokenizer, legal_commands, excluded_command,
+                                          policy.tokenizer.eos_token_id,
+                                          max_tokens=96 - len(thought_prefix))
+        if candidates is None:
+            return dict(no_deviation=True, command=None, raw_ids=[], action_rows=[], teacher_gen_tokens=0)
+        was_training = policy.model.training
+        try:
+            policy.model.eval()
+            with torch.inference_mode(), policy.model.disable_adapter():
+                prefix = prompt + thought_prefix
+
+                def next_logits(generated):
+                    ids = torch.tensor([prefix + generated], device=policy.weight.device, dtype=torch.long)
+                    hidden = policy.base.model(input_ids=ids, use_cache=False,
+                                               output_hidden_states=False, output_attentions=False).last_hidden_state[0, -1:]
+                    return policy.project(hidden)[0].float().cpu().tolist()
+
+                command, raw = constrained_greedy(next_logits, trie)
+        finally:
+            policy.model.train(was_training)
+        parsed = parse_action(policy.tokenizer, raw, policy.eos, benchmark='alfworld', legal=candidates)
+        if not parsed.valid or not parsed.rows or parsed.command != command:
+            raise ValueError('Constrained local self-teacher action failed legal-action parsing')
+        return dict(no_deviation=False, command=command, raw_ids=raw,
+                    action_rows=list(parsed.rows), teacher_gen_tokens=len(raw))
+
+    return SimpleNamespace(propose_action=propose_action)
 
 
 def forest_input(group, arm):
@@ -174,7 +212,7 @@ def training_teacher(run, policy, role, contract, legacy=False):
     from . import student
     from .ipc import Client, SUPERVISOR
 
-    if role == OPSD_ROLE:
+    if role in (OPSD_ROLE, OPSD_F_ROLE):
         return None, student.local_frozen_self_teacher(policy)
     if role == NOPRIV_CLIENT:
         return student.remote_teacher(run, contract, role, privileged=False, client_name=role)
@@ -190,9 +228,11 @@ def train(run, policy, bench, panels, role, cfg, *, require_wave1_complete=True)
     from . import student, eaf_wave1
     from .eaf_runtime import batch_tmp
 
-    arm = role[0]
+    is_opsd = role in (OPSD_ROLE, OPSD_F_ROLE)
+    is_intervention = role.startswith('F_') or role == OPSD_F_ROLE
+    arm = 'F' if is_intervention else role.split('_')[0]
     decision = read(run / 'lr_decision.json')
-    if role not in (*WAVE2_CHAIN, FORK_GRPO_CLIENT, NOPRIV_CLIENT, OPSD_ROLE):
+    if role not in (*WAVE2_CHAIN, FORK_GRPO_CLIENT, NOPRIV_CLIENT, OPSD_ROLE, OPSD_F_ROLE):
         raise ValueError('Unknown Wave 2 client')
     if role not in WAVE2_CHAIN:
         if (cfg['seeds'][0], float(decision['selected_lr']), decision['n_match']) != (20261207, 1e-4, 128):
@@ -210,21 +250,22 @@ def train(run, policy, bench, panels, role, cfg, *, require_wave1_complete=True)
     named = [(n, p) for n, p in policy.model.named_parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW([p for _, p in named], lr=lr, weight_decay=0)
     client, query = training_teacher(run, policy, role, cfg['contract'], legacy=require_wave1_complete and role in WAVE2_CHAIN)
+    proposer = local_frozen_self_proposer(policy) if role == OPSD_F_ROLE else client
     def intervene(trunk, siblings, fork):
-        splice(policy, client, trunk, siblings, fork)
+        splice(policy, proposer, trunk, siblings, fork)
     probe = read(run / 'probe_64.json')
     eaf_wave1.probe_metrics(policy, probe, out, scheduled_update=0, forests=0)
     updated = tokens = qualifying = rescued = 0
     previous = None
     started = time.monotonic()
     # At most one turn of full-vocabulary targets ahead of the consumer.
-    with (nullcontext() if arm in ('O', 'D') else ThreadPoolExecutor(max_workers=1)) as pool:
+    with (nullcontext() if is_opsd or arm == 'D' else ThreadPoolExecutor(max_workers=1)) as pool:
         for offset in range(0, target, 8):
             tasks = [bench.train[i % len(bench.train)] for i in range(offset, offset + 8)]
             with batch_tmp():
                 groups = student.forests(run, policy, bench, tasks, offset, base.Budget(1 << 60, 1 << 60),
-                    query, seed=seed, max_turns=35, intervene=intervene if arm == 'F' else None,
-                    **({'privileged': arm == 'O'} if arm in ('N', 'O') else {}))
+                    query, seed=seed, max_turns=35, intervene=intervene if is_intervention else None,
+                    **({'privileged': is_opsd} if is_opsd or role == NOPRIV_CLIENT else {}))
                 if len(groups) != len(tasks):
                     raise ValueError('Rollout batch did not return one forest per task')
             for block_start in (0, 4):
@@ -260,7 +301,7 @@ def train(run, policy, bench, panels, role, cfg, *, require_wave1_complete=True)
                     step = student.optimize(policy, None, inputs, named, optimizer, None, credit=credit)
                     if any(step[k] != 0 for k in ('g_D', 'opd_rows', 'opd_loss', 'weight')):
                         raise AssertionError('Arm D produced an OPD gradient, row, loss or weight')
-                elif arm == 'O':
+                elif is_opsd:
                     # The teacher and optimizer share the adapter and train/eval flags.
                     step = student.optimize(policy, query, inputs, named, optimizer, previous, credit=credit)
                 else:

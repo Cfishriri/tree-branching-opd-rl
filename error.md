@@ -425,3 +425,8 @@
 
 - In the two-action micro-model, opposite RL and OPD gradients at exact norm parity can legitimately cancel. A test requiring every such update to be delivered was seed dependent.
 - In delivery-path tests pin the starting logits and use a teacher favoring the rewarded action. Keep exact cancellation as the existing warning-only production behavior.
+
+## 2026-12-12 OF_s0 CPU training fixture
+
+- The initial fixture passed an 8-forest budget and omitted the role directory created by the real worker. The frozen-budget check and metrics writer rejected those inputs.
+- Use the frozen seed-zero LR decision, 128 forests and a prepared role directory when testing the training entry. Keep the CPU model and environment small.
