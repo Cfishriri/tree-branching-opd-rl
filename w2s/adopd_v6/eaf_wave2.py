@@ -88,6 +88,9 @@ def intervention_objective(logp, q, *, delta, lambda_f=1.0):
 WAVE2_CHAIN = EAF_CLIENTS
 OPSD_ROLE = 'O_s0'
 OPSD_F_ROLE = 'OF_s0'
+DYN_OPSD_ROLE = 'dyn_O_s0'
+DYN_OPSD_F_ROLE = 'dyn_OF_s0'
+DYNAMIC_ROLES = (DYN_OPSD_ROLE, DYN_OPSD_F_ROLE)
 
 
 def validate_gpu_plan(gpus):
@@ -132,8 +135,12 @@ def splice(policy, client, trunk, siblings, fork):
     trunk.teacher_tokens = len(reply['raw_ids'])
 
 
-def local_frozen_self_proposer(policy):
-    """Build a synchronous constrained proposer from the frozen base model."""
+def local_dynamic_self_proposer(policy):
+    return local_frozen_self_proposer(policy, freeze_adapter=False)
+
+
+def local_frozen_self_proposer(policy, *, freeze_adapter=True):
+    """Constrained, synchronous decoding with either base or live weights."""
     import torch
 
     def propose_action(forest, fork, *, prompt, thought_prefix, legal_commands, excluded_command):
@@ -145,7 +152,7 @@ def local_frozen_self_proposer(policy):
         was_training = policy.model.training
         try:
             policy.model.eval()
-            with torch.inference_mode(), policy.model.disable_adapter():
+            with torch.inference_mode(), (policy.model.disable_adapter() if freeze_adapter else nullcontext()):
                 prefix = prompt + thought_prefix
 
                 def next_logits(generated):
@@ -220,6 +227,8 @@ def training_teacher(run, policy, role, contract, legacy=False):
 
     if role in (OPSD_ROLE, OPSD_F_ROLE):
         return None, student.local_frozen_self_teacher(policy)
+    if role in DYNAMIC_ROLES:
+        return None, student.local_dynamic_self_teacher(policy)
     if role == NOPRIV_CLIENT:
         return student.remote_teacher(run, contract, role, privileged=False, client_name=role)
     client, query = student.remote_teacher(run, contract, role, client_name='alfworld' if legacy else role)
@@ -228,19 +237,21 @@ def training_teacher(run, policy, role, contract, legacy=False):
     return client, query
 
 
-def train(run, policy, bench, panels, role, cfg, *, require_wave1_complete=True):
+def train(run, policy, bench, panels, role, cfg, *, require_wave1_complete=True,
+          target_forests=None, milestone_forests=(), checkpoint_interval_updates=None):
     import torch
     from colab import alfworld_disagreement_opd as base
     from . import student, eaf_wave1
     from .eaf_runtime import batch_tmp
     from .optimization import gated_opd
 
-    is_opsd = role in (OPSD_ROLE, OPSD_F_ROLE)
+    dynamic = role in DYNAMIC_ROLES
+    is_opsd = role in (OPSD_ROLE, OPSD_F_ROLE) or dynamic
     hard_gate = role == P1F_HARD_GATE_CLIENT
-    is_intervention = role.startswith('F_') or role == OPSD_F_ROLE or hard_gate
-    arm = 'F' if is_intervention else role.split('_')[0]
+    is_intervention = role.startswith('F_') or role in (OPSD_F_ROLE, DYN_OPSD_F_ROLE) or hard_gate
+    arm = 'F' if is_intervention else ('O' if is_opsd else role.split('_')[0])
     decision = read(run / 'lr_decision.json')
-    if role not in (*WAVE2_CHAIN, FORK_GRPO_CLIENT, NOPRIV_CLIENT, OPSD_ROLE, OPSD_F_ROLE, P1F_HARD_GATE_CLIENT):
+    if not is_opsd and role not in (*WAVE2_CHAIN, FORK_GRPO_CLIENT, NOPRIV_CLIENT, P1F_HARD_GATE_CLIENT):
         raise ValueError('Unknown Wave 2 client')
     if role not in WAVE2_CHAIN:
         if (cfg['seeds'][0], float(decision['selected_lr']), decision['n_match']) != (20261207, 1e-4, 128):
@@ -251,17 +262,34 @@ def train(run, policy, bench, panels, role, cfg, *, require_wave1_complete=True)
     elif not read(run / 'wave1_paused.json')['paused']:
         raise ValueError('Wave 1 handoff missing')
     seed = cfg['seeds'][int(role[-1])]
-    lr, target = float(decision['selected_lr']), decision['n_match']
-    if target % eaf_wave1.ROLLOUT_BATCH:
+    lr = float(decision['selected_lr'])
+    target = (256 if dynamic else decision['n_match']) if target_forests is None else target_forests
+    if type(target) is not int or target <= 0 or target % eaf_wave1.ROLLOUT_BATCH:
         raise ValueError('Matched budget must contain whole rollout batches')
+    if dynamic:
+        if not milestone_forests and target > 128:
+            milestone_forests = (128,)
+        if checkpoint_interval_updates is None:
+            checkpoint_interval_updates = 16
+    if checkpoint_interval_updates is not None and (type(checkpoint_interval_updates) is not int or
+                                                     checkpoint_interval_updates <= 0):
+        raise ValueError('Expected a positive checkpoint interval')
+    if any(type(m) is not int or not 0 < m <= target or m % eaf_wave1.ROLLOUT_BATCH for m in milestone_forests):
+        raise ValueError('Evaluation milestones must end a complete rollout batch within budget')
+    milestones = sorted({*milestone_forests, target}) if dynamic or milestone_forests else []
     out = run / role
     named = [(n, p) for n, p in policy.model.named_parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW([p for _, p in named], lr=lr, weight_decay=0)
     client, query = training_teacher(run, policy, role, cfg['contract'], legacy=require_wave1_complete and role in WAVE2_CHAIN)
     proposer = local_frozen_self_proposer(policy) if role == OPSD_F_ROLE else client
+    if role == DYN_OPSD_F_ROLE:
+        proposer = local_dynamic_self_proposer(policy)
     def intervene(trunk, siblings, fork):
         splice(policy, proposer, trunk, siblings, fork)
     probe = read(run / 'probe_64.json')
+    def save(filename, forests):
+        eaf_wave1.save_eaf_checkpoint(out / filename, policy, named, optimizer, seed,
+                                      updated, forests, forests, lr, probe)
     eaf_wave1.probe_metrics(policy, probe, out, scheduled_update=0, forests=0)
     updated = tokens = qualifying = rescued = 0
     total_gated_forests = total_gated_rows = 0
@@ -340,10 +368,16 @@ def train(run, policy, bench, panels, role, cfg, *, require_wave1_complete=True)
                     **step))
                 if updated % 4 == 0:
                     eaf_wave1.probe_metrics(policy, probe, out, scheduled_update=updated, forests=updated * 4)
-    eaf_wave1.save_eaf_checkpoint(out / 'latest_checkpoint.pt', policy, named, optimizer, seed,
-                                  updated, target, target, lr, probe)
-    eaf_wave1.evaluate(run, policy, bench, out, panels, label=f'{role}@{target}', observed_forests=target)
+                forests = updated * eaf_wave1.FORESTS_PER_UPDATE
+                if forests == target or (checkpoint_interval_updates and updated % checkpoint_interval_updates == 0):
+                    save('latest_checkpoint.pt', forests)
+                if forests in milestones:
+                    save(f'checkpoint_{forests}.pt', forests)
+                if forests == target or forests in milestones:
+                    eaf_wave1.evaluate(run, policy, bench, out, panels,
+                                       label=f'{role}@{forests}', observed_forests=forests)
     rate = conversion_rate(qualifying, rescued) if qualifying else None
     dump(out / 'complete.json', dict(forests=target, qualifying=qualifying, rescued=rescued,
+         **({'milestones': milestones} if milestones else {}),
          conversion_rate=rate, warning='low_rescue_conversion' if arm == 'F' and (rate or 0) < .25 else None))
 

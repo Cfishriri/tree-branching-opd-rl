@@ -1,5 +1,5 @@
 """Resident two-arm student with one update per complete four-leaf forest."""
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import dataclass, replace
 import json
 from shutil import copyfile
@@ -214,6 +214,14 @@ def remote_teacher(run, contract, name, *, privileged=True, teacher_run=None, cl
 
 
 def local_frozen_self_teacher(policy):
+    return _local_self_teacher(policy, freeze_adapter=True)
+
+
+def local_dynamic_self_teacher(policy):
+    return _local_self_teacher(policy, freeze_adapter=False)
+
+
+def _local_self_teacher(policy, *, freeze_adapter):
     def query(turn, temperature):
         if turn.has_facts and turn.privileged == turn.blind:
             raise ValueError('Teacher prompt is missing privileged evidence')
@@ -222,7 +230,7 @@ def local_frozen_self_teacher(policy):
         was_training = policy.model.training
         try:
             policy.model.eval()
-            with torch.inference_mode(), policy.model.disable_adapter():
+            with torch.inference_mode(), (policy.model.disable_adapter() if freeze_adapter else nullcontext()):
                 hidden = policy.hidden(turn.privileged, turn.raw, list(turn.rows))
                 targets = [(turn.rows[off:off + ROWS],
                             (policy.project(hidden[off:off + ROWS]) / temperature).log_softmax(-1))
