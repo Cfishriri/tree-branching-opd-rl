@@ -89,8 +89,9 @@ WAVE2_CHAIN = EAF_CLIENTS
 OPSD_ROLE = 'O_s0'
 OPSD_F_ROLE = 'OF_s0'
 DYN_OPSD_ROLE = 'dyn_O_s0'
+DYN_OPSD_ROOT_ROLE = 'dyn_OR_s0'
 DYN_OPSD_F_ROLE = 'dyn_OF_s0'
-DYNAMIC_ROLES = (DYN_OPSD_ROLE, DYN_OPSD_F_ROLE)
+DYNAMIC_ROLES = (DYN_OPSD_ROLE, DYN_OPSD_ROOT_ROLE, DYN_OPSD_F_ROLE)
 
 
 def validate_gpu_plan(gpus):
@@ -237,6 +238,14 @@ def training_teacher(run, policy, role, contract, legacy=False):
     return client, query
 
 
+def rollout_options(role):
+    if role == DYN_OPSD_ROOT_ROLE:
+        return dict(fork_mode='root', privileged=True)
+    if role in (OPSD_ROLE, OPSD_F_ROLE, *DYNAMIC_ROLES):
+        return dict(privileged=True)
+    return dict(privileged=False) if role == NOPRIV_CLIENT else {}
+
+
 def train(run, policy, bench, panels, role, cfg, *, require_wave1_complete=True,
           target_forests=None, milestone_forests=(), checkpoint_interval_updates=None):
     import torch
@@ -302,7 +311,7 @@ def train(run, policy, bench, panels, role, cfg, *, require_wave1_complete=True,
             with batch_tmp():
                 groups = student.forests(run, policy, bench, tasks, offset, base.Budget(1 << 60, 1 << 60),
                     query, seed=seed, max_turns=35, intervene=intervene if is_intervention else None,
-                    **({'privileged': is_opsd} if is_opsd or role == NOPRIV_CLIENT else {}))
+                    **rollout_options(role))
                 if len(groups) != len(tasks):
                     raise ValueError('Rollout batch did not return one forest per task')
             for block_start in (0, 4):

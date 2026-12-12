@@ -28,13 +28,13 @@ from w2s.musique_frontier_pi.supervisor import BJ, HOST, ROOT, now, require, sto
 NAME = 'eaf_dyn_opsd_256_20261212_r01'
 RUN = ROOT / 'runs' / NAME
 TMP = ROOT / 'tmp' / NAME
-GPUS = {eaf_wave2.DYN_OPSD_ROLE: 1, eaf_wave2.DYN_OPSD_F_ROLE: 3}
+GPUS = {eaf_wave2.DYN_OPSD_ROOT_ROLE: 1, eaf_wave2.DYN_OPSD_F_ROLE: 3}
 MARKS = (128, 256)
 
 
 def title(role):
     eta = datetime.now(BJ) + timedelta(hours=9.8)
-    prefix = 'dynO' if role == eaf_wave2.DYN_OPSD_ROLE else 'dynOF'
+    prefix = 'dynOR' if role == eaf_wave2.DYN_OPSD_ROOT_ROLE else 'dynOF'
     return f'{prefix}_end_{eta:%H_%M}'
 
 
@@ -244,15 +244,42 @@ def check_dynamic():
                 frozen_unchanged=True, requires_grad=False, ipc=False)
 
 
+def check_root():
+    from unittest.mock import patch
+    from w2s.adopd_v6 import student
+    from w2s.unified_disagreement_opd.train import Lane
+
+    role = eaf_wave2.DYN_OPSD_ROOT_ROLE
+    options = eaf_wave2.rollout_options(role)
+    require(options == dict(privileged=True, fork_mode='root'), 'Invalid root rollout options')
+    def lane_for(bench, stack, task, index, leaf, *, privilege, seed):
+        require(privilege and seed == 20261207, 'Missing root evidence or wrong seed')
+        state = SimpleNamespace(done=True, reward=float(leaf == 0))
+        turn = student.Turn([1], [1, 2], [2], [-1.], (0,), True, 'look', state, index, leaf*50, 0, False, True)
+        lane = Lane(None, state, state, None, False, turns=[turn])
+        lane.forest, lane.leaf = index, leaf
+        return lane
+
+    with patch.object(student, 'lane_for', lane_for), patch.object(student, 'score_turn') as score:
+        group, = student.forests(RUN, None, None, [0], 0, None, object(), seed=20261207,
+                                 max_turns=35, intervene=None, **options)
+    (turns, _), credit, ledger = eaf_wave2.forest_input(group, 'O')
+    require(not score.called and ledger['fork'] == 0 and len(turns) == 4 and all(
+        not shared and t.has_facts and t.privileged != t.blind and credit[id(t)] == (.75 if i == 0 else -.25, 0.)
+        for t, i, shared in turns), 'Root rollout credit check failed')
+    return dict(role=role, fork=ledger['fork'], leaves=len(turns), score_turn_calls=score.call_count, **options)
+
+
 def preflight(cfg):
     import torch
     baseline = verified_baseline(cfg)
     checks = check_dynamic()
+    root = check_root()
     require(not torch.cuda.is_initialized() and not (RUN / 'status.json').exists(), 'CUDA or run already started')
     print(json.dumps(dict(cpu_preflight='passed', cuda_initialized=False, run_started=False,
                           git_commit_sha=cfg['git_commit_sha'], r06_sha256=cfg['r06_sha256'],
                           baseline_rows=len(baseline), baseline_won=sum(r['won'] for r in baseline),
-                          assignments=GPUS, milestones=MARKS, scheduled_updates=64, dynamic=checks,
+                          assignments=GPUS, milestones=MARKS, scheduled_updates=64, dynamic=checks, root_check=root,
                           scratch=os.environ['TMPDIR'])), flush=True)
 
 

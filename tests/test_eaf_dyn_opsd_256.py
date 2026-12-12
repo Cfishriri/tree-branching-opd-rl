@@ -18,6 +18,8 @@ def test_cpu_preflight_sensitivity():
     check = queue.check_dynamic()
     assert check['max_logp_change'] > 0 and check['commands'] == ['open', 'go']
     assert check['frozen_unchanged'] and not check['requires_grad'] and not check['ipc']
+    assert queue.check_root() == dict(role='dyn_OR_s0', fork=0, leaves=4, score_turn_calls=0,
+                                      fork_mode='root', privileged=True)
 
 
 def live_policy():
@@ -70,6 +72,62 @@ def test_live_teacher_detached_and_restored_on_errors(training, monkeypatch):
     assert policy.model.training == training
 
 
+def test_root_four_independent_blind_trajectories_and_all_turn_credit(tmp_path, monkeypatch):
+    policy = live_policy()
+    policy.name = 'alfworld'
+    role = eaf_wave2.DYN_OPSD_ROOT_ROLE
+    client, query = eaf_wave2.training_teacher(tmp_path, policy, role, {})
+    assert client is None
+    seeds, decoded = [], []
+    state = SimpleNamespace(done=False, legal=['go', 'open'], reward=0.)
+
+    def reset(game, task, seed, lane_seed, search, *, privilege, trunk, fork):
+        assert privilege and seed == 20261207 and trunk is None and fork == 0
+        seeds.append(lane_seed)
+        return Lane(game, state, state, None, False), ('private',)
+
+    def game():
+        steps = 0
+        def step(command):
+            nonlocal steps
+            steps += 1
+            return SimpleNamespace(done=steps == 2, legal=state.legal, reward=float(command == 'go'))
+        return SimpleNamespace(close=lambda: None, step=step)
+
+    def contexts(lane, facts):
+        assert facts == ('private',) and lane.max_turns == 35
+        return [1], [1, 4], 0, False
+
+    logp = (policy.model.weight.detach().flatten()/.8).log_softmax(-1)
+    q = (policy.model.weight.detach().flatten()*2/.8).log_softmax(-1)
+    def decode(prompts, lanes, budget, greedy):
+        assert prompts == [[1]]*4 and not greedy
+        decoded.append([lane.leaf for lane in lanes])
+        for lane in lanes:
+            token = 4 if lane.leaf == 0 else 3
+            yield [1, token, 0], [0., logp[token].item(), 0.], True
+
+    policy.contexts, policy.decode = contexts, decode
+    monkeypatch.setattr(student, 'reset_lane', reset)
+    monkeypatch.setattr(student, 'score_turn', lambda *a: pytest.fail('Root rollout must not score forks'))
+    bench = SimpleNamespace(search=False, game=game)
+    group, = student.forests(tmp_path, policy, bench, [0], 0, None, query, seed=20261207,
+                             max_turns=35, intervene=None, **eaf_wave2.rollout_options(role))
+    assert len(set(seeds)) == 4 and decoded == [[0, 1, 2, 3]]*2
+    data, credit, ledger = eaf_wave2.forest_input(group, 'O')
+    assert ledger['fork'] == 0 and not group[1] and not ledger['teacher_tokens']
+    assert len(data[0]) == 8
+    for turn, leaf, shared in data[0]:
+        assert turn.has_facts and turn.blind != turn.privileged and not turn.is_teacher_intervention
+        assert not shared and credit[id(turn)] == (.75 if leaf == 0 else -.25, 0.)
+    optimizer = torch.optim.AdamW(policy.model.parameters(), lr=1e-4, weight_decay=0)
+    step = student.optimize(policy, query, [data], list(policy.model.named_parameters()), optimizer, None,
+                            credit=credit)
+    assert step['action_rows'] == step['grpo_rows'] == step['opd_rows'] == 8
+    assert step['changed'] and step['g_R'] > 0 and step['g_D'] > 0 and step['ratio'] == pytest.approx(1.)
+    assert step['opd_loss'] == pytest.approx((logp.exp()*(logp-q)).sum().item())
+
+
 @pytest.mark.parametrize('role', eaf_wave2.DYNAMIC_ROLES)
 @pytest.mark.parametrize('short', [True, False])
 def test_milestones_and_live_training(tmp_path, monkeypatch, role, short):
@@ -106,8 +164,12 @@ def test_milestones_and_live_training(tmp_path, monkeypatch, role, short):
         evaluations.append(observed_forests)
     monkeypatch.setattr(eaf_wave1, 'evaluate', evaluate)
 
-    def forests(run, p, bench, tasks, offset, budget, query, *, privileged, seed, max_turns, intervene):
+    def forests(run, p, bench, tasks, offset, budget, query, *, privileged, seed, max_turns, intervene,
+                fork_mode='disagreement'):
         assert privileged and seed == 20261207 and max_turns == 35 and callable(intervene) == is_f
+        assert fork_mode == ('root' if role == 'dyn_OR_s0' else 'disagreement')
+        if role == 'dyn_OR_s0':
+            assert intervene is None
         assert len(tasks) == 8 and offset == len(seen)
         if offset == marks[0]:
             assert evaluations == marks[:1]
@@ -197,8 +259,8 @@ def test_independent_admission_exit_and_release(tmp_path, monkeypatch, first, fa
     def launch(where, scratch, entry, role, title, uuid, fd):
         gpu = queue.GPUS[role]
         assert where == run and entry == queue.ENTRY and uuid == f'GPU-{gpu}' and uuid in locks and fd == 33
-        assert title == ('dynO_end_06_18' if gpu == 1 else 'dynOF_end_06_18') and len(title.encode()) <= 15
-        assert read(run / 'gpu_plan.json')['assignments'] == {'dyn_O_s0': 1, 'dyn_OF_s0': 3}
+        assert title == ('dynOR_end_06_18' if gpu == 1 else 'dynOF_end_06_18') and len(title.encode()) == 15
+        assert read(run / 'gpu_plan.json')['assignments'] == {'dyn_OR_s0': 1, 'dyn_OF_s0': 3}
         launched.append((role, gpu, tick))
         (scratch / role).mkdir(parents=True)
         out = run / role
