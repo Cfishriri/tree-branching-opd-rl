@@ -157,9 +157,10 @@ def update(models, c, samples, actions, role, maps, weight, ledger, opt):
     opt.zero_grad(set_to_none=True)
     stats = actions[0].new_zeros(5, dtype=torch.float32)
     diagnostic = {}
+    pairs = stats.new_zeros((2, 3)) if role == 'CR' else None
     for index, batch in enumerate(pack(samples)):
         stop()
-        d, a, b, (reward, kl, used) = losses(models, c, batch, actions, ledger['alpha'], role, maps)
+        d, a, b, (reward, kl, used) = losses(models, c, batch, actions, ledger['alpha'], role, maps, pairs)
         hidden = a if a is not None else b
         if hidden is not None and index == 0 and ledger['step'] % 8 == 0:
             diagnostic = alignment(d, hidden, params, weight)
@@ -178,6 +179,10 @@ def update(models, c, samples, actions, role, maps, weight, ledger, opt):
     lr = 1e-5*(ratio/.05 if ratio < .05 else .55+.45*math.cos(math.pi*(ratio-.05)/.95))
     opt.param_groups[0]['lr'] = lr
     opt.step()
+    if pairs is not None:
+        for label, (n, err, signal) in zip(('prompt_to_answer', 'within_answer'), pairs.tolist()):
+            diagnostic[label] = dict(layer_pairs=int(n), error_rms=math.sqrt(err/n) if n else None,
+                                     signal_rms=math.sqrt(signal/n) if n else None)
     return dict(output=d, hidden=h, weight=weight, reward=r, kl=kl, positions=used, grad=norm, lr=lr,
                 **diagnostic)
 

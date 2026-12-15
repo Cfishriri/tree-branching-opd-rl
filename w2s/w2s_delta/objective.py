@@ -30,7 +30,7 @@ def vector(states, maps):
     return ((student-s) @ fs - (plus-w) @ fw).square().sum(-1).mean()
 
 
-def relational(states, anchors):
+def relational(states, anchors, diagnostics=None):
     if len(states[-1]) == anchors:
         return states[-1].sum().float()*0
     def gram(x):
@@ -38,7 +38,17 @@ def relational(states, anchors):
         return z[anchors:] @ z.T
     w, plus, s, student = [gram(x) for x in states]
     # Each answer anchor gets equal weight, not each pair.
-    delta = ((student-s) - (plus-w)).square().tril(anchors-1)
+    target = plus-w
+    delta = ((student-s) - target).square().tril(anchors-1)
+    if diagnostics is not None:
+        # Unweighted pair counts and sums of squares, detached from the anchor-weighted loss.
+        n = len(delta)
+        signal_sq = target.detach().square().tril(anchors-1)
+        for j, cols, pairs in ((0, slice(None, anchors), n*anchors),
+                               (1, slice(anchors, None), n*(n-1)//2)):
+            diagnostics[j, 0] += pairs
+            diagnostics[j, 1] += delta.detach()[:, cols].sum()
+            diagnostics[j, 2] += signal_sq[:, cols].sum()
     count = torch.arange(anchors, anchors+len(delta), device=delta.device)
     return (delta.sum(-1) / count).mean()
 
@@ -130,7 +140,7 @@ def states(model, prompts, responses, hidden=True, controls=()):
     return result
 
 
-def losses(models, contract, samples, actions, alpha, role, maps=None):
+def losses(models, contract, samples, actions, alpha, role, maps=None, diagnostics=None):
     w, plus, student = models
     ps, pw, ys = zip(*samples)
     yw = [contract.translate(y) for y in ys]
@@ -150,6 +160,6 @@ def losses(models, contract, samples, actions, alpha, role, maps=None):
         if role in ('CA', 'calib_ref'):
             la.extend(vector(inputs, p) for inputs, p in zip(zip(*(r[1] for r in rows)), maps))
         if role in ('CR', 'calib_ref'):
-            lb.extend(relational(inputs, rows[-1][3]) for inputs in zip(*(r[2] for r in rows)))
+            lb.extend(relational(inputs, rows[-1][3], diagnostics) for inputs in zip(*(r[2] for r in rows)))
     d, reward, kl, used = (torch.stack(x).mean() for x in zip(*scores))
     return d, torch.stack(la).mean() if la else None, torch.stack(lb).mean() if lb else None, (reward, kl, used)

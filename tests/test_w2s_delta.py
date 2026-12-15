@@ -48,7 +48,9 @@ def test_zero_and_direction():
     eye = torch.eye(16)
     assert vector([x,x,z,z], (eye,eye)) == relational([x,x,z,z],3) == 0
     assert torch.allclose(vector([x,z,x,x], (eye,eye)), (unit(x)-unit(z)).square().sum(1).mean())
-    assert relational([x,z,x,z],3) == 0 < relational([x,z,z,x],3)
+    diag = torch.zeros(2,3)
+    assert relational([x,z,x,z],3,diag) == 0 < relational([x,z,z,x],3)
+    assert diag[:,0].tolist() == [24,28] and diag[:,1].sum() == 0 and diag[:,2].min() > 0
     assert relational([x,z,x,z.roll(2,0)],3) > 0
     head = torch.randn(32,16)
     d, r, kl, used = output((x,x,z,z),(head,head,head), (torch.arange(32),)*2,1., True, 4)
@@ -109,6 +111,9 @@ def test_same_update_and_recovery(tmp_path):
         assert stats['grad'] > 0
         if role == 'CA':
             assert stats['first_microbatch_ratio'] > 0
+        if role == 'CR':
+            assert stats['prompt_to_answer']['layer_pairs'] == 6
+            assert stats['within_answer'] == dict(layer_pairs=0, error_rms=None, signal_rms=None)
         results.append(get_peft_model_state_dict(model))
     for k in results[0]:
         assert torch.equal(results[0][k],results[1][k])
