@@ -52,7 +52,7 @@
 
 - 每次修改实验代码并通过定向单元测试、准备部署或启动远端实验前，**必须先执行本地自动同步脚本**：
   - `scripts/sync_git.py --version <版本号> --msg "<简短变更摘要>"`（或 `.\scripts\sync_git.ps1 <版本号> "<摘要>"`）
-  - 自动完成白名单暂存、敏感信息/大文件安全扫描、带版本号 commit（`exp(<版本号>): <摘要> [YYYY-MM-DD HH:MM CST]`）并推送至 `agentic-archive` 的 `Cfish/实验` 分支；
+  - 自动完成白名单暂存、敏感信息/大文件安全扫描、带版本号 commit（`exp(<版本号>): <摘要> [YYYY-MM-DD HH:MM CST]`）并推送至 `agentic-archive` 的 `main` 分支；
   - 将输出的 `GIT_COMMIT_SHA` 写入远端 release 配置与本地回执，确保每次实验 100% 对应可追溯 Commit。
 
 ---
