@@ -1,0 +1,229 @@
+"""Single-device W2S jobs. Model weights are never copied to a run directory."""
+import math
+import random
+import statistics
+import time
+
+import torch
+from peft import LoraConfig, get_peft_model, get_peft_model_state_dict, set_peft_model_state_dict
+from transformers import AutoModelForCausalLM
+
+from .common import BUDGET, CACHE, MODELS, RUN, atomic, log, read, stop
+from .evaluation import evaluate, generate, seeded
+from .objective import bridge, losses, states
+from .tokens import contract, paired
+
+
+def load(name, device='cuda'):
+    model = AutoModelForCausalLM.from_pretrained(str(MODELS[name]), local_files_only=True,
+                use_safetensors=True, torch_dtype=torch.bfloat16, attn_implementation='sdpa')
+    return model.requires_grad_(False).eval().to(device)
+
+
+def adapter(model, rank=32):
+    torch.manual_seed(0)
+    cfg = LoraConfig(r=rank, lora_alpha=2*rank, lora_dropout=0., task_type='CAUSAL_LM',
+                     target_modules=['q_proj', 'k_proj', 'v_proj', 'o_proj', 'gate_proj', 'up_proj', 'down_proj'])
+    model = get_peft_model(model, cfg)
+    model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={'use_reentrant': False})
+    return model.train()
+
+
+def blocked(model, c, name):
+    allowed = set(c.actions[name])
+    return sorted(set(range(model.config.vocab_size))-allowed)
+
+
+def pack(samples, limit=8192):
+    batch, length = [], 0
+    for item in samples:
+        s, w, y = item
+        size = max(len(s[0]), len(w[0]))+len(y)
+        if batch and max(length, size)*(len(batch)+1) > limit:
+            yield batch
+            batch, length = [], 0
+        batch.append(item)
+        length = max(length, size)
+    if batch:
+        yield batch
+
+
+def gradnorm(loss, params):
+    gs = torch.autograd.grad(loss, params, retain_graph=True, allow_unused=True)
+    return torch.stack([g.float().norm() for g in gs if g is not None]).norm().item()
+
+
+def calibrate(models, c, actions, samples):
+    w, _, student = models
+    features = [([], []) for _ in range(3)]
+    with torch.no_grad(), student.disable_adapter():
+        for batch in pack(samples):
+            stop()
+            ps, pw, ys = zip(*batch)
+            weak = states(w, pw, [c.translate(y) for y in ys])
+            strong = states(student, ps, ys)
+            for a, b in zip(weak, strong):
+                for (xs, zs), x, z in zip(features, a[1], b[1]):
+                    idx = torch.linspace(0, len(x)-1, min(32, len(x)), device=x.device).long()
+                    xs.append(x[idx])
+                    zs.append(z[idx])
+        maps = [bridge(torch.cat(x), torch.cat(z)) for x, z in features]
+    params = [p for p in student.parameters() if p.requires_grad]
+    norms = []
+    for i in range(8):
+        stop()
+        d, a, b, _ = losses(models, c, samples[i*32:i*32+2], actions, 1., 'calib_ref', maps)
+        norms.append([gradnorm(x, params) for x in (d, a, b)])
+        del d, a, b
+    med = list(map(statistics.median, zip(*norms)))
+    if not all(math.isfinite(v) for row in norms for v in row):
+        raise FloatingPointError('Nonfinite calibration gradient')
+    weights = {'CA': med[0]/med[1] if med[1] else 0., 'CR': med[0]/med[2] if med[2] else 0.}
+    if not all(weights.values()):
+        log(level='WARNING', code='zero_calibration_gradient', median=med)
+    return maps, dict(weights=weights, norms=norms, median=med)
+
+
+def references(path, c, sha):
+    models = []
+    scores = {}
+    for key in MODELS:
+        stop()
+        model = load(key)
+        models.append(model)
+        scores[key] = evaluate(path/key, model, c.tok[key], blocked(model, c, key))
+    order = [scores[k]['dev']['pass1'] for k in MODELS]
+    if not order[0] < order[1] < order[2]:
+        log(level='WARNING', code='development_order', pass1=order)
+    rows = read(CACHE/'calib.json')
+    samples = []
+    seconds = 0.
+    invalid = blocked(model, c, 'S0')
+    for i in range(0, len(rows), 32):
+        stop()
+        pairs = [paired(c, r['text']) for r in rows[i:i+32]]
+        file = path/f'calibration_{i}.json'
+        if not file.is_file():
+            start = time.monotonic()
+            out = generate(model, c.tok['S0'], [s[0] for s, _ in pairs], invalid, 2048, seeded(f'cal-{i}'))
+            atomic(file, dict(outputs=out, seconds=time.monotonic()-start))
+        raw = read(file)
+        seconds += raw['seconds']
+        samples.extend((s, w, y) for (s, w), y in zip(pairs, raw['outputs'], strict=True))
+    models[-1] = adapter(model)
+    actions = tuple(torch.tensor(c.actions[k], device='cuda') for k in ('W0', 'S0'))
+    maps, stats = calibrate(models, c, actions, samples)
+    atomic(path/'bridge.pt', maps)
+    stats.update(sha=sha, generation_tok_s=sum(len(y) for _, _, y in samples)/seconds, dev=order)
+    atomic(path/'complete.json', stats)
+
+
+def save(path, model, opt, ledger):
+    atomic(path/'latest.pt', dict(adapter=get_peft_model_state_dict(model), opt=opt.state_dict(), ledger=ledger))
+
+
+def restore(path, model, opt, sha, role):
+    if not (path/'latest.pt').is_file():
+        return dict(step=0, tokens=0, alpha=1., seconds=0., marks=[], sha=sha, role=role)
+    saved = torch.load(path/'latest.pt', map_location='cpu', weights_only=True)
+    state = saved['ledger']
+    if (state['sha'], state['role']) != (sha, role):
+        raise ValueError('Checkpoint identity mismatch')
+    if set(saved['adapter']) != set(get_peft_model_state_dict(model)):
+        raise ValueError('Adapter mismatch')
+    set_peft_model_state_dict(model, saved['adapter'])
+    opt.load_state_dict(saved['opt'])
+    return state
+
+
+def update(models, c, samples, actions, role, maps, weight, ledger, opt):
+    params = [p for p in models[-1].parameters() if p.requires_grad]
+    opt.zero_grad(set_to_none=True)
+    stats = actions[0].new_zeros(5, dtype=torch.float32)
+    for batch in pack(samples):
+        stop()
+        d, a, b, (reward, kl, used) = losses(models, c, batch, actions, ledger['alpha'], role, maps)
+        hidden = a if a is not None else b
+        loss = d if hidden is None or not weight else d+weight*hidden
+        fraction = len(batch)/len(samples)
+        if not torch.isfinite(loss):
+            raise FloatingPointError('Nonfinite objective')
+        (loss*fraction).backward()
+        stats += torch.stack([d.detach(), hidden.detach() if hidden is not None else d.new_zeros(()),
+                              reward, kl, used])*fraction
+    norm = torch.nn.utils.clip_grad_norm_(params, 1., error_if_nonfinite=True).item()
+    d, h, r, kl, used = stats.tolist()
+    sign = int(r > 0)-int(r < 0)
+    ledger['alpha'] = min(2.5, max(.5, ledger['alpha']*(1+.01*sign)))
+    ratio = min(1., (ledger['tokens']+sum(len(y) for _, _, y in samples))/BUDGET)
+    lr = 1e-5*(ratio/.05 if ratio < .05 else .55+.45*math.cos(math.pi*(ratio-.05)/.95))
+    opt.param_groups[0]['lr'] = lr
+    opt.step()
+    return dict(output=d, hidden=h, weight=weight, reward=r, kl=kl, positions=used, grad=norm, lr=lr)
+
+
+def train(path, c, role, sha):
+    ref = RUN/'calib_ref'
+    stats = read(ref/'complete.json')
+    if stats['sha'] != sha:
+        raise ValueError('Wrong calibration release')
+    weight = stats['weights'].get(role, 0.)
+    maps = torch.load(ref/'bridge.pt', map_location='cuda', weights_only=True) if role == 'CA' else None
+    rows = read(CACHE/'train.json')
+    if any(set(row) != {'id', 'text'} for row in rows):
+        raise ValueError('Training information leak')
+    random.Random(0).shuffle(rows)
+    student = adapter(load('S0'))
+    models = (load('W0'), load('W+'), student)
+    invalid = blocked(student, c, 'S0')
+    actions = tuple(torch.tensor(c.actions[k], device='cuda') for k in ('W0', 'S0'))
+    opt = torch.optim.AdamW((p for p in student.parameters() if p.requires_grad), lr=1e-5,
+                            betas=(.9, .95), weight_decay=.01)
+    ledger = restore(path, student, opt, sha, role)
+    try:
+        while True:
+            stop()
+            for mark in (25, 50, 75):
+                if ledger['tokens'] >= BUDGET*mark//100 and mark not in ledger['marks']:
+                    save(path, student, opt, ledger)
+                    evaluate(path/f'dev_{mark}', student, c.tok['S0'], invalid, curve=True)
+                    ledger['marks'].append(mark)
+                    save(path, student, opt, ledger)
+            remaining = BUDGET-ledger['tokens']
+            if remaining < 32:
+                break
+            start = time.monotonic()
+            step = ledger['step']
+            group = [rows[(8*step+j) % len(rows)] for j in range(8)]
+            pairs = [paired(c, row['text']) for row in group for _ in range(4)]
+            ys = generate(student, c.tok['S0'], [s[0] for s, _ in pairs], invalid,
+                          min(2048, remaining//32), seeded(f'train-{step}'))
+            samples = [(s, w, y) for (s, w), y in zip(pairs, ys, strict=True)]
+            metrics = update(models, c, samples, actions, role, maps, weight, ledger, opt)
+            ledger['step'] += 1
+            ledger['tokens'] += sum(map(len, ys))
+            ledger['seconds'] += time.monotonic()-start
+            metrics.update(ledger, tok_s=ledger['tokens']/ledger['seconds'],
+                           max_bytes=torch.cuda.max_memory_allocated(), ids=[r['id'] for r in group])
+            log(**metrics)
+            atomic(path/'updates'/f'{step:06d}.json', metrics)
+            if ledger['step'] % 8 == 0:
+                save(path, student, opt, ledger)
+    except InterruptedError:
+        save(path, student, opt, ledger)
+        raise
+    save(path, student, opt, ledger)
+    del models, opt, maps
+    torch.cuda.empty_cache()
+    evaluate(path/'final', student, c.tok['S0'], invalid)
+    atomic(path/'complete.json', ledger)
+
+
+def execute(role, sha):
+    path = RUN/role
+    path.mkdir(exist_ok=True)
+    c = contract()
+    if role == 'calib_ref':
+        references(path, c, sha)
+    else:
+        train(path, c, role, sha)

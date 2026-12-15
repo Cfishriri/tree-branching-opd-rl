@@ -1,0 +1,120 @@
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+import torch
+from transformers import Qwen2Config, Qwen2ForCausalLM, Qwen3Config, Qwen3ForCausalLM
+from peft import get_peft_model_state_dict
+
+from scripts.w2s_delta_queue import Queue, simulate, title
+from w2s.w2s_delta.common import JOBS, atomic, read, stop
+from w2s.w2s_delta.engine import adapter, save, restore, update
+from w2s.w2s_delta.evaluation import generate
+from w2s.w2s_delta.objective import bridge, losses, output, relational, states, vector, unit
+from w2s.w2s_delta.report import report
+from w2s.w2s_delta.tokens import contract, paired, prompt
+
+
+def test_real_token_bytes():
+    folder = Path('tmp/wdelta_fixtures')
+    if not folder.exists():
+        pytest.skip('requires public tokenizer fixtures')
+    c = contract({'S0':folder/'S0', 'W0':folder/'W0', 'W+':folder/'W0'})
+    assert c.info['coverage'] == 1 and c.info['byte_tokens'] == 151643
+    assert c.translate([151667, 151668, 151645]) == [151648,151649,151643]
+    with pytest.raises(ValueError):
+        c.translate([151643])
+    words = '中文数学 α + β = 7.\n'
+    x = c.tok['S0'].encode(words, add_special_tokens=False)
+    for i in range(len(x)+1):
+        assert c.translate(x[:i]) == c.translate(x)[:i]
+    assert c.tok['W0'].decode(c.translate(x)) == words
+    p, q = paired(c, words.strip())
+    assert len(p[1]) == len(q[1]) and len(p[1]) > 0
+    assert all(t.decode(prompt(t, words.strip())[0]).count('<think>') == 1 for t in c.tok.values())
+
+
+def test_zero_and_direction():
+    torch.manual_seed(1)
+    x,z = torch.randn(2, 11, 16)
+    eye = torch.eye(16)
+    assert vector([x,x,z,z], (eye,eye)) == relational([x,x,z,z],3) == 0
+    assert torch.allclose(vector([x,z,x,x], (eye,eye)), (unit(x)-unit(z)).square().sum(1).mean())
+    assert relational([x,z,x,z],3) == 0 < relational([x,z,z,x],3)
+    assert relational([x,z,x,z.roll(2,0)],3) > 0
+    head = torch.randn(32,16)
+    d, r, kl, used = output((x,x,z,z),(head,head,head), (torch.arange(32),)*2,1., True, 4)
+    assert d == r == kl == 0 and used == 2
+
+
+def tiny():
+    torch.set_num_threads(2)
+    torch.manual_seed(0)
+    def model(is_student):
+        cfg, cls = (Qwen3Config,Qwen3ForCausalLM) if is_student else (Qwen2Config,Qwen2ForCausalLM)
+        size = 24 if is_student else 16
+        return cls(cfg(vocab_size=64, hidden_size=size, num_attention_heads=2, num_key_value_heads=1,
+                       head_dim=size//2, num_hidden_layers=4, intermediate_size=48,
+                       bos_token_id=1,eos_token_id=2,pad_token_id=0)).eval().requires_grad_(False)
+    models = (model(False),model(False),adapter(model(True), rank=4))
+    maps = [bridge(torch.randn(48,16),torch.randn(48,24),8) for _ in range(3)]
+    samples = [(([1,3,4],[1]),([1,4],[1]),[8,9,7,2]), (([1,6],[1]),([1,7],[1]),[7,5,2])]
+    return models, SimpleNamespace(translate=list), samples, (torch.arange(64),)*2, maps
+
+
+def test_real_backprop_and_causality():
+    models,c,samples,actions,maps = tiny()
+    student = models[-1]
+    d,a,b,_ = losses(models,c,samples,actions,1.,'calib_ref',maps)
+    for loss in (a,b,d):
+        params = [p for p in student.parameters() if p.requires_grad]
+        grads = torch.autograd.grad(loss,params,retain_graph=True,allow_unused=True)
+        assert sum(g.norm() for g in grads if g is not None) > 0
+    with torch.no_grad():
+        x, y = states(student, [samples[0][0]]*2, [[3,4,5,6],[3,4,7,8]])
+        torch.testing.assert_close(x[0][:3],y[0][:3])
+        assert not torch.equal(x[0][3],y[0][3])
+    out = generate(student,SimpleNamespace(pad_token_id=0,eos_token_id=2),[[1,4],[1]],[],3,41)
+    assert len(out) == 2 and all(0 < len(row) <= 3 for row in out)
+
+
+def test_same_update_and_recovery(tmp_path):
+    results = []
+    for role in ('D','CR','CA','J'):
+        models,c,samples,actions,maps = tiny()
+        model = models[-1]
+        opt = torch.optim.AdamW((p for p in model.parameters() if p.requires_grad))
+        ledger = restore(tmp_path,model,opt,'commit',role)
+        stats = update(models,c,samples,actions,role,maps,float(role == 'CA'),ledger,opt)
+        assert stats['grad'] > 0
+        results.append(get_peft_model_state_dict(model))
+    for k in results[0]:
+        assert torch.equal(results[0][k],results[1][k])
+    save(tmp_path,model,opt,ledger)
+    new = tiny()[0][-1]
+    other = torch.optim.AdamW((p for p in new.parameters() if p.requires_grad))
+    assert restore(tmp_path,new,other,'commit',role) == ledger
+    assert len(other.state) == len(opt.state) > 0
+    assert all(torch.equal(v,results[-1][k]) for k,v in get_peft_model_state_dict(new).items())
+
+
+def test_queue_and_stop(tmp_path):
+    assert simulate()['state'] == 'DONE'
+    assert all('_end_' not in title(k) for k in JOBS)
+    rows = iter([dict(uuid='a',used=0,pids=[4]),dict(uuid='b',used=0,pids=[]),dict(uuid='b',used=0,pids=[7])])
+    closed = []
+    q = Queue([0,1],lambda _:next(rows),lambda *_:pytest.fail('busy GPU'),lambda _:True,lambda u:u,closed.append)
+    q.tick()
+    assert closed == ['b'] and q.tick(True) and q.state['state']=='STOPPED'
+    (tmp_path/'STOP').touch()
+    with pytest.raises(InterruptedError):
+        stop(tmp_path)
+
+
+def test_partial_report(tmp_path):
+    panels = {k:dict(scores={'a':1.,'b':0.},pass1=.5) for k in ('dev','math500','aime24','aime25','human')}
+    for key in ('S0','W+','W0'):
+        atomic(tmp_path/'calib_ref'/key/'scores.json', panels)
+    report(tmp_path,dict(state='RUNNING',sha='1',jobs={'calib_ref':dict(state='DONE')}))
+    assert read(tmp_path/'report.json')['paired']['W+ vs W0']['dev']['pp'] == 0
+    assert (tmp_path/'report.md').is_file() and not list(tmp_path.rglob('*.part'))
