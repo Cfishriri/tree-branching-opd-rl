@@ -88,7 +88,7 @@ def calibrate(models, c, actions, samples):
     norms = []
     for i in range(8):
         stop()
-        d, a, b, _ = losses(models, c, samples[i*32:i*32+2], actions, 1., 'calib_ref', maps)
+        d, a, b, _ = losses(models, c, samples[i*32:i*32+2], actions, 1., 'bridge_calib', maps)
         norms.append([gradnorm(x, params) for x in (d, a, b)])
         del d, a, b
     med = list(map(statistics.median, zip(*norms)))
@@ -100,17 +100,8 @@ def calibrate(models, c, actions, samples):
     return maps, dict(weights=weights, norms=norms, median=med)
 
 
-def references(path, c, sha):
-    models = []
-    scores = {}
-    for key in MODELS:
-        stop()
-        model = load(key)
-        models.append(model)
-        scores[key] = evaluate(path/key, model, c.tok[key], blocked(model, c, key))
-    order = [scores[k]['dev']['pass1'] for k in MODELS]
-    if not order[0] < order[1] < order[2]:
-        log(level='WARNING', code='development_order', pass1=order)
+def bridge_calib(path, c, sha):
+    model = load('S0')
     rows = read(CACHE/'calib.json')
     samples = []
     seconds = 0.
@@ -126,11 +117,11 @@ def references(path, c, sha):
         raw = read(file)
         seconds += raw['seconds']
         samples.extend((s, w, y) for (s, w), y in zip(pairs, raw['outputs'], strict=True))
-    models[-1] = adapter(model)
+    models = (load('W0'), load('W+'), adapter(model))
     actions = tuple(torch.tensor(c.actions[k], device='cuda') for k in ('W0', 'S0'))
     maps, stats = calibrate(models, c, actions, samples)
     atomic(path/'bridge.pt', maps)
-    stats.update(sha=sha, generation_tok_s=sum(len(y) for _, _, y in samples)/seconds, dev=order)
+    stats.update(sha=sha, generation_tok_s=sum(len(y) for _, _, y in samples)/seconds)
     atomic(path/'complete.json', stats)
 
 
@@ -187,13 +178,19 @@ def update(models, c, samples, actions, role, maps, weight, ledger, opt):
                 **diagnostic)
 
 
-def train(path, c, role, sha):
-    ref = RUN/'calib_ref'
+def calibration_for(role, sha):
+    if role in ('D', 'J'):
+        return 0., None
+    ref = RUN/'bridge_calib'
     stats = read(ref/'complete.json')
     if stats['sha'] != sha:
         raise ValueError('Wrong calibration release')
-    weight = stats['weights'].get(role, 0.)
     maps = torch.load(ref/'bridge.pt', map_location='cuda', weights_only=True) if role == 'CA' else None
+    return stats['weights'][role], maps
+
+
+def train(path, c, role, sha):
+    weight, maps = calibration_for(role, sha)
     rows = read(CACHE/'train.json')
     if any(set(row) != {'id', 'text'} for row in rows):
         raise ValueError('Training information leak')
@@ -251,7 +248,12 @@ def execute(role, sha):
     path = RUN/role
     path.mkdir(exist_ok=True)
     c = contract()
-    if role == 'calib_ref':
-        references(path, c, sha)
+    if role == 'bridge_calib':
+        bridge_calib(path, c, sha)
+    elif role.startswith('ref_'):
+        key = role[4:]
+        model = load(key)
+        evaluate(RUN/'ref_scores'/key, model, c.tok[key], blocked(model, c, key))
+        atomic(path/'complete.json', dict(sha=sha, model=key))
     else:
         train(path, c, role, sha)

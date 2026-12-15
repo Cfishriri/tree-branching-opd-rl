@@ -144,7 +144,7 @@ def losses(models, contract, samples, actions, alpha, role, maps=None, diagnosti
     w, plus, student = models
     ps, pw, ys = zip(*samples)
     yw = [contract.translate(y) for y in ys]
-    hidden = role in ('CA', 'CR', 'calib_ref')
+    hidden = role in ('CA', 'CR', 'bridge_calib')
     tags = getattr(contract, 'info', {}).get('think_close_eos', {})
     wc, sc = tags.get('W0', ()), tags.get('S0', ())
     with torch.no_grad():
@@ -157,9 +157,9 @@ def losses(models, contract, samples, actions, alpha, role, maps=None, diagnosti
     scores, la, lb = [], [], []
     for rows in zip(ws, after, ref, live):
         scores.append(output([r[0] for r in rows], heads, actions, alpha, role == 'J'))
-        if role in ('CA', 'calib_ref'):
+        if role in ('CA', 'bridge_calib'):
             la.extend(vector(inputs, p) for inputs, p in zip(zip(*(r[1] for r in rows)), maps))
-        if role in ('CR', 'calib_ref'):
+        if role in ('CR', 'bridge_calib'):
             lb.extend(relational(inputs, rows[-1][3], diagnostics) for inputs in zip(*(r[2] for r in rows)))
     d, reward, kl, used = (torch.stack(x).mean() for x in zip(*scores))
     return d, torch.stack(la).mean() if la else None, torch.stack(lb).mean() if lb else None, (reward, kl, used)

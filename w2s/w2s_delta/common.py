@@ -5,11 +5,12 @@ from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
 ROOT = Path('/root/data2/w2s_mvp')
-NAME = 'w2s_delta_v1_20261215_r01'
+NAME = 'w2s_delta_v1_20261215_r02'
 CACHE = ROOT/'cache/w2s_delta_v1'
 RUN = ROOT/'runs'/NAME
 TMP = ROOT/'tmp'/NAME
-JOBS = ('calib_ref', 'D', 'CR', 'CA', 'J')
+ARMS = ('D', 'CR', 'CA', 'J')
+JOBS = ('bridge_calib', *ARMS, 'ref_W0', 'ref_W+', 'ref_S0')
 BUDGET = 6_291_456
 MODELS = {'W0': Path('/public/huggingface-models/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B'),
           'W+': CACHE/'JustRL', 'S0': Path('/public/huggingface-models/Qwen/Qwen3-4B')}

@@ -18,7 +18,7 @@ GPUS = (0, 1, 2, 3)
 
 
 def title(job):
-    return 'w2s_'+('calib' if job == 'calib_ref' else job)
+    return 'w2s_'+('bridge' if job == 'bridge_calib' else job.replace('+', 'p'))
 
 
 def set_title(name):
@@ -107,15 +107,19 @@ class Queue:
                     msg = dict(level='WARNING', code='foreign_compute_pid', gpu=gpu, pid=pid, job=job)
                     self.state['warnings'].append(msg)
                     log(**msg)
-        dep = jobs.get('calib_ref', {}).get('state')
-        blocked = dep in ('FAILED', 'STOPPED')
+        dep = jobs.get('bridge_calib', {}).get('state')
+        if dep == 'FAILED':
+            for job in ('CR', 'CA'):
+                if job in self.pending:
+                    self.pending.remove(job)
+                    jobs[job] = dict(state='BLOCKED', error='bridge_calib failed', retry=False)
+        ready = [j for j in self.pending if j not in ('CR', 'CA') or dep == 'DONE']
         # Hand off on the already-leased GPU before looking for a new one.
         for gpu in sorted(self.gpus, key=lambda g: g not in self.held):
-            if gpu in self.running or stop or blocked or not self.pending:
-                continue
-            job = self.pending[0]
-            if job != 'calib_ref' and dep != 'DONE':
+            if stop or not ready:
                 break
+            if gpu in self.running:
+                continue
             if gpu not in self.held:
                 before = self.snapshot(gpu)
                 if not idle(before):
@@ -129,25 +133,23 @@ class Queue:
             if after['uuid'] != uuid:
                 raise ValueError('Admission UUID mismatch')
             if not idle(after):
-                self.close(gpu)
                 continue
-            self.pending.pop(0)
+            job = ready.pop(0)
+            self.pending.remove(job)
             jobs[job] = dict(gpu=gpu, uuid=uuid, started=now(), title=title(job), retry=False)
             try:
                 child = self.start(job, gpu, uuid, fd)
             except OSError as exc:
                 jobs[job].update(state='FAILED', error=str(exc))
-                if job == 'calib_ref':
-                    blocked = True
                 continue
             self.running[gpu] = job, child
             jobs[job].update(state='RUNNING', pid=child.pid)
         for gpu in list(self.held):
-            if gpu not in self.running and (stop or blocked or not self.pending):
+            if gpu not in self.running:
                 self.close(gpu)
                 break
         self.state.update(at=now(), held=list(self.held))
-        if not self.running and not self.held and (stop or blocked or not self.pending):
+        if not self.running and not self.held and (stop or not self.pending):
             failed = any(j['state'] == 'FAILED' for j in jobs.values())
             self.state['state'] = 'STOPPED' if stop else ('FAILED' if failed else 'DONE')
             return True
@@ -166,28 +168,38 @@ def simulate():
     closed = []
     q = Queue(GPUS, rows.__getitem__, lambda *_: Child(), lambda _: True, lambda x: x, closed.append)
     q.tick()
-    assert list(q.running) == [0] and q.running[0][0] == 'calib_ref'
-    q.running[0][1].code = 0
-    q.tick()
-    assert [x[0] for x in q.running.values()] == list(JOBS[1:]) and not closed
-    rows[0]['pids'] = [19, 21]
+    first = [job for job, _ in q.running.values()]
+    assert first == ['bridge_calib', 'D', 'J', 'ref_W0']
+    rows[1]['pids'] = [19, 21]
     q.tick()
     q.tick()
     assert len(q.state['warnings']) == 1 and len(q.running) == 4
+    rows[1]['pids'] = []
+    q.running[0][1].code = q.running[1][1].code = 0
+    q.tick()
+    assert (q.running[0][0], q.running[1][0]) == ('CR', 'CA') and not closed
+    q.running[2][1].code = q.running[3][1].code = 0
+    q.tick()
+    assert (q.running[2][0], q.running[3][0]) == ('ref_W+', 'ref_S0') and not closed
     for _, child in q.running.values():
         child.code = 0
-    for _ in GPUS:
+    for i in GPUS:
         q.tick()
+        assert len(closed) == i+1
     assert len(closed) == 4 and q.state['state'] == 'DONE'
-    return dict(state='DONE', order=list(q.state['jobs']), warnings=1, leases=len(closed))
+    return dict(state='DONE', order=list(q.state['jobs']), first_wave=first, warnings=1, leases=len(closed))
 
 
 def valid(job, sha):
     path = RUN/job
-    files = (['bridge.pt', 'W0/scores.json', 'W+/scores.json', 'S0/scores.json']
-             if job == 'calib_ref' else ['latest.pt', 'final/scores.json'])
+    if job == 'bridge_calib':
+        files = [path/'bridge.pt']
+    elif job.startswith('ref_'):
+        files = [RUN/'ref_scores'/job[4:]/'scores.json']
+    else:
+        files = [path/'latest.pt', path/'final/scores.json']
     return ((path/'complete.json').is_file() and read(path/'complete.json')['sha'] == sha
-            and all((path/f).is_file() for f in files))
+            and all(f.is_file() for f in files))
 
 
 def supervise(nv, cfg, args):

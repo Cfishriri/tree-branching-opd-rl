@@ -1,6 +1,6 @@
 import numpy as np
 
-from .common import JOBS, atomic, now, read
+from .common import ARMS, MODELS, atomic, now, read
 
 
 def paired(a, b):
@@ -15,30 +15,30 @@ def paired(a, b):
 
 def report(run, state):
     panels, comparisons, curves = {}, {}, {}
-    for job in JOBS:
+    for key in MODELS:
+        scores = run/'ref_scores'/key/'scores.json'
+        if scores.is_file():
+            panels[key] = read(scores)
+    for job in ARMS:
         if state['jobs'].get(job, {}).get('state') != 'DONE':
             continue
-        if job == 'calib_ref':
-            for key in ('W0', 'W+', 'S0'):
-                panels[key] = read(run/job/key/'scores.json')
-        else:
-            panels[job] = read(run/job/'final/scores.json')
-            curves[job] = {str(mark): read(run/job/f'dev_{mark}/scores.json')['dev']['pass1']
-                           for mark in (25, 50, 75)}
-    for left, right in [('W+', 'W0'), ('S0', 'W+')] + [(j, base) for j in JOBS[1:] for base in ('D', 'S0') if j != base]:
+        panels[job] = read(run/job/'final/scores.json')
+        curves[job] = {str(mark): read(run/job/f'dev_{mark}/scores.json')['dev']['pass1']
+                       for mark in (25, 50, 75)}
+    for left, right in [('W+', 'W0'), ('S0', 'W+')] + [(j, base) for j in ARMS for base in ('D', 'S0') if j != base]:
         if left in panels and right in panels:
             comparisons[left+' vs '+right] = {k: paired(row['scores'], panels[right][k]['scores'])
                                              for k, row in panels[left].items()}
     scores = {j: {k: obj['pass1'] for k, obj in rows.items()} for j, rows in panels.items()}
     summary = dict(at=now(), state=state['state'], sha=state['sha'], jobs=state['jobs'], pass1=scores,
                    dev_curves=curves, paired=comparisons, seed=0, code='HumanEval standard 164, not EvalPlus')
-    if 'W+' in panels:
+    if MODELS.keys() <= panels.keys():
         summary['strict_w2s_dev'] = all(comparisons[k]['dev']['ci95_pp'][0] > 0
                                         for k in ('W+ vs W0', 'S0 vs W+'))
         if not summary['strict_w2s_dev']:
             summary['warnings'] = [dict(level='WARNING', code='strict_order_not_established')]
     atomic(run/'report.json', summary)
-    text = ['# W2S Delta r01 | '+state['state'], '', 'Exploratory seed 0. Standard HumanEval, not EvalPlus.',
+    text = ['# W2S Delta r02 | '+state['state'], '', 'Exploratory seed 0. Standard HumanEval, not EvalPlus.',
             '', '|Model|Dev|MATH-500|AIME24|AIME25|HumanEval|', '|---|---:|---:|---:|---:|---:|']
     for j, row in scores.items():
         text.append('|'+j+'|'+''.join(f'{row[k]:.2%}|' for k in ('dev','math500','aime24','aime25','human')))

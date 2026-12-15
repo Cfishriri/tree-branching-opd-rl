@@ -7,6 +7,7 @@ from transformers import Qwen2Config, Qwen2ForCausalLM, Qwen3Config, Qwen3ForCau
 from peft import get_peft_model_state_dict
 
 from scripts.w2s_delta_queue import Queue, simulate, title
+from w2s.w2s_delta import engine, evaluation
 from w2s.w2s_delta.assets import Exclusions, key
 from w2s.w2s_delta.common import JOBS, atomic, read, stop
 from w2s.w2s_delta.engine import adapter, save, restore, update
@@ -75,7 +76,7 @@ def tiny():
 def test_real_backprop_and_causality():
     models,c,samples,actions,maps = tiny()
     student = models[-1]
-    d,a,b,_ = losses(models,c,samples,actions,1.,'calib_ref',maps)
+    d,a,b,_ = losses(models,c,samples,actions,1.,'bridge_calib',maps)
     for loss in (a,b,d):
         params = [p for p in student.parameters() if p.requires_grad]
         grads = torch.autograd.grad(loss,params,retain_graph=True,allow_unused=True)
@@ -96,7 +97,7 @@ def test_latent_excludes_markers_but_output_trains_eos():
     assert len(short[0]) == 4 and len(short[1][0]) == 1 and len(short[2][0]) == 2
     assert len(only[0]) == 1 and len(only[1][0]) == 0 and len(only[2][0]) == 1
     one = [(samples[0][0], samples[0][1], [2])]
-    d,a,b,_ = losses(models,c,one,actions,1.,'calib_ref',maps)
+    d,a,b,_ = losses(models,c,one,actions,1.,'bridge_calib',maps)
     assert a.item() == b.item() == 0 and torch.isfinite(d)
 
 
@@ -126,8 +127,11 @@ def test_same_update_and_recovery(tmp_path):
 
 
 def test_queue_and_stop(tmp_path):
-    assert simulate()['state'] == 'DONE'
-    assert all('_end_' not in title(k) for k in JOBS)
+    sim = simulate()
+    assert sim['state'] == 'DONE' and sim['first_wave'] == ['bridge_calib', 'D', 'J', 'ref_W0']
+    assert JOBS == ('bridge_calib','D','CR','CA','J','ref_W0','ref_W+','ref_S0')
+    assert all('_end_' not in title(k) and len(title(k).encode()) <= 15 for k in (*JOBS,'queue'))
+    assert title('ref_W+') == 'w2s_ref_Wp' and title('bridge_calib') == 'w2s_bridge'
     rows = iter([dict(uuid='a',used=0,pids=[4]),dict(uuid='b',used=0,pids=[]),dict(uuid='b',used=0,pids=[7])])
     closed = []
     q = Queue([0,1],lambda _:next(rows),lambda *_:pytest.fail('busy GPU'),lambda _:True,lambda u:u,closed.append)
@@ -138,11 +142,56 @@ def test_queue_and_stop(tmp_path):
         stop(tmp_path)
 
 
+def test_failed_bridge_only_blocks_latent():
+    launched = []
+    def start(job, *_):
+        launched.append(job)
+        return SimpleNamespace(pid=19, poll=lambda: int(job == 'bridge_calib'))
+    q = Queue([1],lambda _:dict(uuid='a',used=0,pids=[]),start,lambda _:True,lambda u:u,lambda _:None)
+    for _ in range(7):
+        q.tick()
+    assert launched == ['bridge_calib','D','J','ref_W0','ref_W+','ref_S0']
+    assert q.state['state'] == 'FAILED' and not q.pending and not q.held
+    assert all(q.state['jobs'][j]['state'] == 'BLOCKED' for j in ('CR','CA'))
+
+
+def test_calibration_dependencies(tmp_path, monkeypatch):
+    monkeypatch.setattr(engine, 'RUN', tmp_path)
+    for role in ('D', 'J'):
+        assert engine.calibration_for(role, 'sha') == (0., None)
+    p = tmp_path/'bridge_calib'
+    atomic(p/'complete.json', dict(sha='sha', weights=dict(CR=2., CA=3.)))
+    assert engine.calibration_for('CR','sha') == (2., None)
+    with pytest.raises(ValueError, match='Wrong calibration'):
+        engine.calibration_for('CA','other')
+    monkeypatch.setattr(torch,'load',lambda path, **kw: path)
+    assert engine.calibration_for('CA','sha') == (3., p/'bridge.pt')
+
+
+def test_reuse_w0_batch(tmp_path, monkeypatch):
+    monkeypatch.setattr(evaluation, 'CACHE', tmp_path)
+    monkeypatch.setattr(evaluation, 'PANELS', {'dev':(8192,1)})
+    path = tmp_path/'ref_scores/W0'
+    atomic(tmp_path/'dev.json', [dict(id=i) for i in range(16)])
+    atomic(path/'dev-0-0.json', [dict(id=i, correct=True, tokens=3, truncated=False) for i in range(16)])
+    scores = evaluation.evaluate(path, None, None, [])
+    assert scores['dev']['pass1'] == 1 and (path/'scores.json').is_file()
+
+
 def test_partial_report(tmp_path):
     panels = {k:dict(scores={'a':1.,'b':0.},pass1=.5) for k in ('dev','math500','aime24','aime25','human')}
-    for model_key in ('S0','W+','W0'):
-        atomic(tmp_path/'calib_ref'/model_key/'scores.json', panels)
-    report(tmp_path,dict(state='RUNNING',sha='1',jobs={'calib_ref':dict(state='DONE')}))
+    jobs = {j:dict(state='DONE') for j in ('D','CR','CA')}
+    state = dict(state='RUNNING',sha='1',jobs=jobs)
+    for job in jobs:
+        atomic(tmp_path/job/'final/scores.json', panels)
+        for mark in (25,50,75):
+            atomic(tmp_path/job/f'dev_{mark}/scores.json', panels)
+    report(tmp_path,state)
+    summary = read(tmp_path/'report.json')
+    assert set(summary['paired']) == {'CR vs D','CA vs D'} and 'strict_w2s_dev' not in summary
+    for model_key in ('W+','S0','W0'):
+        atomic(tmp_path/'ref_scores'/model_key/'scores.json', panels)
+        report(tmp_path,state)
     assert read(tmp_path/'report.json')['paired']['W+ vs W0']['dev']['pp'] == 0
     assert not read(tmp_path/'report.json')['strict_w2s_dev']
     assert (tmp_path/'report.md').is_file() and not list(tmp_path.rglob('*.part'))
