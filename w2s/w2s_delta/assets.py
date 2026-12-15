@@ -4,6 +4,7 @@ import json
 import os
 import re
 import unicodedata
+from collections import defaultdict
 from pathlib import Path
 
 from .common import CACHE, MODELS, atomic, digest, log
@@ -73,6 +74,31 @@ def key(text):
     return re.sub(r'[\s$\\{}]|(?:left|right|displaystyle|text)(?=\{)', '', s)
 
 
+class Exclusions:
+    """Index the sealed questions only; match cosmetic edits and appended instructions."""
+    def __init__(self):
+        self.index = defaultdict(set)
+        self.grams = {}
+
+    def add(self, s):
+        self.grams[s] = {s[i:i+5] for i in range(max(1, len(s)-4))}
+        for i in range(0, max(1, len(s)-11), 12):
+            self.index[s[i:i+12]].add(s)
+
+    def near(self, s):
+        candidates = set()
+        for i in range(max(1, len(s)-11)):
+            candidates.update(self.index.get(s[i:i+12], ()))
+        if not candidates:
+            return False
+        grams = {s[i:i+5] for i in range(max(1, len(s)-4))}
+        for t in candidates:
+            small = min(len(grams), len(self.grams[t]))
+            if s == t or (small >= 12 and len(grams & self.grams[t]) >= .9*small):
+                return True
+        return False
+
+
 def parts(tok):
     import pyarrow.parquet as pq
     def rows(name):
@@ -86,6 +112,9 @@ def parts(tok):
         tests[name] = [dict(id=f'{name}:{i}', text=(r.get('problem') or r.get('Problem')).strip(),
                             gold=[str(r['Answer'] if 'Answer' in r else r['answer'])]) for i, r in enumerate(source)]
     seen = {key(r['text']) for group in tests.values() for r in group}
+    excluded = Exclusions()
+    for s in seen:
+        excluded.add(s)
     tests['human'] = [dict(id=r['task_id'], text=r['prompt'].rstrip(), tests=r['test'], entry=r['entry_point'])
                       for r in pq.read_table(HE).to_pylist()]
     pool = []
@@ -95,7 +124,7 @@ def parts(tok):
             continue
         text = turns[0]['content'].strip()
         norm = key(text)
-        if not norm or norm in seen or '<|' in text or '<think>' in text or '</think>' in text:
+        if not norm or norm in seen or '<|' in text or '<｜' in text or '<think>' in text or '</think>' in text:
             continue
         gold = row['reward_model']['ground_truth']
         if isinstance(gold, str) and gold.startswith('['):
@@ -116,6 +145,16 @@ def parts(tok):
             lengths = t([r['text'] for r in batch], add_special_tokens=False, return_length=True)['length']
             keep.extend(r for r, n in zip(batch, lengths) if 0 < n <= 1024-overhead)
         pool = keep
+    accepted = []
+    for row in pool:
+        norm = key(row['text'])
+        if excluded.near(norm):
+            continue
+        if len(accepted) < 512:
+            excluded.add(norm)
+        accepted.append(row)
+    log(near_duplicates_removed=len(pool)-len(accepted))
+    pool = accepted
     tests['dev'] = pool[256:512]
     if [len(x) for x in tests.values()] != [500, 30, 30, 164, 256] or len(pool) < 544:
         raise ValueError('Dataset cardinality mismatch')

@@ -23,12 +23,16 @@ def bridge(w, s, rank=256):
 
 
 def vector(states, maps):
+    if not len(states[-1]):
+        return states[-1].sum().float()
     w, plus, s, student = (unit(t) for t in states)
     fw, fs = maps
     return ((student-s) @ fs - (plus-w) @ fw).square().sum(-1).mean()
 
 
 def relational(states, anchors):
+    if len(states[-1]) == anchors:
+        return states[-1].sum().float()*0
     def gram(x):
         z = unit(x)
         return z[anchors:] @ z.T
@@ -93,7 +97,7 @@ def backbone(model):
     return model.get_base_model() if hasattr(model, 'get_base_model') else model
 
 
-def states(model, prompts, responses, hidden=True):
+def states(model, prompts, responses, hidden=True, controls=()):
     base = backbone(model)
     seq = [p[0]+y for p, y in zip(prompts, responses)]
     width = max(map(len, seq))
@@ -119,9 +123,9 @@ def states(model, prompts, responses, hidden=True):
     for i, ((prompt, anchors), response) in enumerate(zip(prompts, responses)):
         a, b = len(prompt), len(response)
         # The prediction of response[t] sees only response[:t]. Latent samples are observed prefixes.
-        steps = list(range(31, b-1, 32)) + [b-1]
-        positions = anchors + [a+j for j in steps]
-        result.append((last[i, a-1:a+b-1], [t[i, a:a+b] for t in taps.values()],
+        body = [a+j for j, token in enumerate(response) if token not in controls]
+        positions = anchors + body[31:-1:32] + body[-1:]
+        result.append((last[i, a-1:a+b-1], [t[i, body] for t in taps.values()],
                        [t[i, positions] for t in taps.values()], len(anchors)))
     return result
 
@@ -131,12 +135,14 @@ def losses(models, contract, samples, actions, alpha, role, maps=None):
     ps, pw, ys = zip(*samples)
     yw = [contract.translate(y) for y in ys]
     hidden = role in ('CA', 'CR', 'calib_ref')
+    tags = getattr(contract, 'info', {}).get('think_close_eos', {})
+    wc, sc = tags.get('W0', ()), tags.get('S0', ())
     with torch.no_grad():
-        ws = states(w, pw, yw, hidden)
-        after = states(plus, pw, yw, hidden)
+        ws = states(w, pw, yw, hidden, wc)
+        after = states(plus, pw, yw, hidden, wc)
         with student.disable_adapter():
-            ref = states(student, ps, ys, hidden)
-    live = states(student, ps, ys, hidden)
+            ref = states(student, ps, ys, hidden, sc)
+    live = states(student, ps, ys, hidden, sc)
     heads = tuple(backbone(m).lm_head.weight.detach() for m in models)
     scores, la, lb = [], [], []
     for rows in zip(ws, after, ref, live):

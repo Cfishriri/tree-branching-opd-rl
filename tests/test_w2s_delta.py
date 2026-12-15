@@ -7,12 +7,20 @@ from transformers import Qwen2Config, Qwen2ForCausalLM, Qwen3Config, Qwen3ForCau
 from peft import get_peft_model_state_dict
 
 from scripts.w2s_delta_queue import Queue, simulate, title
+from w2s.w2s_delta.assets import Exclusions, key
 from w2s.w2s_delta.common import JOBS, atomic, read, stop
 from w2s.w2s_delta.engine import adapter, save, restore, update
 from w2s.w2s_delta.evaluation import generate
 from w2s.w2s_delta.objective import bridge, losses, output, relational, states, vector, unit
 from w2s.w2s_delta.report import report
 from w2s.w2s_delta.tokens import contract, paired, prompt
+
+
+def test_heldout_edits():
+    index = Exclusions()
+    index.add(key('1. How many six-digit numbers are there in which all digits are odd?'))
+    assert index.near(key('How many six-digit numbers are there in which all digits are odd? Give only the answer.'))
+    assert not index.near(key('How many ways can two teams draw an even number of cards?'))
 
 
 def test_real_token_bytes():
@@ -78,6 +86,18 @@ def test_real_backprop_and_causality():
     assert len(out) == 2 and all(0 < len(row) <= 3 for row in out)
 
 
+def test_latent_excludes_markers_but_output_trains_eos():
+    models,c,samples,actions,maps = tiny()
+    c.info = {'think_close_eos': {'S0':[3,4,2], 'W0':[3,4,2]}}
+    prompts = [samples[0][0]]*2
+    short, only = states(models[-1], prompts, [[3,7,4,2],[2]], controls=[3,4,2])
+    assert len(short[0]) == 4 and len(short[1][0]) == 1 and len(short[2][0]) == 2
+    assert len(only[0]) == 1 and len(only[1][0]) == 0 and len(only[2][0]) == 1
+    one = [(samples[0][0], samples[0][1], [2])]
+    d,a,b,_ = losses(models,c,one,actions,1.,'calib_ref',maps)
+    assert a.item() == b.item() == 0 and torch.isfinite(d)
+
+
 def test_same_update_and_recovery(tmp_path):
     results = []
     for role in ('D','CR','CA','J'):
@@ -87,6 +107,8 @@ def test_same_update_and_recovery(tmp_path):
         ledger = restore(tmp_path,model,opt,'commit',role)
         stats = update(models,c,samples,actions,role,maps,float(role == 'CA'),ledger,opt)
         assert stats['grad'] > 0
+        if role == 'CA':
+            assert stats['first_microbatch_ratio'] > 0
         results.append(get_peft_model_state_dict(model))
     for k in results[0]:
         assert torch.equal(results[0][k],results[1][k])
@@ -113,8 +135,9 @@ def test_queue_and_stop(tmp_path):
 
 def test_partial_report(tmp_path):
     panels = {k:dict(scores={'a':1.,'b':0.},pass1=.5) for k in ('dev','math500','aime24','aime25','human')}
-    for key in ('S0','W+','W0'):
-        atomic(tmp_path/'calib_ref'/key/'scores.json', panels)
+    for model_key in ('S0','W+','W0'):
+        atomic(tmp_path/'calib_ref'/model_key/'scores.json', panels)
     report(tmp_path,dict(state='RUNNING',sha='1',jobs={'calib_ref':dict(state='DONE')}))
     assert read(tmp_path/'report.json')['paired']['W+ vs W0']['dev']['pp'] == 0
+    assert not read(tmp_path/'report.json')['strict_w2s_dev']
     assert (tmp_path/'report.md').is_file() and not list(tmp_path.rglob('*.part'))

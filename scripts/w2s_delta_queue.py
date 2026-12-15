@@ -269,6 +269,8 @@ def dry_run(cfg):
     assert manifest['tokens'] == c.info
     for file, row in manifest['files'].items():
         assert Path(file).stat().st_size == row['bytes']
+        if Path(file).suffix != '.safetensors':
+            assert digest(Path(file)) == row['sha256']
     for name, n in manifest['counts'].items():
         data = read(CACHE/(name+'.json'))
         assert len(data) == n and n > 0
@@ -277,6 +279,8 @@ def dry_run(cfg):
             paired(c, data[0]['text'])
         if name == 'human':
             assert n == 164 and 'tests' in data[0]
+    ids = [r['id'] for panel in ('train', 'dev', 'calib') for r in read(CACHE/(panel+'.json'))]
+    assert len(set(ids)) == len(ids)
     assert grade(r'\boxed{42}', dict(gold=['42']))[0]
     assert sandbox('assert sum(range(4)) == 6')[0]
     assert not sandbox('assert False')[0]

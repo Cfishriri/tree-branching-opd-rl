@@ -53,6 +53,21 @@ def gradnorm(loss, params):
     return torch.stack([g.float().norm() for g in gs if g is not None]).norm().item()
 
 
+def alignment(d, latent, params, weight):
+    ga, gb = [torch.autograd.grad(loss, params, retain_graph=True, allow_unused=True)
+              for loss in (d, latent)]
+    pairs = [(a.float(), b.float()) for a, b in zip(ga, gb) if a is not None and b is not None]
+    dn, hn, dot = torch.stack([torch.stack([a.square().sum(), b.square().sum(), (a*b).sum()])
+                               for a, b in pairs]).sum(0).tolist()
+    if not all(math.isfinite(x) for x in (dn, hn, dot)):
+        raise FloatingPointError('Nonfinite component gradient')
+    ratio = weight*math.sqrt(hn/dn) if dn else None
+    cosine = dot/math.sqrt(dn*hn) if dn*hn else None
+    if ratio is None or not .25 <= ratio <= 4:
+        log(level='WARNING', code='gradient_balance', ratio=ratio)
+    return dict(first_microbatch_ratio=ratio, first_microbatch_cosine=cosine)
+
+
 def calibrate(models, c, actions, samples):
     w, _, student = models
     features = [([], []) for _ in range(3)]
@@ -60,8 +75,9 @@ def calibrate(models, c, actions, samples):
         for batch in pack(samples):
             stop()
             ps, pw, ys = zip(*batch)
-            weak = states(w, pw, [c.translate(y) for y in ys])
-            strong = states(student, ps, ys)
+            tags = c.info['think_close_eos']
+            weak = states(w, pw, [c.translate(y) for y in ys], controls=tags['W0'])
+            strong = states(student, ps, ys, controls=tags['S0'])
             for a, b in zip(weak, strong):
                 for (xs, zs), x, z in zip(features, a[1], b[1]):
                     idx = torch.linspace(0, len(x)-1, min(32, len(x)), device=x.device).long()
@@ -140,10 +156,13 @@ def update(models, c, samples, actions, role, maps, weight, ledger, opt):
     params = [p for p in models[-1].parameters() if p.requires_grad]
     opt.zero_grad(set_to_none=True)
     stats = actions[0].new_zeros(5, dtype=torch.float32)
-    for batch in pack(samples):
+    diagnostic = {}
+    for index, batch in enumerate(pack(samples)):
         stop()
         d, a, b, (reward, kl, used) = losses(models, c, batch, actions, ledger['alpha'], role, maps)
         hidden = a if a is not None else b
+        if hidden is not None and index == 0 and ledger['step'] % 8 == 0:
+            diagnostic = alignment(d, hidden, params, weight)
         loss = d if hidden is None or not weight else d+weight*hidden
         fraction = len(batch)/len(samples)
         if not torch.isfinite(loss):
@@ -159,7 +178,8 @@ def update(models, c, samples, actions, role, maps, weight, ledger, opt):
     lr = 1e-5*(ratio/.05 if ratio < .05 else .55+.45*math.cos(math.pi*(ratio-.05)/.95))
     opt.param_groups[0]['lr'] = lr
     opt.step()
-    return dict(output=d, hidden=h, weight=weight, reward=r, kl=kl, positions=used, grad=norm, lr=lr)
+    return dict(output=d, hidden=h, weight=weight, reward=r, kl=kl, positions=used, grad=norm, lr=lr,
+                **diagnostic)
 
 
 def train(path, c, role, sha):
@@ -195,7 +215,7 @@ def train(path, c, role, sha):
             start = time.monotonic()
             step = ledger['step']
             group = [rows[(8*step+j) % len(rows)] for j in range(8)]
-            pairs = [paired(c, row['text']) for row in group for _ in range(4)]
+            pairs = [pair for row in group for pair in [paired(c, row['text'])]*4]
             ys = generate(student, c.tok['S0'], [s[0] for s, _ in pairs], invalid,
                           min(2048, remaining//32), seeded(f'train-{step}'))
             samples = [(s, w, y) for (s, w), y in zip(pairs, ys, strict=True)]
@@ -204,7 +224,10 @@ def train(path, c, role, sha):
             ledger['tokens'] += sum(map(len, ys))
             ledger['seconds'] += time.monotonic()-start
             metrics.update(ledger, tok_s=ledger['tokens']/ledger['seconds'],
-                           max_bytes=torch.cuda.max_memory_allocated(), ids=[r['id'] for r in group])
+                           max_bytes=torch.cuda.max_memory_allocated(), ids=[r['id'] for r in group],
+                           eos_count=sum(y[-1] == c.tok['S0'].eos_token_id for y in ys),
+                           generation_lengths=list(map(len, ys)))
+            metrics['remaining_training_hours'] = (BUDGET-ledger['tokens'])/metrics['tok_s']/3600
             log(**metrics)
             atomic(path/'updates'/f'{step:06d}.json', metrics)
             if ledger['step'] % 8 == 0:

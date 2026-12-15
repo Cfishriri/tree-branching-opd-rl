@@ -32,11 +32,18 @@ def report(run, state):
     scores = {j: {k: obj['pass1'] for k, obj in rows.items()} for j, rows in panels.items()}
     summary = dict(at=now(), state=state['state'], sha=state['sha'], jobs=state['jobs'], pass1=scores,
                    dev_curves=curves, paired=comparisons, seed=0, code='HumanEval standard 164, not EvalPlus')
+    if 'W+' in panels:
+        summary['strict_w2s_dev'] = all(comparisons[k]['dev']['ci95_pp'][0] > 0
+                                        for k in ('W+ vs W0', 'S0 vs W+'))
+        if not summary['strict_w2s_dev']:
+            summary['warnings'] = [dict(level='WARNING', code='strict_order_not_established')]
     atomic(run/'report.json', summary)
     text = ['# W2S Delta r01 | '+state['state'], '', 'Exploratory seed 0. Standard HumanEval, not EvalPlus.',
             '', '|Model|Dev|MATH-500|AIME24|AIME25|HumanEval|', '|---|---:|---:|---:|---:|---:|']
     for j, row in scores.items():
         text.append('|'+j+'|'+''.join(f'{row[k]:.2%}|' for k in ('dev','math500','aime24','aime25','human')))
+    if 'strict_w2s_dev' in summary:
+        text += ['', 'Strict W2S development ordering supported: '+str(summary['strict_w2s_dev'])]
     text += ['', 'Paired differences (pp, 95% bootstrap intervals by question):', '']
     for key, groups in comparisons.items():
         text.append('- '+key+': '+', '.join(f"{k} {x['pp']:+.2f} [{x['ci95_pp'][0]:.2f}, {x['ci95_pp'][1]:.2f}]"
