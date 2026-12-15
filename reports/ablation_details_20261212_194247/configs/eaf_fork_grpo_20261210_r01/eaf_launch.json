@@ -1,0 +1,43 @@
+{
+  "release": "eaf_fork_grpo_20261210_r01",
+  "contract": {
+    "model_sha": "23c0c659b98b63a89010b34b4bd338574ef2bcd2ba4734608dbc72d0a83e4d0c",
+    "run_id": "eaf_fork_grpo_20261210_r01",
+    "tokenizer_sha": "9f528fac9990b1ddc7473cc5cab72c255615ddded56e765c91ef0568b32161b6"
+  },
+  "git_commit_sha": "002d2cd26d1c21d9124d6c08420e2f89354ab834",
+  "GIT_COMMIT_SHA": "002d2cd26d1c21d9124d6c08420e2f89354ab834",
+  "frozen_assets": {
+    "student": "/public/huggingface-models/Qwen/Qwen3-8B",
+    "teacher": "/public/huggingface-models/Qwen/Qwen3-32B",
+    "dataset": "/root/data2/w2s_mvp/data/alfworld",
+    "seeds": [
+      20261207
+    ],
+    "eval_batch_size": 32,
+    "train_turns": 35,
+    "eval_turns": 50,
+    "max_new_tokens": 96,
+    "teacher_model_sha": "23c0c659b98b63a89010b34b4bd338574ef2bcd2ba4734608dbc72d0a83e4d0c",
+    "tokenizer_sha": "9f528fac9990b1ddc7473cc5cab72c255615ddded56e765c91ef0568b32161b6"
+  },
+  "r06_sha256": {
+    "lr_decision.json": "b65d14d87890e5d0fbb2c57e18435b727719cd1ada870e620b537fcf305f7b34",
+    "probe_64.json": "b4f1eaf7310b4615ac491e0d9a2382b49fa88e40f5f6be49996de43ea1bb9823",
+    "determinism_check.json": "d5986b8634fad7f567b24ba18e94a8974d535196624a33931ca1ad833b65709b",
+    "gpu1_base/eval_0k.jsonl": "d2f41e21da6f55ffa67d673f7dbed42914229e170ef63238a9c33f85816a4ad3",
+    "smoke_lr_1e4/updates.jsonl": "55372ea1f2926c0bff73554c9c11e43c78d31680d74cb200746f0c7cd737947e",
+    "smoke_lr_1e4/probe_metrics.jsonl": "0dda4998f4f777951810b7b473e243de72cb3744aeada8164cce4f08f2735a44",
+    "smoke_lr_5e5/updates.jsonl": "d1ce65822f0f69975e357f2f7e378ce4f7cad87fd3665fc780cb4de3b0f6b373",
+    "smoke_lr_5e5/probe_metrics.jsonl": "0889d08478b82dd7c8861d1b8e2772a86e9b04793813cb6e56e0a7ece40e7377"
+  },
+  "seeds": [
+    20261207
+  ],
+  "selected_lr": "1e-4",
+  "n_match": 128,
+  "target_forests": 128,
+  "retry": false,
+  "teacher_gpu": 1,
+  "student_gpu": 3
+}

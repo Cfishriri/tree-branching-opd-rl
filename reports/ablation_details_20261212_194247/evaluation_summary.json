@@ -1,0 +1,92 @@
+[
+  {
+    "label": "D_s0@128",
+    "wins": 80,
+    "count": 274,
+    "path": "runs/eaf_fork_grpo_20261210_r01/D_s0/eval_D_s0@128.jsonl"
+  },
+  {
+    "label": "0k",
+    "wins": 92,
+    "count": 274,
+    "path": "runs/eaf_fork_grpo_20261210_r01/gpu1_base/eval_0k.jsonl"
+  },
+  {
+    "label": "0k",
+    "wins": 92,
+    "count": 274,
+    "path": "runs/eaf_nopriv_opsd_20261210_r01/gpu1_base/eval_0k.jsonl"
+  },
+  {
+    "label": "N_s0@128",
+    "wins": 119,
+    "count": 274,
+    "path": "runs/eaf_nopriv_opsd_20261210_r01/N_s0/eval_N_s0@128.jsonl"
+  },
+  {
+    "label": "0k",
+    "wins": 92,
+    "count": 274,
+    "path": "runs/eaf_of_gpu3_20261212_r01/gpu1_base/eval_0k.jsonl"
+  },
+  {
+    "label": "OF_s0@128",
+    "wins": 137,
+    "count": 274,
+    "path": "runs/eaf_of_gpu3_20261212_r01/OF_s0/eval_OF_s0@128.jsonl"
+  },
+  {
+    "label": "0k",
+    "wins": 92,
+    "count": 274,
+    "path": "runs/eaf_opsd_gpu1_20261212_r01/gpu1_base/eval_0k.jsonl"
+  },
+  {
+    "label": "O_s0@128",
+    "wins": 128,
+    "count": 274,
+    "path": "runs/eaf_opsd_gpu1_20261212_r01/O_s0/eval_O_s0@128.jsonl"
+  },
+  {
+    "label": "E_s0@256",
+    "wins": 84,
+    "count": 274,
+    "path": "runs/eaf_p1f_hard_gate_20261212_r01/E_s0_eval256/eval_E_s0@256.jsonl"
+  },
+  {
+    "label": "0k",
+    "wins": 92,
+    "count": 274,
+    "path": "runs/eaf_p1f_hard_gate_20261212_r01/gpu1_base/eval_0k.jsonl"
+  },
+  {
+    "label": "A_s0@128",
+    "wins": 119,
+    "count": 274,
+    "path": "runs/eaf_val_20261210_r07/A_s0/eval_A_s0@128.jsonl"
+  },
+  {
+    "label": "F_s0@128",
+    "wins": 145,
+    "count": 274,
+    "path": "runs/eaf_val_20261210_r07/F_s0/eval_F_s0@128.jsonl"
+  },
+  {
+    "label": "0k",
+    "wins": 92,
+    "count": 274,
+    "path": "runs/eaf_val_20261210_r07/gpu1_base/eval_0k.jsonl"
+  },
+  {
+    "label": "E_s0@128",
+    "wins": 91,
+    "count": 274,
+    "path": "runs/eaf_val_20261210_r07_gpu0_e_s0/E_s0/eval_E_s0@128.jsonl"
+  },
+  {
+    "label": "0k",
+    "wins": 92,
+    "count": 274,
+    "path": "runs/eaf_val_20261210_r07_gpu0_e_s0/gpu1_base/eval_0k.jsonl"
+  }
+]

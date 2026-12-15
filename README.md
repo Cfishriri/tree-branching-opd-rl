@@ -1,53 +1,73 @@
 # 树状分叉采样优化与特权信息蒸馏（Tree-Branching Sampling & Privileged OPD for Agentic RL）
 
-本项目聚焦 **强化学习采样效率与信用分配优化**：在严格对齐学生模型生成 Token 预算的前提下，研究如何利用**树状分叉选点（Tree-Branching Selection）**与**训练期特权信息 / 强教师分布指导（Privileged Information & On-Policy Distillation, OPD）**，显著提升多轮交互智能体与多跳知识检索任务的学习信号密度与最终泛化表现。
+> **【项目状态：已结项 / Concluded & Archived · 2026-12-15】**  
+> 本仓库对应的 **ADOPD / EAF / 特权信息 OPSD 与高信息缺口探测（Epistemic Vcap）** 系列实验已全部完成验证、数据归档与机制复盘，**不再追加新的训练预算**。  
+> 后续 **Weak-to-Strong（W2S + RL 前后 Δ 约束 + 隐空间弱到强在线蒸馏 Latent OPD）** 新阶段研究已迁移至独立新仓库：**[Cfishriri/W2S](https://github.com/Cfishriri/W2S)**。
 
 ---
 
-## 一、核心研究主线与版本演进
+## 一、项目总结与最终实测结果（ADOPD / EAF / OPSD 结项全表）
 
-| 版本 | 核心机制与研究问题 | 验证赛道 | 状态与协议 / 结论 |
-|---|---|---|---|
-| **V1 – V3** | Weak-to-Strong 因果似然差选点与树状分叉采样（GRPO / Random / Entropy / Weak） | 数学推理（GSM8K） | 已完成 MVP 与等预算账本基建 |
-| **V4.1 – V5.1** | 强教师 Logits 指导的树分叉 + Action-only OPD 探索；定位短程交互任务前缀依赖、同胞坍缩（Sibling Collapse）与低剂量梯度稀释（`ERR-001`） | 短程交互环境 | 已归档复盘，见 [ROI 与可行性评估报告](reports/alfworld_disagreement_opd_roi_assessment.md) 与 [ARCHIVE_INDEX](reports/ARCHIVE_INDEX.md) |
-| **MuSiQue-V2** | **去 DAG 化按需反事实树分叉（De-DAG Lazy-Miss Counterfactual Tree-GRPO）**：仅用无序金段落集合，在主干检索漏检处按需采样候选并施加查询正文特权损失（`G1_PR / G3_A / G3_B / G3_C`） | 多跳知识检索（MuSiQue-Ans） | 动态四卡队列推进中，协议见 [MUSIQUE_V2_DEDAG_LAZY_MISS_PROTOCOL](docs/MUSIQUE_V2_DEDAG_LAZY_MISS_PROTOCOL_20261205.md) |
-| **ADOPD-V6** | **纯 Agentic 对数分歧分叉 + 全森林 1:1 梯度配比 Action-OPD**：GPU 0 常驻全量无量化 BF16 `Qwen3-32B` 共享教师服（`memfd` 零近似全词表 FP32 IPC），GPU 1–3 并行跑 `Qwen3-8B` LoRA 严格两臂对照（`ADOPD+GRPO` vs `Root-GRPO`） | 多跳检索（MuSiQue）+ 科学实验（ScienceWorld）+ 交互环境对照 | 四卡高利用运行中（`eval=16 / opt=8 / B=2&8`），协议见 [ADOPD_V6_PROTOCOL](docs/ADOPD_V6_4GPU_BF16_32B_3BENCH_PROTOCOL_20261207.md) |
+本项目围绕“利用训练期特权信息（Privileged Information）与树状分叉 / 在线策略蒸馏（OPD / OPSD）提升多步交互智能体采样效率与泛化能力”开展了完整实证与消融，累计完成 **ALFWorld 12 组对照实验** 与 **高信息缺口探测（Epistemic Vcap）4 组 × 3 种子验证实验**。
 
-> **关键设计原则**
-> 1. **纯可执行载荷掩码**：分歧打分与 OPD/GRPO 损失仅作用于真正改变环境状态的可执行动作/检索查询/终答正文，严格屏蔽 `Thought`、外部观察、格式标签、尾标点与 `EOS`，防止模板噪声劫持分叉选点。
-> 2. **对数平均分歧与全森林送达**：采用有界对称分歧的对数平均 $D_t = \frac{1}{|M_t|}\sum_{j \in M_t}\log(1+\mathrm{JSD}(p_j\|q_j))$ 抑制单 token 尖峰；全森林（含零方差与 `K=0` 森林）施加 Action-OPD，并用逐森林预裁剪 `1:1` LoRA 梯度范数配比配合 Update-8 交付门禁，杜绝安慰剂式稀释。
-> 3. **严格等生成预算与按任务批处理**：所有对照臂严格对齐学生实际生成 Token 数（共享前缀仅计一次），并按题目长度与显存余量前置配置最优盲评/反传/并发 batch，避免默认 `bs=1` 空耗算力。
+### 1. ALFWorld 12 组全量消融终盘（`Qwen3-8B` LoRA, `lr=1e-4`, 固定 274 题确定性盲评：`valid_seen 140` + `valid_unseen 134`）
 
----
+| 实验组（机制说明） | Teacher 形态 | 特权信息 | 预算（森林） | **274 题总胜率** | `seen` (140) | `unseen` (134) | `seen−unseen` | 平均回合 |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| 未训练基座（`0k`） | 无 | — | 0 | `33.58%` (92) | `35.00%` (49) | `32.09%` (43) | `+2.91 pp` | `37.9` |
+| 纯 Root-GRPO（`E@128`） | 无 | — | 128 | `33.21%` (91) | `33.57%` (47) | `32.84%` (44) | `+0.74 pp` | `38.8` |
+| 纯 Root-GRPO 2×（`E@256`） | 无 | — | 256 | `30.66%` (84) | `34.29%` (48) | `26.87%` (36) | `+7.42 pp` | `39.2` |
+| 32B 特权纯分歧选点 + GRPO（`D@128`） | 冻结 32B | 有 | 128 | `29.20%` (80) | `31.43%` (44) | `26.87%` (36) | `+4.56 pp` | `39.1` |
+| 32B 无特权 + 分歧盲分叉 + 反向 OPD（`N@128`） | 冻结 32B | 无 | 128 | `43.43%` (119) | `43.57%` (61) | `43.28%` (58) | `+0.29 pp` | `34.7` |
+| 32B 特权 + 分歧盲分叉 + 反向 OPD（`A@128`） | 冻结 32B | 有 | 128 | `43.43%` (119) | `49.29%` (69) | `37.31%` (50) | `+11.97 pp` | `34.5` |
+| 冻结 8B 特权 OPSD + 分歧盲分叉（`O@128`） | 冻结 8B 自身 | 有 | 128 | `46.72%` (128) | `47.14%` (66) | `46.27%` (62) | `+0.87 pp` | `33.5` |
+| 32B 特权 + 2v2 干预 + 负 Δ 硬清零（`P1F@128`） | 冻结 32B | 有 | 128 | `46.72%` (128) | `47.14%` (66) | `46.27%` (62) | `+0.87 pp` | `32.9` |
+| 冻结 8B 特权 OPSD + 2v2 干预（`OF@128`） | 冻结 8B 自身 | 有 | 128 | `50.00%` (137) | `50.00%` (70) | `50.00%` (67) | `0.00 pp` | `31.7` |
+| 32B 特权 + 2v2 干预 + 对比加权（`F@128`） | 冻结 32B | 有 | 128 | **`52.92%` (145)** | `53.57%` (75) | **`52.24%` (70)** | `+1.33 pp` | `31.6` |
+| 动态 8B 特权 OPSD + 2v2 干预（`dyn_OF`） | 在线 8B 自身 | 有 | 128 → **256** | `56.20%` (154) → **`2.19%` (6)** | `56.43%` → `2.86%` | `55.97%` → `1.49%` | `+0.46 pp` | `28.3` → `49.2` |
+| 动态 8B 特权 OPSD + 根分叉（`dyn_OR`） | 在线 8B 自身 | 有 | 128 → **256** | **`58.39%` (160)** → **`0.36%` (1)** | `58.57%` → `0.00%` | `58.21%` → `0.75%` | `+0.36 pp` | `27.0` → `49.9` |
 
-## 二、仓库结构导航
-
-| 目录 / 文件 | 说明 |
-|---|---|
-| `w2s/adopd_v6/` | **ADOPD-V6 核心实现**：全量 BF16 32B 共享教师服（`teacher.py`）、`memfd` 全词表 FP32 IPC（`ipc.py`）、纯可执行载荷掩码与脱敏（`action.py`）、1:1 梯度配比与微批反传（`optimization.py`）、三基准并行两臂学生（`student.py` / `benchmarks.py`） |
-| `w2s/musique_frontier_pi/` | **MuSiQue-V2 去 DAG 化按需反事实 Tree-GRPO**：BM25 检索、`K_pre=0` 困难面板预选、按需补采与 `G1_PR / G3_A / G3_B / G3_C` 四臂训练与盲评 |
-| `scripts/adopd_v6_chain.py` | 四卡 `ADOPD-V6` 生命周期总控与进程正规命名入口（`adopd-32b-tchr` / `adopd-8b-*`） |
-| `scripts/musique_v2_dynamic_queue.py` | 断点续跑式动态分卡队列（`msqv2-queue` / `msqv2-hard` / `msqv2-g3b / g1pr / g3a / g3c`） |
-| `scripts/scienceworld_rented_a800_2arm.py` | 单卡 80GB 量化教师（NF4 `Qwen3-32B` → `Qwen3-8B`）ScienceWorld 严格两臂独立脚本 |
-| `scripts/sync_git.py` & `scripts/sync_git.ps1` | **实验前带版本号自动同步 GitHub 门禁脚本**（白名单暂存 + 密钥/大文件拦截 + 自动 commit & push） |
-| `tests/` | 各模块极简定向 CPU 单元测试（`< 5s` 校验掩码、账本、IPC、梯度配比与队列恢复） |
-| `docs/` | 冻结实验协议与架构设计文档 |
-| `reports/` | 阶段性归档索引与可行性/算力 ROI 评估报告 |
-| [STATE.md](STATE.md) & [error.md](error.md) | 实盘状态快照与错误防复发档案（静态历史记录，不代表实时运行态） |
+### 2. 高信息缺口探测验证（Epistemic Vcap，4 臂 × 3 Seeds，1,024 题固定盲测）
+- **核心结果（3-Seed 均值）**：离线盲猜上限 `0.5625` / 单表规则 `0.6477` / 贝叶斯上限 `0.7063`；全知动作模仿 `P = 0.5625`（查询率 `0.0%`）、当前执行期望强对照 `A = 0.6456`（曲线 AUC `0.6316`）、可达上限候选 `B = 0.6415`（AUC `0.5799`，`B−A = -0.0041`, 3 种子全负，浪费率 `+1.86 pp, p=0.0062`）、退火 `H = 0.6412`。
+- **OOD 泛化**：三组训练臂在结构化表格均达 `0.731–0.733`（贴平上限 `0.7330`），但在换表述+新价格 OOD 集上集体跌至 `0.551–0.558`（低于盲猜线 `0.5625`）。
 
 ---
 
-## 三、实验代码修改后自动同步 GitHub（带版本号）
+## 二、核心机制诊断与结项原因
 
-每次修改实验代码并通过定向单元测试后、部署上卡前，执行一条命令即可完成**安全扫描（拦截密码/凭据/`>5 MB` 文件）→ 带版本号 Commit → 自动 Push 到远端分支**，并输出精确 `GIT_COMMIT_SHA` 写入远端实验配置：
+1. **纯分歧选点无独立收益**：无 OPD 仅靠 32B 特权分歧选点（`D@128 = 29.20%`）反低于未训练基座，表明分歧度 $\neq$ 反事实分叉价值。
+2. **被动反向 OPD 存在跨尺度特权失配**：32B 特权被动 OPD（`A@128`）出现 `+11.97 pp` 的 `seen−unseen` 落差与严重熵坍塌（`7.61e-6`）；而无特权 32B（`N@128`）与冻结 8B 自教师（`O@128`）均无过拟合落差。
+3. **固定教师下 2v2 教师干预 + 前向 KL + 对比加权增益显著，但换动态自教师后无显著优势且长程双双崩盘**：`F@128` 在固定 32B 下比 `A@128` 净胜 `+26` 题（`unseen +20, p=0.00032`），但换用动态 8B 自教师后，最简根分叉 `dyn_OR@128 (58.39%)` 反超 `dyn_OF@128 (56.20%, p=0.47)`，且两者在 `128 → 256` 森林均发生部署级毁灭性崩盘（`0.36% / 2.19%`）。
+4. **全枚举监督下 `V_cap` 相对 `V_now` 证伪**：尽管 `V_now` 在早期 `upd 138` 确实跌至 `0.0%` 探测，但离线全分支执行监督使其后台先学会读取工具再精准开启探测，最终终点与学习曲线 AUC 全面领先 `V_cap`。
+5. **结项决策**：单智能体特权树分叉 OPSD 赛道在 2026 下半年高度拥挤，综合以上 24 组实测诊断，正式为本项目结项归档，并将研究重心转入新仓库 **[Cfishriri/W2S](https://github.com/Cfishriri/W2S)**。
 
-```powershell
-# PowerShell 快捷命令（参数1：版本号，参数2：变更摘要）
-.\scripts\sync_git.ps1 ADOPD-V6 "修复 ScienceWorld 非确定性重放并提升学生批处理吞吐"
+---
 
-# 或直接调用 Python 脚本（支持 --json 输出给自动化部署脚本读取 SHA）
-python scripts/sync_git.py --version ADOPD-V6 --msg "更新说明" --json
-```
+## 三、最终报告与诊断档案索引
 
-- 仅自动提交白名单代码与文档目录（模型权重、`runs/` 日志、`*.clixml`、`monitor/servers.json` 等敏感与大文件由 `.gitignore` 与 `pre-push` 钩子双重拦截，绝不入库）。
-- 克隆或推送本仓库不会触发任何远程 GPU 任务。
+| 归档报告 / 资产 | 内容说明 |
+| :--- | :--- |
+| [研究进展与实验汇总汇报_20261214.md](reports/研究进展与实验汇总汇报_20261214.md) | **全项目终版汇总**：ALFWorld 12 组 + Epistemic 4 组×3 种子完整机制对照表、学习曲线与数值解读 |
+| [EAF_seed0_validation_report_20261210.md](reports/EAF_seed0_validation_report_20261210.md) & [figures_eaf_seed0_20261210/](reports/figures_eaf_seed0_20261210/) | E / A / F 首轮 274 题配对 McNemar、分任务族明细、机制诊断与 MATLAB/Python 折线图 |
+| [ablation_judgment_and_nextgen_tree_graph_20261212.md](reports/ablation_judgment_and_nextgen_tree_graph_20261212.md) | ADOPD / EAF 消融硬判断与超越普通 MCTS/DAG 的四类结构分析 |
+| [astra_63_ultra_tree_graph_analysis_20261212.md](reports/astra_63_ultra_tree_graph_analysis_20261212.md) | 逐森林账本审计、梯度路径核验与文献对照长报告 |
+| [20261213_dyn_opsd_interruption.md](reports/20261213_dyn_opsd_interruption.md) | 多卡同时释放与外部进程误杀事故复盘（促成单卡错峰交接与外部 PID 仅告警规范） |
+| [ablation_details_20261212_194247/](reports/ablation_details_20261212_194247/) | 各消融臂完整 `updates.jsonl` / `probe_metrics.jsonl` / `eval_*.jsonl` 原始备份 |
+| [EPISTEMIC_VCAP_VALIDATION_PROTOCOL_20261213.md](docs/EPISTEMIC_VCAP_VALIDATION_PROTOCOL_20261213.md) | 高信息缺口四世界探测实验协议与反泄漏验证规范 |
+| [ARCHIVE_INDEX.md](reports/ARCHIVE_INDEX.md) & [alfworld_disagreement_opd_roi_assessment.md](reports/alfworld_disagreement_opd_roi_assessment.md) | 早期 V1–V5.1 与 MuSiQue-V2 历史档案索引 |
+| [STATE.md](STATE.md) & [error.md](error.md) | 历史运行快照与全周期错误防复发档案 |
+
+---
+
+## 四、历史版本演进与仓库目录
+
+| 阶段 | 核心机制 | 验证赛道 | 结项状态 |
+| :--- | :--- | :--- | :--- |
+| **V1 – V3** | Weak-to-Strong 因果似然差选点与树状分叉采样 | 数学推理（GSM8K） | 已归档 |
+| **V4.1 – V5.1** | 强教师 Logits 指导树分叉 + Action-only OPD | 短程交互环境 | 已归档 |
+| **MuSiQue-V2** | 去 DAG 化按需反事实 Tree-GRPO | 多跳检索（MuSiQue-Ans） | 已归档 |
+| **ADOPD-V6 / EAF / OPSD** | 32B/8B 特权教师 + 2v2 教师动作干预 + 动态 OPSD 12 臂消融 | ALFWorld（274 题盲评） | **已结项归档** |
+| **Epistemic Vcap** | 四相容世界可达盲决策价值 `V_cap` vs `V_now`（4 臂×3 种子） | 高信息缺口合成工单（1,024 题） | **已证伪结项** |
+
+- 核心历史代码：`w2s/adopd_v6/`、`w2s/epistemic_vcap/`、`w2s/musique_frontier_pi/`、`scripts/`、`tests/`。
+- **新阶段延续**：Weak-to-Strong（W2S + RL 前后 Δ 约束 + Latent OPD）已独立迁至 **[Cfishriri/W2S](https://github.com/Cfishriri/W2S)**。
