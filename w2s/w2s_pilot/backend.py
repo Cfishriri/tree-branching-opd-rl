@@ -7,7 +7,7 @@ import torch
 
 from w2s.w2s_delta.common import MODELS, atomic, log
 from w2s.w2s_delta.evaluation import grade, seeded
-from .common import ARMS, MERGED, R02, R02_SHA, SEED, stop
+from .common import ARMS, MERGED, R02, R02_SHA, RUN, SEED, stop
 
 
 def weights(arm):
@@ -100,23 +100,23 @@ def compact(row):
 
 
 @contextmanager
-def engine(arm, length):
+def engine(arm, length, *, model=None, run=RUN):
     import vllm
     from w2s.w2s_delta.tokens import contract
     if vllm.__version__ != '0.11.0':
         raise ValueError('Unexpected vLLM version')
-    stop()
-    llm = vllm.LLM(model=str(model_path(arm)), tensor_parallel_size=1, dtype='bfloat16',
+    stop(run)
+    llm = vllm.LLM(model=str(model or model_path(arm)), tensor_parallel_size=1, dtype='bfloat16',
                    gpu_memory_utilization=.88, enable_prefix_caching=True, max_model_len=length,
                    generation_config='vllm', max_num_seqs=128, disable_log_stats=True,
                    seed=SEED, trust_remote_code=False)
-    c = contract()
+    c = contract(dict(MODELS,S0=model)) if model else contract()
     key = arm if arm in MODELS else 'S0'
     tok, allowed = c.tok[key], c.actions[key]
     legal = set(allowed)
 
     def batch(path, rows, requests):
-        stop()
+        stop(run)
         if any(len(r['prompt_token_ids'])+r['cap'] > length for r in requests):
             raise ValueError('Request exceeds context')
         prompts, params = zip(*(inputs(vllm, r, tok, allowed) for r in requests))

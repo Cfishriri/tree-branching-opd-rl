@@ -14,12 +14,13 @@ def request(tok, row, rep, cap, prefix=None):
     return dict(id=row['id'], rep=rep, prompt_token_ids=ids, prefix=prefix or [], cap=cap)
 
 
-def evaluate(path, arm):
+def evaluate(path, arm, *, names=tuple(PANELS), model=None):
     from .backend import engine
     panels = {}
-    with engine(arm,20480) as (generate,c):
+    with engine(arm,20480,model=model,run=path.parent) as (generate,c):
         tok = c.tok[arm if arm in c.tok else 'S0']
-        for panel,(n,cap,reps) in PANELS.items():
+        for panel in names:
+            n,cap,reps = PANELS[panel]
             rows = read(CACHE/(panel+'.json'))
             if len(rows) != n or len({r['id'] for r in rows}) != n:
                 raise ValueError('Panel identities')
@@ -34,12 +35,14 @@ def evaluate(path, arm):
             log(panel=panel, arm=arm, strict=panels[panel]['strict'], legacy=panels[panel]['legacy'])
 
 
-def pilot_c(path, arm):
+def pilot_c(path, arm, *, numbers=range(1,9), model=None):
     from .backend import engine
     table = {r['id']:r for name in ('aime26','hmmt26') for r in read(CACHE/(name+'.json'))}
     summaries = []
-    with engine(arm,36864) as (generate,c):
-        for i,ids in enumerate(read(CACHE/'pilot_c_blocks.json'),1):
+    blocks = read(CACHE/'pilot_c_blocks.json')
+    with engine(arm,36864,model=model,run=path.parent) as (generate,c):
+        for i in numbers:
+            ids = blocks[i-1]
             group = [table[k] for k in ids]
             reqs = [request(c.tok['S0'],r,0,31744) for r in group]
             summaries.extend(generate(path/f'block-{i:02}',group,reqs))
