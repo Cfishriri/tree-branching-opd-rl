@@ -35,7 +35,7 @@ def title(job):
     return 'w2s_'+job.replace('pilot_C_', 'pC_').replace('eval_', 'pv_').replace('queue','pv_queue')
 
 
-def spawn(job,gpu,uuid,fd,supervisor,profile):
+def spawn(job,gpu,uuid,fd,supervisor,profile,*,entry=__file__,process_title=None):
     tmp = profile.TMP/job
     tmp.mkdir(parents=True,exist_ok=True)
     env = dict(os.environ, TMPDIR=str(tmp), TMP=str(tmp), TEMP=str(tmp), CUDA_DEVICE_ORDER='PCI_BUS_ID',
@@ -45,7 +45,7 @@ def spawn(job,gpu,uuid,fd,supervisor,profile):
                TRITON_CACHE_DIR=str(tmp/'triton'), CUDA_CACHE_PATH=str(tmp/'cuda'), XDG_CACHE_HOME=str(tmp/'cache'))
     flags = ['--qwen3-8b'] if profile is qwen8 else []
     with (profile.RUN/(job+'.log')).open('ab') as out:
-        return subprocess.Popen([title(job),'-B','-u',str(Path(__file__).resolve()),*flags,'--worker',job,'--gpu',str(gpu)],
+        return subprocess.Popen([process_title or title(job),'-B','-u',str(Path(entry).resolve()),*flags,'--worker',job,'--gpu',str(gpu)],
                                 executable=sys.executable,stdin=subprocess.DEVNULL,stdout=out,stderr=subprocess.STDOUT,
                                 start_new_session=True,env=env,pass_fds=(fd,supervisor))
 
@@ -242,9 +242,8 @@ def check_visible_uuid(expected):
     log(event='cuda_primary_context_ready',uuid=expected)
 
 
-def worker(nv,job,gpu,stage,sha,profile):
+def admit_worker(nv,gpu,profile):
     import fcntl
-    set_title(title(job))
     uuid = os.environ['PILOT_UUID']
     fd = int(os.environ['PILOT_LEASE'])
     if not os.path.samestat(os.fstat(fd),lockpath(uuid).stat()) or os.environ['CUDA_VISIBLE_DEVICES'] != str(gpu):
@@ -259,6 +258,12 @@ def worker(nv,job,gpu,stage,sha,profile):
         time.sleep(3)
     else:
         raise InterruptedError('STOP')
+    return uuid
+
+
+def worker(nv,job,gpu,stage,sha,profile):
+    set_title(title(job))
+    uuid = admit_worker(nv,gpu,profile)
     if job == 'pilot_B' and not stage:
         os.environ['PILOT_B_GPU'] = os.environ.pop('CUDA_VISIBLE_DEVICES')
         os.environ['CUDA_VISIBLE_DEVICES'] = ''

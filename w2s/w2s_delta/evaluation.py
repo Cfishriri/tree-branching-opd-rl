@@ -8,7 +8,7 @@ import time
 
 import torch
 
-from .common import CACHE, atomic, log, read, stop
+from .common import CACHE, RUN, atomic, log, read, stop
 from .tokens import prompt
 
 PANELS = {'dev': (8192, 1), 'math500': (8192, 1), 'aime24': (15360, 2),
@@ -55,14 +55,14 @@ def seeded(tag):
 
 
 @torch.no_grad()
-def generate(model, tok, ids, invalid, cap, seed, evaluation=False):
+def generate(model, tok, ids, invalid, cap, seed, evaluation=False, run=RUN):
     from transformers import GenerationConfig, StoppingCriteria, StoppingCriteriaList
     class CheckStop(StoppingCriteria):
         def __call__(self, input_ids, scores, **kwargs):
             if input_ids.shape[1] % 64 == 0:
-                stop()
+                stop(run)
             return False
-    stop()
+    stop(run)
     was_training = model.training
     model.eval()
     device = next(model.parameters()).device

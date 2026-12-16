@@ -10,7 +10,7 @@ from transformers import AutoModelForCausalLM
 
 from .common import BUDGET, CACHE, MODELS, RUN, atomic, log, read, stop
 from .evaluation import evaluate, generate, seeded
-from .objective import bridge, losses, states
+from .objective import bridge, losses, mismatch, states
 from .tokens import contract, paired
 
 
@@ -143,29 +143,45 @@ def restore(path, model, opt, sha, role):
     return state
 
 
-def update(models, c, samples, actions, role, maps, weight, ledger, opt):
+def update(models, c, samples, actions, role, maps, weight, ledger, opt, run=RUN):
     params = [p for p in models[-1].parameters() if p.requires_grad]
     opt.zero_grad(set_to_none=True)
     stats = actions[0].new_zeros(5, dtype=torch.float32)
     diagnostic = {}
-    pairs = stats.new_zeros((2, 3)) if role == 'CR' else None
-    for index, batch in enumerate(pack(samples)):
-        stop()
-        d, a, b, (reward, kl, used) = losses(models, c, batch, actions, ledger['alpha'], role, maps, pairs)
+    pairs = stats.new_zeros((2, 3)) if role in ('B','CR','N') else None
+    batches = list(pack(samples))
+    mapped = None
+    if role == 'N':
+        mapped,diagnostic = mismatch(models,c,batches)
+    offset = 0
+    for index, batch in enumerate(batches):
+        stop(run)
+        targets = mapped[offset:offset+len(batch)] if mapped is not None else None
+        offset += len(batch)
+        d, a, b, info = losses(models, c, batch, actions, ledger['alpha'], role, maps, pairs, targets)
         hidden = a if a is not None else b
-        if hidden is not None and index == 0 and ledger['step'] % 8 == 0:
-            diagnostic = alignment(d, hidden, params, weight)
-        loss = d if hidden is None or not weight else d+weight*hidden
+        if d is not None and hidden is not None and index == 0 and (role == 'N' or ledger['step'] % 8 == 0):
+            diagnostic.update(alignment(d, hidden, params, weight))
+        loss = hidden if d is None else (d if hidden is None or not weight else d+weight*hidden)
         fraction = len(batch)/len(samples)
         if not torch.isfinite(loss):
             raise FloatingPointError('Nonfinite objective')
         (loss*fraction).backward()
-        stats += torch.stack([d.detach(), hidden.detach() if hidden is not None else d.new_zeros(()),
-                              reward, kl, used])*fraction
+        if hidden is not None:
+            stats[1] += hidden.detach()*fraction
+        if info is not None:
+            stats[0] += d.detach()*fraction
+            stats[2:] += torch.stack(info)*fraction
     norm = torch.nn.utils.clip_grad_norm_(params, 1., error_if_nonfinite=True).item()
     d, h, r, kl, used = stats.tolist()
-    sign = int(r > 0)-int(r < 0)
-    ledger['alpha'] = min(2.5, max(.5, ledger['alpha']*(1+.01*sign)))
+    if role in ('A','B'):
+        d = r = kl = used = None
+        if norm == 0:
+            diagnostic['warning'] = 'zero_latent_gradient'
+            log(level='WARNING',code=diagnostic['warning'],role=role)
+    else:
+        sign = int(r > 0)-int(r < 0)
+        ledger['alpha'] = min(2.5, max(.5, ledger['alpha']*(1+.01*sign)))
     ratio = min(1., (ledger['tokens']+sum(len(y) for _, _, y in samples))/BUDGET)
     lr = 1e-5*(ratio/.05 if ratio < .05 else .55+.45*math.cos(math.pi*(ratio-.05)/.95))
     opt.param_groups[0]['lr'] = lr
@@ -189,24 +205,32 @@ def calibration_for(role, sha):
     return stats['weights'][role], maps
 
 
-def train(path, c, role, sha):
-    weight, maps = calibration_for(role, sha)
+def train(path, c, role, sha, *, calibration=None, publish=None, ready=None):
+    weight, maps = calibration if calibration is not None else calibration_for(role, sha)
+    run = path.parent
     rows = read(CACHE/'train.json')
     if any(set(row) != {'id', 'text'} for row in rows):
         raise ValueError('Training information leak')
     random.Random(0).shuffle(rows)
     student = adapter(load('S0'))
     models = (load('W0'), load('W+'), student)
+    if ready is not None:
+        ready()
     invalid = blocked(student, c, 'S0')
-    actions = tuple(torch.tensor(c.actions[k], device='cuda') for k in ('W0', 'S0'))
+    device = next(student.parameters()).device
+    actions = tuple(torch.tensor(c.actions[k], device=device) for k in ('W0', 'S0'))
     opt = torch.optim.AdamW((p for p in student.parameters() if p.requires_grad), lr=1e-5,
                             betas=(.9, .95), weight_decay=.01)
     ledger = restore(path, student, opt, sha, role)
     try:
         while True:
-            stop()
+            stop(run)
             for mark in (25, 50, 75):
                 if ledger['tokens'] >= BUDGET*mark//100 and mark not in ledger['marks']:
+                    if publish is not None:
+                        ledger['marks'].append(mark)
+                        atomic(path/f'ckpt_{mark}.pt',dict(adapter=get_peft_model_state_dict(student),ledger=ledger))
+                        continue
                     save(path, student, opt, ledger)
                     evaluate(path/f'dev_{mark}', student, c.tok['S0'], invalid, curve=True)
                     ledger['marks'].append(mark)
@@ -217,26 +241,34 @@ def train(path, c, role, sha):
             start = time.monotonic()
             step = ledger['step']
             group = [rows[(8*step+j) % len(rows)] for j in range(8)]
+            if role == 'N' and (len({r['id'] for r in group})!=8 or len({r['text'] for r in group})!=8):
+                raise ValueError('N requires distinct source problems')
             pairs = [pair for row in group for pair in [paired(c, row['text'])]*4]
             ys = generate(student, c.tok['S0'], [s[0] for s, _ in pairs], invalid,
-                          min(2048, remaining//32), seeded(f'train-{step}'))
+                          min(2048, remaining//32), seeded(f'train-{step}'), run=run)
             samples = [(s, w, y) for (s, w), y in zip(pairs, ys, strict=True)]
-            metrics = update(models, c, samples, actions, role, maps, weight, ledger, opt)
+            metrics = update(models, c, samples, actions, role, maps, weight, ledger, opt, run)
             ledger['step'] += 1
             ledger['tokens'] += sum(map(len, ys))
             ledger['seconds'] += time.monotonic()-start
             metrics.update(ledger, tok_s=ledger['tokens']/ledger['seconds'],
-                           max_bytes=torch.cuda.max_memory_allocated(), ids=[r['id'] for r in group],
+                           max_bytes=torch.cuda.max_memory_allocated() if device.type=='cuda' else 0,
+                           ids=[r['id'] for r in group],
                            eos_count=sum(y[-1] == c.tok['S0'].eos_token_id for y in ys),
                            generation_lengths=list(map(len, ys)))
             metrics['remaining_training_hours'] = (BUDGET-ledger['tokens'])/metrics['tok_s']/3600
             log(**metrics)
             atomic(path/'updates'/f'{step:06d}.json', metrics)
-            if ledger['step'] % 8 == 0:
+            if publish is None and ledger['step'] % 8 == 0:
                 save(path, student, opt, ledger)
     except InterruptedError:
         save(path, student, opt, ledger)
         raise
+    if publish is not None:
+        ledger['unused_tokens'] = BUDGET-ledger['tokens']
+        save(path, student, opt, ledger)
+        publish(path, ledger, c.tok['S0'])
+        return
     save(path, student, opt, ledger)
     del models, opt, maps
     torch.cuda.empty_cache()

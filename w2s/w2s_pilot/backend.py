@@ -99,8 +99,37 @@ def compact(row):
     return {k:v for k,v in row.items() if k != 'text'}
 
 
+def completed_blocks(core, prompts, params, sizes, run):
+    # vLLM 0.11 V1, matching LLM.generate FINAL_ONLY. Run all 63 concurrently, publish by original block.
+    from vllm.sampling_params import RequestOutputKind
+    if sum(sizes)!=len(prompts):
+        raise ValueError('Incomplete block plan')
+    keys = {}
+    results = [[None]*n for n in sizes]
+    for i,n in enumerate(sizes):
+        for j in range(n):
+            k = len(keys)
+            key = f'fresh-{k}'
+            keys[key] = i,j
+            params[k].output_kind = RequestOutputKind.FINAL_ONLY
+            core.add_request(key,prompts[k],params[k])
+    step = 0
+    while core.has_unfinished_requests():
+        if step%128 == 0:
+            stop(run)
+        step += 1
+        for output in core.step():
+            if output.finished:
+                i,j = keys.pop(output.request_id)
+                results[i][j] = output
+                if all(x is not None for x in results[i]):
+                    yield i,results[i]
+    if keys:
+        raise ValueError('Missing vLLM outputs')
+
+
 @contextmanager
-def engine(arm, length, *, model=None, run=RUN):
+def engine(arm, length, *, model=None, run=RUN, ready=None):
     import vllm
     from w2s.w2s_delta.tokens import contract
     if vllm.__version__ != '0.11.0':
@@ -110,21 +139,35 @@ def engine(arm, length, *, model=None, run=RUN):
                    gpu_memory_utilization=.88, enable_prefix_caching=True, max_model_len=length,
                    generation_config='vllm', max_num_seqs=128, disable_log_stats=True,
                    seed=SEED, trust_remote_code=False)
+    if ready is not None:
+        ready()
     c = contract(dict(MODELS,S0=model)) if model else contract()
     key = arm if arm in MODELS else 'S0'
     tok, allowed = c.tok[key], c.actions[key]
     legal = set(allowed)
 
-    def batch(path, rows, requests):
+    def batch(path, rows, requests, sizes=None):
         stop(run)
         if any(len(r['prompt_token_ids'])+r['cap'] > length for r in requests):
             raise ValueError('Request exceeds context')
         prompts, params = zip(*(inputs(vllm, r, tok, allowed) for r in requests))
         start = time.monotonic()
+        if sizes:
+            total = 0
+            for i,results in completed_blocks(llm.llm_engine,prompts,params,sizes,run):
+                span = slice(sum(sizes[:i]),sum(sizes[:i+1]))
+                save(path/f'block-{i+1:02}',rows[span],requests[span],results,time.monotonic()-start,True)
+                total += sum(len(r.outputs[0].token_ids) for r in results)
+            elapsed = time.monotonic()-start
+            log(batch='all_2026',arm=arm,n=len(rows),generated=total,seconds=elapsed,tokens_s=total/elapsed)
+            return
         results = llm.generate(list(prompts), sampling_params=list(params), use_tqdm=False)
-        seconds = time.monotonic()-start
+        return save(path,rows,requests,results,time.monotonic()-start)
+
+    def save(path,rows,requests,results,seconds,concurrent=False):
         raw = [unpack(x,y,tok,legal) for x,y in zip(requests,results,strict=True)]
-        atomic(path.with_suffix('.raw.json'), dict(seconds=seconds, records=raw))
+        timing = dict(elapsed_since_submit=seconds) if concurrent else dict(seconds=seconds)
+        atomic(path.with_suffix('.raw.json'), dict(**timing, records=raw))
         if [r['id'] for r in rows] != [x['id'] for x in raw]:
             raise ValueError('Gold/response mismatch')
         records = [score(tok,row,x) for row,x in zip(rows,raw,strict=True)]
@@ -132,7 +175,7 @@ def engine(arm, length, *, model=None, run=RUN):
         small = list(map(compact, records))
         atomic(path.with_suffix('.summary.json'), small)
         total = sum(len(x['output_token_ids'])-x['prefix_tokens'] for x in raw)
-        log(batch=path.name, arm=arm, n=len(raw), generated=total, seconds=seconds,
-            tokens_s=total/seconds if seconds > 0 else None, truncated=sum(x['truncated'] for x in records))
+        log(batch=path.name, arm=arm, n=len(raw), generated=total, **timing,
+            tokens_s=total/seconds if not concurrent and seconds > 0 else None, truncated=sum(x['truncated'] for x in records))
         return small
     yield batch,c
