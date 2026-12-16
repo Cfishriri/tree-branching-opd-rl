@@ -19,7 +19,7 @@ from w2s.w2s_pilot.common import JOBS, stop
 
 
 def test_native_sampler_and_path(monkeypatch):
-    wake = (Path(__file__).parents[1]/'scripts/wake_w2s_pilot_vllm_r02.sh').read_text()
+    wake = (Path(__file__).parents[1]/'scripts/wake_w2s_pilot_vllm_r03.sh').read_text()
     assert 'export VLLM_USE_FLASHINFER_SAMPLER=0' in wake
     assert 'export PATH="'+queue.BIN_PATH+':$PATH"' in wake
     monkeypatch.setenv('PATH',queue.BIN_PATH+':/usr/bin')
@@ -75,7 +75,7 @@ def test_queue_and_stop(tmp_path):
     assert simulate()['state'] == 'DONE'
     assert len(JOBS) == 12 and len(set(map(title, JOBS))) == 12
     assert all(len(title(j).encode()) <= 15 and '_end_' not in title(j) for j in (*JOBS, 'queue'))
-    q = Queue([0], lambda _: dict(uuid='GPU-x', used=0, pids=[], reserved=True),
+    q = Queue([0], lambda _: dict(uuid='GPU-x', used=0, pids=[7]),
               lambda *_: pytest.fail(), lambda _: True, lambda _: pytest.fail())
     q.tick()
     assert not q.running and q.tick(stop=True)
@@ -85,9 +85,20 @@ def test_queue_and_stop(tmp_path):
     assert not list(tmp_path.glob('*.part'))
 
 
+def test_idle_cards_ignore_stale_claims():
+    rows = [dict(uuid=f'GPU-{g}',used=2048*2**20,pids=[],reserved=True) for g in range(4)]
+    rows[0]['pids'] = [17]
+    rows[2]['used'] += 1
+    leases = []
+    q = Queue(range(4),rows.__getitem__,lambda *_:SimpleNamespace(pid=123),lambda _:True,leases.append)
+    q.tick()
+    assert leases == ['GPU-1','GPU-3'] and list(q.running) == [1,3]
+    assert 'reserved' not in q.state
+
+
 def test_recheck_and_failed_s0():
     gpu = dict(uuid='GPU-x',used=0,pids=[])
-    snapshots = iter([gpu,dict(gpu,reserved=True)])
+    snapshots = iter([gpu,dict(gpu,pids=[42])])
     q = Queue([0],lambda _:next(snapshots),lambda *_:pytest.fail(),lambda _:True,lambda _:1,lambda _:None)
     q.tick()
     assert not q.running and not q.held

@@ -51,7 +51,7 @@ def check_sampler():
                 source_sha256=digest(Path(op.__file__)))
 
 
-def dry_run(cfg, scheduler, reservations):
+def dry_run(cfg, scheduler):
     if RUN.exists():
         raise ValueError('Expected a fresh release')
     torch,attempted = cpu_only()
@@ -131,7 +131,7 @@ def dry_run(cfg, scheduler, reservations):
         vllm=vllm.__version__,cpu_imports=['LLM','SamplingParams','TokensPrompt'],platform_discovery='disabled',
         sampler=sampler,merged=merged,merged_manifest_sha256=cfg['cache']['merged_r02/merged_manifest.json'],
         mask='V1 native allowed_token_ids + exact postcheck; CPU parameters and installed source checked',
-        scheduler=scheduler,reserved_gpus=reservations,models=models,adapters=adapters,source_sha=R02_SHA,
+        scheduler=scheduler,admission='NVML idle + UUID flock + recheck',models=models,adapters=adapters,source_sha=R02_SHA,
         bridge_sha256=digest(R02/'bridge_calib/bridge.pt'),bridge_layers=len(maps),pilot_A_n=128,
         r02_path='final/dev-0-*.raw.json',dev_shards_per_arm=16,one_sided_truncated=len(one),
         both_truncated=len(both),strict_dev={a:sum(r['strict_correct'] for r in v.values()) for a,v in old.items()},

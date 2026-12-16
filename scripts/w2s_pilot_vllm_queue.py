@@ -18,7 +18,6 @@ from w2s.w2s_delta.common import CACHE, ROOT, atomic, digest, log, now, read
 from w2s.w2s_pilot.common import JOBS, NAME, RUN, TMP
 from w2s.w2s_pilot.report import refresh
 
-CLAIMS = Path('/root/data2/zhangminyu/jspace/merge/dynamic_gpu_claims.json')
 BIN_PATH = f'{ROOT.as_posix()}/.venv-agentic/bin:/root/data2/zhangminyu/miniconda3/envs/zmy-oprd/bin'
 
 
@@ -32,26 +31,6 @@ def title(job):
     if job in ('pilot_A','pilot_B'):
         return 'w2s_pilot'+job[-1]
     return 'w2s_'+job.replace('pilot_C_', 'pC_').replace('eval_', 'pv_').replace('queue','pv_queue')
-
-
-def reserved(gpu, registry=CLAIMS):
-    # Never write or remove another scheduler's entries. Incomplete reads defer admission.
-    try:
-        row = read(registry).get(str(gpu))
-        if row is None:
-            return False
-        proc = Path('/proc')/str(int(row['pid']))/'stat'
-        try:
-            fields = proc.read_text().rsplit(')',1)[1].split()
-        except FileNotFoundError:
-            return False
-        return fields[0] != 'Z' and int(fields[19]) == int(row['starttime'])
-    except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
-        return True
-
-
-def snapshot(nv,gpu):
-    return dict(observe(nv,gpu),reserved=reserved(gpu))
 
 
 def spawn(job,gpu,uuid,fd,supervisor):
@@ -82,14 +61,13 @@ class Queue:
         self.held, self.running, self.warned = {},{},set()
         self.pending = list(JOBS)
         self.state = dict(state='WAITING',jobs={},pending=self.pending,warnings=[],retry=False,
-                          gpus=list(gpus),pid=os.getpid(),started=now(),reserved=[])
+                          gpus=list(gpus),pid=os.getpid(),started=now())
 
     def close(self,gpu):
         self.release(self.held.pop(gpu)[1])
 
     def tick(self,stop=False):
         jobs = self.state['jobs']
-        self.state['reserved'] = []
         for gpu,(job,child) in list(self.running.items()):
             rc = child.poll()
             if rc is not None:
@@ -120,9 +98,6 @@ class Queue:
                 continue
             if gpu not in self.held:
                 row = self.snapshot(gpu)
-                if row.get('reserved'):
-                    self.state['reserved'].append(gpu)
-                    continue
                 if not idle(row):
                     continue
                 try:
@@ -133,9 +108,6 @@ class Queue:
             row = self.snapshot(gpu)
             if row['uuid'] != uuid:
                 raise ValueError('Admission UUID mismatch')
-            if row.get('reserved'):
-                self.state['reserved'].append(gpu)
-                continue
             if not idle(row):
                 continue
             job = ready.pop(0)
@@ -149,7 +121,7 @@ class Queue:
             self.running[gpu] = job,child
             jobs[job].update(state='RUNNING',pid=child.pid)
         for gpu in list(self.held):
-            if gpu not in self.running and (stop or not ready or gpu in self.state['reserved']):
+            if gpu not in self.running:
                 self.close(gpu)
                 break
         self.state.update(at=now(),held=list(self.held))
@@ -219,7 +191,7 @@ def supervise(nv,cfg):
         for sig in (signal.SIGTERM,signal.SIGINT):
             signal.signal(sig,lambda *_:(RUN/'STOP').touch())
         atomic(RUN/'release.json',cfg)
-        q = Queue(GPUS,lambda g:snapshot(nv,g),lambda *a:spawn(*a,supervisor.fileno()),valid)
+        q = Queue(GPUS,lambda g:observe(nv,g),lambda *a:spawn(*a,supervisor.fileno()),valid)
         q.state.update(sha=sha)
         last = None
         try:
@@ -270,10 +242,10 @@ def worker(nv,job,gpu,stage,sha):
         raise ValueError('Wrong device or lease')
     fcntl.flock(fd,fcntl.LOCK_EX | fcntl.LOCK_NB)
     while not (RUN/'STOP').exists():
-        row = snapshot(nv,gpu)
+        row = observe(nv,gpu)
         if row['uuid'] != uuid:
             raise ValueError('Worker UUID drift')
-        if idle(row) and not row['reserved']:
+        if idle(row):
             break
         time.sleep(3)
     else:
@@ -318,7 +290,7 @@ def main():
             raise ValueError('Cache hash mismatch: '+f)
     if args.dry_run:
         from w2s.w2s_pilot.preflight import dry_run
-        return dry_run(cfg,simulate(),[g for g in GPUS if reserved(g)])
+        return dry_run(cfg,simulate())
     import pynvml as nv
     nv.nvmlInit()
     try:
