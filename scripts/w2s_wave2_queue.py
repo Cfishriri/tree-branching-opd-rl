@@ -17,11 +17,12 @@ from w2s.w2s_pilot.wave2 import DEPS, JOBS, RUN, TITLES, TMP
 
 
 class Queue:
-    def __init__(self,snapshot,start,verify,complete,loaded,grant,acquire=lock,release=os.close):
+    def __init__(self,snapshot,start,verify,complete,loaded,grant,acquire=lock,release=os.close,*,profile=wave):
         self.snapshot,self.start,self.verify = snapshot,start,verify
         self.complete,self.loaded,self.grant = complete,loaded,grant
         self.acquire,self.release = acquire,release
-        self.pending,self.held,self.running,self.warned = list(JOBS),{},{},set()
+        self.profile = profile
+        self.pending,self.held,self.running,self.warned = list(profile.JOBS),{},{},set()
         self.switch = None
         self.state = dict(state='WAITING',jobs={},pending=self.pending,retry=False,warnings=[],
                           gpus=list(GPUS),pid=os.getpid(),started=now())
@@ -29,11 +30,11 @@ class Queue:
     def ready(self,gpu):
         jobs = self.state['jobs']
         # A finished training job always retains priority on its original lease.
-        for job,dep in DEPS.items():
+        for job,dep in self.profile.DEPS.items():
             parent = jobs.get(dep,{})
             if job in self.pending and parent.get('state')=='DONE' and parent['gpu']==gpu:
                 return job
-        return next((job for job in self.pending if job not in DEPS),None)
+        return next((job for job in self.pending if job not in self.profile.DEPS),None)
 
     def tick(self,stop=False):
         jobs = self.state['jobs']
@@ -60,7 +61,7 @@ class Queue:
                 jobs[job]['loaded'] = True
                 if self.switch is not None and self.switch[0]==gpu and self.switch[1]!=job:
                     self.switch = None
-        for job,dep in DEPS.items():
+        for job,dep in self.profile.DEPS.items():
             if job in self.pending and jobs.get(dep,{}).get('state')=='FAILED':
                 self.pending.remove(job)
                 jobs[job] = dict(state='BLOCKED',retry=False,error=dep+' failed')
@@ -94,7 +95,7 @@ class Queue:
                 waiting[gpu] = dict(reason='idle_recheck',**row)
                 continue
             self.pending.remove(job)
-            jobs[job] = dict(gpu=gpu,uuid=uuid,title=TITLES[job],started=now(),retry=False)
+            jobs[job] = dict(gpu=gpu,uuid=uuid,title=self.profile.TITLES[job],started=now(),retry=False)
             try:
                 child = self.start(job,gpu,uuid,fd)
             except OSError as exc:

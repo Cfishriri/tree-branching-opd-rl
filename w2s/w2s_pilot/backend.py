@@ -129,13 +129,13 @@ def completed_blocks(core, prompts, params, sizes, run):
 
 
 @contextmanager
-def engine(arm, length, *, model=None, run=RUN, ready=None):
+def engine(arm, length, *, model=None, run=RUN, ready=None, resident=None):
     import vllm
     from w2s.w2s_delta.tokens import contract
     if vllm.__version__ != '0.11.0':
         raise ValueError('Unexpected vLLM version')
     stop(run)
-    llm = vllm.LLM(model=str(model or model_path(arm)), tensor_parallel_size=1, dtype='bfloat16',
+    llm = resident if resident is not None else vllm.LLM(model=str(model or model_path(arm)), tensor_parallel_size=1, dtype='bfloat16',
                    gpu_memory_utilization=.88, enable_prefix_caching=True, max_model_len=length,
                    generation_config='vllm', max_num_seqs=128, disable_log_stats=True,
                    seed=SEED, trust_remote_code=False)

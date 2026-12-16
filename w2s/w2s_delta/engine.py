@@ -143,7 +143,7 @@ def restore(path, model, opt, sha, role):
     return state
 
 
-def update(models, c, samples, actions, role, maps, weight, ledger, opt, run=RUN):
+def update(models, c, samples, actions, role, maps, weight, ledger, opt, run=RUN, *, total_steps=None):
     params = [p for p in models[-1].parameters() if p.requires_grad]
     opt.zero_grad(set_to_none=True)
     stats = actions[0].new_zeros(5, dtype=torch.float32)
@@ -182,7 +182,8 @@ def update(models, c, samples, actions, role, maps, weight, ledger, opt, run=RUN
     else:
         sign = int(r > 0)-int(r < 0)
         ledger['alpha'] = min(2.5, max(.5, ledger['alpha']*(1+.01*sign)))
-    ratio = min(1., (ledger['tokens']+sum(len(y) for _, _, y in samples))/BUDGET)
+    ratio = ((ledger['step']+1)/total_steps if total_steps is not None else
+             min(1., (ledger['tokens']+sum(len(y) for _, _, y in samples))/BUDGET))
     lr = 1e-5*(ratio/.05 if ratio < .05 else .55+.45*math.cos(math.pi*(ratio-.05)/.95))
     opt.param_groups[0]['lr'] = lr
     opt.step()
