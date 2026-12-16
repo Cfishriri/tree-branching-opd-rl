@@ -2,15 +2,16 @@
 import inspect
 import os
 from pathlib import Path
+import shutil
 import sys
 
 from w2s.w2s_delta.common import CACHE, MODELS, digest, log, read
 from .common import PANELS, R02, R02_SHA, RUN
 
 
-def dry_run(cfg, scheduler, reservations):
-    if RUN.exists() or os.environ['CUDA_VISIBLE_DEVICES'] != '':
-        raise ValueError('Expected a fresh release with no visible devices')
+def cpu_only():
+    if os.environ['CUDA_VISIBLE_DEVICES'] != '':
+        raise ValueError('Expected no visible devices')
     attempted = []
     def guard(event, args):
         if event == 'ctypes.dlopen' and any(x in str(args[0]) for x in ('libcuda.so','libnvidia-ml')):
@@ -20,6 +21,40 @@ def dry_run(cfg, scheduler, reservations):
     import torch
     torch.cuda.is_available = lambda:False
     torch.cuda.device_count = lambda:0
+    return torch,attempted
+
+
+def check_sampler():
+    # Exercise the installed CUDA-eligible branch, without importing FlashInfer's JIT or probing devices.
+    from importlib.metadata import version
+    from types import ModuleType, SimpleNamespace
+    from unittest.mock import patch
+    from vllm import envs
+    ninja = shutil.which('ninja')
+    assert ninja and os.environ['VLLM_USE_FLASHINFER_SAMPLER'] == '0'
+    assert envs.VLLM_USE_FLASHINFER_SAMPLER is False
+    fi = ModuleType('flashinfer')
+    fi.__version__ = version('flashinfer-python')
+    fi.sampling = ModuleType('flashinfer.sampling')
+    with patch.dict(sys.modules,{'flashinfer':fi,'flashinfer.sampling':fi.sampling}):
+        from vllm.v1.sample.ops import topk_topp_sampler as op
+        with (patch.object(op,'current_platform',SimpleNamespace(is_cuda=lambda:True)),
+              patch.object(op,'is_flashinfer_available',True),patch.object(op,'flashinfer',fi,create=True)):
+            native = op.TopKTopPSampler()
+            assert native.forward == native.forward_native
+            with patch.object(op,'envs',SimpleNamespace(VLLM_USE_FLASHINFER_SAMPLER=True)):
+                enabled = op.TopKTopPSampler()
+                assert enabled.forward == enabled.forward_cuda
+    return dict(VLLM_USE_FLASHINFER_SAMPLER='0',ninja=ninja,forward=native.forward.__name__,
+                positive_control=enabled.forward.__name__,flashinfer_version=fi.__version__,
+                probe='installed constructor, simulated CUDA and FlashInfer availability; no kernel execution',
+                source_sha256=digest(Path(op.__file__)))
+
+
+def dry_run(cfg, scheduler, reservations):
+    if RUN.exists():
+        raise ValueError('Expected a fresh release')
+    torch,attempted = cpu_only()
     import vllm.platforms
     from vllm.platforms.interface import UnspecifiedPlatform
     vllm.platforms._current_platform = UnspecifiedPlatform()
@@ -31,7 +66,9 @@ def dry_run(cfg, scheduler, reservations):
     from .backend import inputs, weights
     from .jobs import original, partition, request
     from .latent import STUDENTS
+    from .premerge import verify_merged
     assert vllm.__version__ == '0.11.0' and 'tensor_parallel_size' in inspect.signature(LLM).parameters
+    sampler = check_sampler()
     lib = Path(vllm.__file__).parent
     for rel,s in [('v1/engine/processor.py','params.allowed_token_ids'),
                   ('v1/worker/gpu_input_batch.py','sampling_params.allowed_token_ids'),
@@ -48,6 +85,7 @@ def dry_run(cfg, scheduler, reservations):
         assert len(state) == 504 and all(v.isfinite().all() for v in state.values())
         adapters[arm] = dict(step=98,tensors=len(state),sha256=digest(R02/arm/'latest.pt'))
     c = contract()
+    merged = verify_merged(adapters,c.tok['S0'])
     manifest = read(CACHE/'manifest.json')
     assert c.info == manifest['tokens']
     for file,info in manifest['files'].items():
@@ -91,6 +129,7 @@ def dry_run(cfg, scheduler, reservations):
     log(git_commit_sha=cfg['GIT_COMMIT_SHA'],cuda_initialized=torch.cuda.is_initialized(),
         run_exists=RUN.exists(),nvml_queried=False,run_started=False,driver_load_attempts=attempted,
         vllm=vllm.__version__,cpu_imports=['LLM','SamplingParams','TokensPrompt'],platform_discovery='disabled',
+        sampler=sampler,merged=merged,merged_manifest_sha256=cfg['cache']['merged_r02/merged_manifest.json'],
         mask='V1 native allowed_token_ids + exact postcheck; CPU parameters and installed source checked',
         scheduler=scheduler,reserved_gpus=reservations,models=models,adapters=adapters,source_sha=R02_SHA,
         bridge_sha256=digest(R02/'bridge_calib/bridge.pt'),bridge_layers=len(maps),pilot_A_n=128,

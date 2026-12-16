@@ -1,4 +1,6 @@
 import sys
+from contextlib import contextmanager
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -6,13 +8,67 @@ import torch
 from peft import get_peft_model_state_dict
 from transformers import Qwen3Config, Qwen3ForCausalLM
 
+from scripts import w2s_pilot_vllm_queue as queue
 from scripts.w2s_pilot_vllm_queue import Queue, simulate, title
-from w2s.w2s_delta.common import atomic, read
+from w2s.w2s_delta.common import MODELS, atomic, read
 from w2s.w2s_delta.engine import adapter
 from w2s.w2s_delta.objective import relational
 from w2s.w2s_pilot import backend, jobs, latent, report
 from w2s.w2s_pilot.assets import blocks
 from w2s.w2s_pilot.common import JOBS, stop
+
+
+def test_native_sampler_and_path(monkeypatch):
+    wake = (Path(__file__).parents[1]/'scripts/wake_w2s_pilot_vllm_r02.sh').read_text()
+    assert 'export VLLM_USE_FLASHINFER_SAMPLER=0' in wake
+    assert 'export PATH="'+queue.BIN_PATH+':$PATH"' in wake
+    monkeypatch.setenv('PATH',queue.BIN_PATH+':/usr/bin')
+    monkeypatch.setenv('VLLM_USE_FLASHINFER_SAMPLER','0')
+    monkeypatch.setattr(queue.shutil,'which',lambda name:'/bin/ninja')
+    queue.check_sampler_env()
+    monkeypatch.setenv('VLLM_USE_FLASHINFER_SAMPLER','1')
+    with pytest.raises(ValueError):
+        queue.check_sampler_env()
+    monkeypatch.setenv('VLLM_USE_FLASHINFER_SAMPLER','0')
+    monkeypatch.setattr(queue.shutil,'which',lambda name:None)
+    with pytest.raises(ValueError):
+        queue.check_sampler_env()
+
+
+def test_verified_context_before_model_import(monkeypatch):
+    events = []
+    driver = SimpleNamespace(cuInit=lambda _:0,cuDeviceGet=lambda *_:0,cuDeviceGetUuid=lambda *_:0,
+                             cuDevicePrimaryCtxRetain=lambda *_:events.append('retain') or 0,
+                             cuDevicePrimaryCtxRelease_v2=lambda *_:None)
+    monkeypatch.setattr(queue.ctypes,'CDLL',lambda _:driver)
+    monkeypatch.setattr(queue.atexit,'register',lambda *_:events.append('release_on_exit'))
+    with pytest.raises(ValueError):
+        queue.check_visible_uuid('GPU-incorrect')
+    assert events == []
+    queue.check_visible_uuid('GPU-00000000-0000-0000-0000-000000000000')
+    assert events == ['retain','release_on_exit']
+
+
+def test_premerged_only_and_hash_audit(tmp_path,monkeypatch):
+    from w2s.w2s_pilot import premerge
+    monkeypatch.setattr(backend,'MERGED',tmp_path)
+    monkeypatch.setattr(backend,'weights',lambda *_:pytest.fail('No worker merge'))
+    for key,path in MODELS.items():
+        assert backend.model_path(key) == path
+    for arm in ('D','CR','CA'):
+        folder = tmp_path/arm
+        folder.mkdir()
+        for name in ('config.json','tokenizer.json','tokenizer_config.json','model.safetensors'):
+            (folder/name).write_bytes(b'abcdefgh')
+        files = premerge.inventory(folder)
+        assert backend.model_path(arm) == folder
+        premerge.verify_files(folder,files)
+        (folder/'model.safetensors').write_bytes(b'12345678')
+        with pytest.raises(ValueError):
+            premerge.verify_files(folder,files)
+        (folder/'model.safetensors').unlink()
+        with pytest.raises(ValueError):
+            backend.model_path(arm)
 
 
 def test_queue_and_stop(tmp_path):
@@ -138,6 +194,30 @@ def test_b_partitions_and_flips():
     assert pair['flips']['CR_only']['both'] == 1
 
 
+def test_b_engine_before_original(tmp_path,monkeypatch):
+    events = []
+    monkeypatch.setattr(jobs,'RUN',tmp_path)
+    monkeypatch.setattr(jobs,'CACHE',tmp_path)
+    atomic(tmp_path/'dev.json',[dict(id='x')])
+    @contextmanager
+    def engine(arm, length):
+        assert (arm,length) == ('D',36864)
+        events.append('loaded')
+        def generate(path,rows,requests):
+            assert path.name == 'B1-D' and len(requests[0]['prefix']) == 8192
+            events.append('generate')
+        yield generate,SimpleNamespace(tok={'S0':None})
+    def original(c):
+        events.append('original')
+        return {'D':{'x':dict(truncated=True)},'CR':{'x':dict(truncated=False)}},{'D':{'x':[1]*8192}}
+    monkeypatch.setattr(backend,'engine',engine)
+    monkeypatch.setattr(jobs,'original',original)
+    monkeypatch.setattr(jobs,'request',lambda *args:dict(prefix=args[-1]))
+    jobs.b_stage('D1')
+    assert events == ['loaded','original','generate']
+    assert read(tmp_path/'pilot_B/plan.json')['one'] == ['x']
+
+
 def test_vllm_batch_raw_and_publication(tmp_path,monkeypatch):
     tok = SimpleNamespace(eos_token_id=9,decode=lambda *args,**kw:r'</think>\boxed{2}')
     c = SimpleNamespace(tok={'S0':tok},actions={'S0':[1,7,9]})
@@ -149,9 +229,11 @@ def test_vllm_batch_raw_and_publication(tmp_path,monkeypatch):
                                     outputs=[SimpleNamespace(token_ids=[7,9],finish_reason='stop')]) for p in prompts]
     api = SimpleNamespace(__version__='0.11.0',LLM=LLM,TokensPrompt=dict,SamplingParams=lambda **kw:kw)
     monkeypatch.setitem(sys.modules,'vllm',api)
+    monkeypatch.setattr('w2s.w2s_delta.tokens.contract',lambda:c)
     monkeypatch.setattr(backend,'grade',lambda *_:(True,'passed'))
     monkeypatch.setattr(backend,'time',SimpleNamespace(monotonic=lambda:1.0))
-    with backend.engine('S0',c,36864) as batch:
+    with backend.engine('S0',36864) as (batch,loaded):
+        assert loaded is c
         rows = batch(tmp_path/'block-01',[dict(id='q')],
                      [dict(id='q',rep=0,prompt_token_ids=[5,6],prefix=[1],cap=32768)])
     assert read(tmp_path/'block-01.raw.json')['records'][0]['output_token_ids'] == [1,7,9]

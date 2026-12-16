@@ -5,7 +5,6 @@ import sys
 
 from w2s.w2s_delta.common import CACHE, atomic, log, read
 from w2s.w2s_delta.tokens import prompt, contract
-from .backend import compact, engine, score
 from .common import PANELS, R02, RUN, SEED, stop
 from .report import continuation, summary
 
@@ -15,10 +14,11 @@ def request(tok, row, rep, cap, prefix=None):
     return dict(id=row['id'], rep=rep, prompt_token_ids=ids, prefix=prefix or [], cap=cap)
 
 
-def evaluate(path, arm, c):
-    tok = c.tok[arm if arm in c.tok else 'S0']
+def evaluate(path, arm):
+    from .backend import engine
     panels = {}
-    with engine(arm,c,20480) as generate:
+    with engine(arm,20480) as (generate,c):
+        tok = c.tok[arm if arm in c.tok else 'S0']
         for panel,(n,cap,reps) in PANELS.items():
             rows = read(CACHE/(panel+'.json'))
             if len(rows) != n or len({r['id'] for r in rows}) != n:
@@ -34,10 +34,11 @@ def evaluate(path, arm, c):
             log(panel=panel, arm=arm, strict=panels[panel]['strict'], legacy=panels[panel]['legacy'])
 
 
-def pilot_c(path, arm, c):
+def pilot_c(path, arm):
+    from .backend import engine
     table = {r['id']:r for name in ('aime26','hmmt26') for r in read(CACHE/(name+'.json'))}
     summaries = []
-    with engine(arm,c,36864) as generate:
+    with engine(arm,36864) as (generate,c):
         for i,ids in enumerate(read(CACHE/'pilot_c_blocks.json'),1):
             group = [table[k] for k in ids]
             reqs = [request(c.tok['S0'],r,0,31744) for r in group]
@@ -60,6 +61,7 @@ def partition(old):
 
 
 def original(c):
+    from .backend import compact, score
     tok = c.tok['S0']
     legal = set(c.actions['S0'])
     dev = read(CACHE/'dev.json')
@@ -114,19 +116,26 @@ def b_report(path, old, one, both, n):
 
 
 def b_stage(stage):
+    from .backend import engine
     path = RUN/'pilot_B'
-    c = contract()
     arm = 'CR' if stage == 'CR' else 'D'
-    plan = read(path/'plan.json')
-    old = read(path/'original.json')
-    one, both = plan['one'],plan['both']
-    dev = read(CACHE/'dev.json')
-    table = {r['id']:r for r in dev}
-    prefixes = {}
-    for i in range(0,256,16):
-        ys = read(R02/arm/'final'/f'dev-0-{i}.raw.json')['outputs']
-        prefixes.update({r['id']:y for r,y in zip(dev[i:i+16],ys,strict=True)})
-    with engine(arm,c,36864) as generate:
+    with engine(arm,36864) as (generate,c):
+        dev = read(CACHE/'dev.json')
+        table = {r['id']:r for r in dev}
+        if stage == 'D1':
+            old,saved = original(c)
+            prefixes = saved[arm]
+            one,both = partition(old)
+            atomic(path/'plan.json',dict(one=one,both=both,seed=SEED))
+            atomic(path/'original.json',old)
+        else:
+            plan = read(path/'plan.json')
+            old = read(path/'original.json')
+            one,both = plan['one'],plan['both']
+            prefixes = {}
+            for i in range(0,256,16):
+                ys = read(R02/arm/'final'/f'dev-0-{i}.raw.json')['outputs']
+                prefixes.update({r['id']:y for r,y in zip(dev[i:i+16],ys,strict=True)})
         def resume(label, keys):
             rows = [table[k] for k in keys]
             reqs = [request(c.tok['S0'],r,0,32768,prefixes[r['id']]) for r in rows]
@@ -147,11 +156,7 @@ def b_stage(stage):
                     b_report(path,old,one,both,min(i+16,len(both)))
 
 
-def pilot_b(path, c):
-    old,_ = original(c)
-    one,both = partition(old)
-    atomic(path/'plan.json',dict(one=one,both=both,seed=SEED))
-    atomic(path/'original.json',old)
+def pilot_b():
     # Exit each V1 process before changing weights. CR B1 and B2 share one engine.
     for stage in ('D1','CR','D2'):
         stop()
@@ -163,14 +168,13 @@ def pilot_b(path, c):
 def execute(job, sha):
     path = RUN/job
     path.mkdir()
-    c = contract()
     if job == 'pilot_A':
         from .latent import pilot_a
-        pilot_a(path,c)
+        pilot_a(path,contract())
     elif job == 'pilot_B':
-        pilot_b(path,c)
+        pilot_b()
     elif job.startswith('pilot_C_'):
-        pilot_c(path,job.split('_')[-1],c)
+        pilot_c(path,job.split('_')[-1])
     else:
-        evaluate(path,job[5:].replace('Wp','W+'),c)
+        evaluate(path,job[5:].replace('Wp','W+'))
     atomic(path/'complete.json',dict(sha=sha,job=job))

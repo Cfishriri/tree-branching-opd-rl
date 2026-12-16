@@ -1,8 +1,10 @@
 """Single-controller, offline pilot. No driver/NVML import along the dry-run path."""
 import argparse
+import atexit
 import ctypes
 import os
 from pathlib import Path
+import shutil
 import signal
 import socket
 import subprocess
@@ -17,6 +19,13 @@ from w2s.w2s_pilot.common import JOBS, NAME, RUN, TMP
 from w2s.w2s_pilot.report import refresh
 
 CLAIMS = Path('/root/data2/zhangminyu/jspace/merge/dynamic_gpu_claims.json')
+BIN_PATH = f'{ROOT.as_posix()}/.venv-agentic/bin:/root/data2/zhangminyu/miniconda3/envs/zmy-oprd/bin'
+
+
+def check_sampler_env():
+    if (os.getenv('VLLM_USE_FLASHINFER_SAMPLER') != '0' or not os.getenv('PATH','').startswith(BIN_PATH+':')
+            or not shutil.which('ninja')):
+        raise ValueError('Require native V1 sampler and ninja on the pilot PATH')
 
 
 def title(job):
@@ -244,6 +253,12 @@ def check_visible_uuid(expected):
             or cuda.cuDeviceGetUuid(ctypes.byref(buf),device)
             or 'GPU-'+str(uuid.UUID(bytes=bytes(buf))) != expected):
         raise ValueError('CUDA/NVML UUID mismatch')
+    # Create the actual single-process inference context before heavy imports. No dummy allocation.
+    ctx = ctypes.c_void_p()
+    if cuda.cuDevicePrimaryCtxRetain(ctypes.byref(ctx),device):
+        raise RuntimeError('CUDA primary context initialization failed')
+    atexit.register(cuda.cuDevicePrimaryCtxRelease_v2,device)
+    log(event='cuda_primary_context_ready',uuid=expected)
 
 
 def worker(nv,job,gpu,stage,sha):
@@ -284,6 +299,7 @@ def main():
     group.add_argument('--worker',choices=JOBS)
     group.add_argument('--b-stage',choices=('D1','CR','D2'))
     args = parser.parse_args()
+    check_sampler_env()
     job = 'pilot_B' if args.b_stage else args.worker
     if (tuple(args.gpus) != GPUS or bool(args.worker) != (args.gpu is not None)
             or socket.gethostname() != 'cs-c58a3-afbe0-server' or RELEASE != ROOT/'releases'/NAME

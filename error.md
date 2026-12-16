@@ -502,3 +502,47 @@
 - 事实：r01 将三份冻结评测与桥校准串为共同前置，D/J 也等待无关结果；r02 新增失败用例的进程替身首次漏写 pid，未进入预期分支，测试未通过。
 - 根因：按作业分组而非实际输入文件建立依赖；测试替身未满足启动登记接口。
 - 防复发：只允许 CR/CA 等桥，模拟无缓存启动、桥失败、部分参照及 16 题批次复用；模拟子进程同时提供 pid 和 poll，独立任务必须继续运行。
+
+
+## W2S GPU admission did not honor cross-queue reservations (2026-12-16)
+
+- Fact (Beijing time): On Dec 15, W2S r01 started GPU 0 calibration at 17:18:36. TIP PRIME started at 17:18:42 and overlapped. HumanEval passed, then six remaining PRIME commands failed during vLLM initialization because free VRAM fell below their requirements. W2S overlap is the likely contributor. TIP OOD on GPU 1 passed. At 23:09, W2S r02 CA/J and OPD2 entered GPUs 2/3 within seconds of each other. J OOM explicitly recorded OPD2 HumanEval PID 11933 holding 55.07 GiB. Four OPD2 jobs subsequently returned 0, with four more waiting while W2S occupied the pair.
+- Cause: W2S uses per-UUID file locks and the other scheduler uses its own claim registry. The locks do not interoperate. A physical-idle snapshot can pass before either new worker allocates VRAM, including at a transition between jobs.
+- Prevention: Before expanding a shared-machine queue, check live external reservations as well as GPU utilization, VRAM and compute PIDs, and skip reserved cards even during gaps. For simultaneous admission, coordinate a shared lock or an explicit card handoff. Preserve the warning-only behavior for healthy jobs already running.
+
+
+---
+
+## 2026-12-16 长推理评测误用原生 HF `model.generate` 导致 4×A800 吞吐暴跌至 45–89 tok/s 复盘
+- **事实**：`w2s_delta_v1_20261215_r02` 中 `D / CR / CA` 在 ~6.5 小时内即完成 98 步训练，但后续评测调用原生 HuggingFace `model.generate(batch=16, max_new_tokens=8192/15360)`，导致 4 张 80G A800 全部卡在 `45–89 tok/s`（单个 4B 模型评测耗时 15–18 小时），严重耽误实验节奏；而同环境 `.venv-agentic` 已预装 `vllm 0.11.0`。
+- **根因**：设计评测管线时未对长思考生成（8K–32K）采用支持 PagedAttention 与 Continuous Batching 的推理引擎，静态 batch padding 导致 15 条已结束样本全程陪跑 1 条长样本至上限。
+- **硬性防复发条款**：凡涉及长生成评测（`max_new_tokens >= 2048`）或大规模离线采样，在环境已安装且模型受支持的前提下，**默认必须使用 `vLLM` 引擎**（LoRA 评测可临时合并至 `TMPDIR` 或启用 vLLM LoRA），严禁再用原生 HF `model.generate` 静态 padding 长时间空耗高端显卡。
+
+## 2026-12-16 W2S Pilot: sub-tick timing in CPU generation fixture
+
+- Fact: The new deterministic offline generation fixture committed its output, then the throughput log raised ZeroDivisionError before any deployment or GPU execution.
+- Cause: Consecutive calls to the Windows monotonic clock can return the same timestamp for a synthetic batch.
+- Prevention: Treat zero-duration throughput as unavailable, never as a training or evaluation failure. The batch publication test pins both timestamps to the same value.
+
+---
+
+## 2026-12-16 14:22 — vLLM 0.11.0 缺 `ninja` 触发 FlashInfer JIT 崩溃 + 上卡后 50s CPU LoRA 合并形成 0 MiB 空窗被外部调度器抢卡
+
+### 事实
+- `w2s_pilot_vllm_20261216_r01` 首次上卡后：
+  1. `eval_S0`（GPU 0）加载权重并完成 `torch.compile` 后，在 `vllm/v1/sample/ops/topk_topp_sampler.py:122` 调用 `flashinfer_sample` JIT 编译时，因非交互 `setsid` 环境 `$PATH` 不含 `ninja`（位于 `/root/data2/zhangminyu/miniconda3/envs/zmy-oprd/bin/ninja`）且未设 `VLLM_USE_FLASHINFER_SAMPLER=0`，抛出 `FileNotFoundError: 'ninja'` 退出；
+  2. `eval_D`（GPU 1）与接续的 `eval_CR`（GPU 0）在持锁上卡后先执行约 35–50 秒纯 CPU LoRA 合并与落盘，期间 GPU 显存保持 `4 MiB / 0%`，共享机外部按显存判空的调度器（`PID 2859`）在该空窗内直接将 `mbpp_chat` / `leetcode_chat` 拉上 GPU 0 与 GPU 1。
+
+### 根因
+1. CPU dry-run 未核查 vLLM V1 采样器是否触发 FlashInfer JIT 及运行 `$PATH` 下 `ninja` 可达性；
+2. 将数十秒纯 CPU 权重合并放在“已占卡但尚未初始化 CUDA 显存”的 worker 启动阶段，对外部按 `nvidia-smi` 显存判空的调度器暴露了 50 秒 0 MiB 空窗。
+
+### 硬性防复发条款（长期有效）
+1. **所有 vLLM 启动脚本必须显式固定采样后端并补齐 `$PATH`**：在 `wake_*.sh` 中同时设置 `export VLLM_USE_FLASHINFER_SAMPLER=0`（走原生 PyTorch 采样，杜绝运行时 JIT 缺工具链崩溃）并将 `.venv-agentic/bin` 与 `ninja` 所在目录注入 `$PATH`，纯 CPU dry-run 必须断言采样器环境变量与 `shutil.which('ninja')`；
+2. **严禁在持卡 GPU worker 启动后先做长耗时 CPU 权重合并再初始化 CUDA**：凡需合并 LoRA 权重，一律在**纯 CPU 预部署阶段提前合并落盘**，确保 GPU worker 上卡后 2–3 秒内立即初始化 CUDA 并占稳显存，彻底消除 0 MiB 抢卡空窗。
+
+## 2026-12-16 Pilot r02：跨平台 PATH 校验
+
+- 事实：本地首次回归中，监督器的 PATH 前缀与 Linux 唤醒脚本不一致，定向测试拦截于发布前。
+- 根因：在 Windows 上直接格式化 `Path` 会生成反斜杠。
+- 防复发：生成远端 Linux 路径字符串时使用 `as_posix()`，并保留脚本与监督器前缀一致性测试。

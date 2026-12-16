@@ -1,6 +1,7 @@
-from w2s.w2s_delta.common import ROOT, RUN as SOURCE
+from w2s.w2s_delta.common import CACHE, ROOT, RUN as SOURCE
 
-NAME = 'w2s_pilot_vllm_20261216_r01'
+NAME = 'w2s_pilot_vllm_20261216_r02'
+MERGED = CACHE/'merged_r02'
 RUN = ROOT/'runs'/NAME
 TMP = ROOT/'tmp'/NAME
 R02 = SOURCE

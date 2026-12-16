@@ -1,17 +1,13 @@
 """One offline vLLM V1 engine per process. No HF generation in any pilot."""
 from contextlib import contextmanager
-import gc
-import os
 import re
-import tempfile
 import time
-from pathlib import Path
 
 import torch
 
 from w2s.w2s_delta.common import MODELS, atomic, log
 from w2s.w2s_delta.evaluation import grade, seeded
-from .common import R02, R02_SHA, SEED, stop
+from .common import ARMS, MERGED, R02, R02_SHA, SEED, stop
 
 
 def weights(arm):
@@ -36,21 +32,13 @@ def restore_adapter(base, state):
     return model.requires_grad_(False).eval()
 
 
-@contextmanager
-def model_path(arm, tok):
-    from w2s.w2s_delta.engine import load
+def model_path(arm):
     if arm in MODELS:
-        yield MODELS[arm]
-        return
-    # TemporaryDirectory owns only this job's fresh subdirectory, never a source path.
-    with tempfile.TemporaryDirectory(prefix='merged_'+arm+'_', dir=os.environ['TMPDIR']) as folder:
-        model = restore_adapter(load('S0','cpu'), weights(arm))
-        merged = model.merge_and_unload(safe_merge=True).to(torch.bfloat16).eval()
-        merged.save_pretrained(folder, safe_serialization=True)
-        tok.save_pretrained(folder)
-        del model, merged
-        gc.collect()
-        yield Path(folder)
+        return MODELS[arm]
+    folder = MERGED/arm
+    if arm not in ARMS or not any(folder.glob('*.safetensors')):
+        raise ValueError('Missing premerged model: '+arm)
+    return folder
 
 
 def inputs(api, req, tok, allowed):
@@ -112,38 +100,39 @@ def compact(row):
 
 
 @contextmanager
-def engine(arm, contract, length):
+def engine(arm, length):
     import vllm
+    from w2s.w2s_delta.tokens import contract
     if vllm.__version__ != '0.11.0':
         raise ValueError('Unexpected vLLM version')
+    stop()
+    llm = vllm.LLM(model=str(model_path(arm)), tensor_parallel_size=1, dtype='bfloat16',
+                   gpu_memory_utilization=.88, enable_prefix_caching=True, max_model_len=length,
+                   generation_config='vllm', max_num_seqs=128, disable_log_stats=True,
+                   seed=SEED, trust_remote_code=False)
+    c = contract()
     key = arm if arm in MODELS else 'S0'
-    tok, allowed = contract.tok[key], contract.actions[key]
+    tok, allowed = c.tok[key], c.actions[key]
     legal = set(allowed)
-    with model_path(arm, tok) as folder:
-        stop()
-        llm = vllm.LLM(model=str(folder), tensor_parallel_size=1, dtype='bfloat16',
-                       gpu_memory_utilization=.88, enable_prefix_caching=True, max_model_len=length,
-                       generation_config='vllm', max_num_seqs=128, disable_log_stats=True,
-                       seed=SEED, trust_remote_code=False)
 
-        def batch(path, rows, requests):
-            stop()
-            if any(len(r['prompt_token_ids'])+r['cap'] > length for r in requests):
-                raise ValueError('Request exceeds context')
-            prompts, params = zip(*(inputs(vllm, r, tok, allowed) for r in requests))
-            start = time.monotonic()
-            results = llm.generate(list(prompts), sampling_params=list(params), use_tqdm=False)
-            seconds = time.monotonic()-start
-            raw = [unpack(x,y,tok,legal) for x,y in zip(requests,results,strict=True)]
-            atomic(path.with_suffix('.raw.json'), dict(seconds=seconds, records=raw))
-            if [r['id'] for r in rows] != [x['id'] for x in raw]:
-                raise ValueError('Gold/response mismatch')
-            records = [score(tok,row,x) for row,x in zip(rows,raw,strict=True)]
-            atomic(path.with_suffix('.json'), records)
-            small = list(map(compact, records))
-            atomic(path.with_suffix('.summary.json'), small)
-            total = sum(len(x['output_token_ids'])-x['prefix_tokens'] for x in raw)
-            log(batch=path.name, arm=arm, n=len(raw), generated=total, seconds=seconds,
-                tokens_s=total/seconds if seconds > 0 else None, truncated=sum(x['truncated'] for x in records))
-            return small
-        yield batch
+    def batch(path, rows, requests):
+        stop()
+        if any(len(r['prompt_token_ids'])+r['cap'] > length for r in requests):
+            raise ValueError('Request exceeds context')
+        prompts, params = zip(*(inputs(vllm, r, tok, allowed) for r in requests))
+        start = time.monotonic()
+        results = llm.generate(list(prompts), sampling_params=list(params), use_tqdm=False)
+        seconds = time.monotonic()-start
+        raw = [unpack(x,y,tok,legal) for x,y in zip(requests,results,strict=True)]
+        atomic(path.with_suffix('.raw.json'), dict(seconds=seconds, records=raw))
+        if [r['id'] for r in rows] != [x['id'] for x in raw]:
+            raise ValueError('Gold/response mismatch')
+        records = [score(tok,row,x) for row,x in zip(rows,raw,strict=True)]
+        atomic(path.with_suffix('.json'), records)
+        small = list(map(compact, records))
+        atomic(path.with_suffix('.summary.json'), small)
+        total = sum(len(x['output_token_ids'])-x['prefix_tokens'] for x in raw)
+        log(batch=path.name, arm=arm, n=len(raw), generated=total, seconds=seconds,
+            tokens_s=total/seconds if seconds > 0 else None, truncated=sum(x['truncated'] for x in records))
+        return small
+    yield batch,c
