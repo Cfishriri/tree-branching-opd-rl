@@ -96,6 +96,7 @@ def grade(tok,row,raw):
     result = score(tok,row,raw)
     valid,status = semantic(result['text'],result['truncated'],row['gold'][0])
     result.update(semantic_correct=valid,semantic_status=status,low_vocab_collapse=collapse(raw['output_token_ids']),
+                  unused_pool_match=row.get('unused_pool_match',False),
                   seed=raw['seed'],prefix_tokens=raw['prefix_tokens'],stratum=row.get('stratum',row['id'].split(':')[0]))
     return result
 

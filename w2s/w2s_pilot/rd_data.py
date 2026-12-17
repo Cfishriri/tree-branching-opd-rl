@@ -56,6 +56,7 @@ def split(rows):
         if len(group)<n:
             raise ValueError('Insufficient clean questions in '+tag)
         rng.shuffle(group)
+        group.sort(key=lambda r:r.get('unused_pool_match',False))
         first.extend(group[:n//2])
         second.extend(group[n//2:n])
         sealed.extend(group[n:])
@@ -69,6 +70,7 @@ def split(rows):
 
 def prepare():
     import pyarrow.parquet as pq
+    from . import direct
     for f,h in PINNED.items():
         if digest(f)!=h:
             raise ValueError('Pinned source mismatch: '+str(f))
@@ -88,8 +90,23 @@ def prepare():
     if len(rows)!=580+1962:
         raise ValueError('Omni integer pool mismatch')
     inputs = [CACHE/(n+'.json') for n in ('train','calib','dev','math500','aime24','aime25','aime26','hmmt26')]
-    cleaned = clean(rows,(r['text'] for f in inputs for r in read(f)))
+    planned = direct.training_data()
+    trained = [r['id'] for r in planned[:6400]]
+    for arm in direct.ARMS:
+        ids = [i for n in range(1,101) for i in read(direct.RUN/arm/'updates'/f'{n:03}.json')['ids']]
+        if ids!=trained or len(set(ids))!=6400:
+            raise ValueError('Unexpected step-100 training exposure: '+arm)
+    seen = [r['text'] for r in planned]+[r['text'] for f in inputs[1:] for r in read(f)]
+    cleaned = clean(rows,seen)
+    # Every >=6 integer Omni item matches the *candidate* pool, not the actual training set.
+    # Prefer pool-disjoint questions, flag the remaining hard stratum, never relax training exclusion.
+    disjoint = {r['id'] for r in clean(cleaned,(r['text'] for r in read(inputs[0])))}
+    for r in cleaned:
+        r['unused_pool_match'] = r['id'] not in disjoint
     pilot,sealed = split(cleaned)
+    overlap = Counter(r['stratum'] for r in pilot if r['unused_pool_match'])
+    if overlap!={'omni:3':8}:
+        raise ValueError('Unexpected candidate-only overlap')
     parts = {'pilot128.json':pilot,'smallmath_sealed.json':[r for r in sealed if r['id'].startswith('sm:')],
              'omni_int_sealed.json':[r for r in sealed if r['id'].startswith('omni:')]}
     if len({r['id'] for r in cleaned})!=len(cleaned) or len(cleaned)!=sum(map(len,parts.values())):
@@ -105,6 +122,9 @@ def prepare():
     hashes = {str(p.relative_to(CACHE)):(PINNED[p] if p in PINNED else digest(p)) for p in sorted(files)}
     stats = dict(seed=SPLIT_SEED,counts={k:len(v) for k,v in parts.items()},excluded_same_event=20,
                  dedup_removed=len(rows)-len(cleaned),clean_by_stratum=Counter(r['stratum'] for r in cleaned),
+                 trained_per_arm=len(trained),excluded_plan=len(planned),pilot_unused_pool_match=overlap,
+                 outside_pool=Counter(r['stratum'] for r in cleaned if not r['unused_pool_match']),
+                 sealed_unused_pool_match=sum(r['unused_pool_match'] for r in sealed),
                  pilot=QUOTAS,source_revisions=REVISIONS,sha256=hashes)
     if MANIFEST.exists() and read(MANIFEST)!=stats:
         raise FileExistsError('Refusing to overwrite manifest')

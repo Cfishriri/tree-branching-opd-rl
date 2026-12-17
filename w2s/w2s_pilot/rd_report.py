@@ -31,14 +31,16 @@ def refresh(run,state):
     lines = ['# Step-100 RL diagnostics | '+state['state'],'',
              'Exploratory. Answer cap 31,744. Strict / final-only semantic. Question bootstrap, not training variance.',
              'AIME repeats are clustered by question. Pilot uses rep 0 only. Collapse = <=32 unique IDs in last 2,048.',
+             'No pilot item matches the 19,200 planned prompts. Omni >=6 matches unused pool rows; see outside_pool separately.',
              'Polaris and Qwen3 have different native RoPE settings; this is not a pure RL intervention.','']
     panels = {}
-    for panel in ('aime','aime24','aime25','pilot','smallmath','omni'):
+    for panel in ('aime','aime24','aime25','pilot','outside_pool','smallmath','omni'):
         rows = {}
         for k,v in data.items():
             source = 'aime' if panel.startswith('aime') else 'pilot'
             if source in v:
-                rows[k] = [r for r in v[source] if source==panel or r['stratum'].split(':')[0]==panel]
+                rows[k] = [r for r in v[source] if source==panel or r['stratum'].split(':')[0]==panel
+                           or (panel=='outside_pool' and not r.get('unused_pool_match',False))]
         if not rows:
             continue
         table = {k:summary(x) for k,x in rows.items()}

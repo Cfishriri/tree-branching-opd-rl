@@ -29,6 +29,9 @@ def test_split_and_near():
     assert Counter(x['stratum'] for x in pilot[:64])=={k:v//2 for k,v in data.QUOTAS.items()}
     assert not {r['id'] for r in sealed}.intersection(r['id'] for r in pilot)
     assert len({r['seed'] for r in pilot})==128 and data.split(rows[::-1])==(pilot,sealed)
+    flagged = [dict(r,unused_pool_match=i%24>=16 or r['stratum']=='omni:3') for i,r in enumerate(rows)]
+    selected,_ = data.split(flagged)
+    assert Counter(r['stratum'] for r in selected if r['unused_pool_match'])=={'omni:3':8}
     t='How many different outcomes are there for this particular set of 37 dice?'
     assert data.clean([dict(id='a',text=t),dict(id='b',text=t+' Explain.')],[t])==[]
 
@@ -88,7 +91,8 @@ def test_cpu_real_prefix_forward():
 def test_atomic_summary(tmp_path):
     from w2s.w2s_delta.common import atomic,read
     records = [dict(id=f'{s}:{i}',stratum=s,strict_correct=i%2==0,semantic_correct=True,
-                    low_vocab_collapse=False,truncated=False,tokens=42,prefix_tokens=0,semantic_status='integer')
+                    low_vocab_collapse=False,truncated=False,tokens=42,prefix_tokens=0,semantic_status='integer',
+                    unused_pool_match=s=='omni:3')
                for s,n in data.QUOTAS.items() for i in range(n)]
     for label in ['S0','CR100','D100']:
         atomic(tmp_path/('diag_'+label)/'scores.json',dict(pilot=records))
@@ -96,4 +100,5 @@ def test_atomic_summary(tmp_path):
     out = read(tmp_path/'report.json')
     assert all(x['target'] for x in out['S0_strata'].values())
     assert out['panels']['pilot']['paired']['CR100-D100']['strict']['q']==0
+    assert out['panels']['outside_pool']['models']['S0']['n']==120
     assert (tmp_path/'report.md').is_file() and not list(tmp_path.rglob('*.part'))

@@ -81,6 +81,8 @@ def dry_run(cfg,scheduler):
     assert Counter(r['stratum'] for r in rows)==QUOTAS
     assert Counter(r['stratum'] for r in rows[:64])=={k:v//2 for k,v in QUOTAS.items()}
     assert len({r['id'] for r in rows})==len({r['seed'] for r in rows})==128
+    assert data['trained_per_arm']==6400 and data['excluded_plan']==19200
+    assert Counter(r['stratum'] for r in rows if r['unused_pool_match'])==data['pilot_unused_pool_match']=={'omni:3':8}
     seeds = {seeded(f"{SEED}:{r['id']}:{i}") for i in range(4) for r in (rows[:64] if i else rows)}
     assert len(seeds)==320 and all(rd.semantic('</think>'+r['gold'][0],False,r['gold'][0])[0] for r in rows)
     assert rd.semantic(r'</think>Answer: \frac{84}{2}',False,'42')[0]
@@ -129,5 +131,6 @@ def dry_run(cfg,scheduler):
         vllm=vllm.__version__,sampler=sampler,policy_probe=probe,scheduler=scheduler,step100=adapters,
         aime=aime,models=models,pair17=extra,contract=c.info,pilot=data['pilot'],counts=data['counts'],
         dedup_removed=data['dedup_removed'],same_event=data['excluded_same_event'],seeds=len(seeds),
+        exposure={k:data[k] for k in ('trained_per_arm','excluded_plan','pilot_unused_pool_match','outside_pool','sealed_unused_pool_match')},
         pilot_sha256=cfg['cache']['pilot128.json'],manifest_sha256=cfg['cache'][MANIFEST.name],
         admission='NVML idle + UUID flock + recheck',free_gib=round(shutil.disk_usage(ROOT).free/2**30,2))
