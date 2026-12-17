@@ -1,7 +1,7 @@
 """Single-writer summaries; bootstrap only fully paired panels, never individual responses."""
 from w2s.w2s_delta.common import atomic, now, read
 from w2s.w2s_delta.report import paired
-from .direct import ARMS, CAP, EVAL_CAP, MARKS, MAX_TOKENS, PANELS, QUESTIONS, REPS, STEPS
+from .direct import ARMS, CAP, EVAL_CAP, MARKS, MAX_TOKENS, PANELS, QUESTIONS, REPS, RUN, SOURCE_RUN, STEPS
 
 
 def compare(models,pairs):
@@ -11,9 +11,21 @@ def compare(models,pairs):
 
 
 def refresh(run,state):
-    def available(paths):
-        return {arm:read(path/'scores.json') for arm,path in paths.items() if (path/'scores.json').is_file()}
-    refs = available({a:run/('ref_'+a.replace('+','p')) for a in ('W0','W+','S0')})
+    def find(rel):
+        p = run/rel
+        if p.is_file():
+            return p
+        if run==RUN and (SOURCE_RUN/rel).is_file():
+            return SOURCE_RUN/rel
+        return None
+    def available(rels):
+        out = {}
+        for arm,rel in rels.items():
+            p = find(f'{rel}/scores.json')
+            if p is not None:
+                out[arm] = read(p)
+        return out
+    refs = available({a:'ref_'+a.replace('+','p') for a in ('W0','W+','S0')})
     contrasts = {'refs':compare(refs,[('W+','W0'),('W+','S0')])}
     training,marks,probes = {},{},{}
     for arm in ARMS:
@@ -21,9 +33,12 @@ def refresh(run,state):
         if files:
             training[arm] = read(files[-1])
     for step in MARKS:
-        probes[str(step)] = {a:read(run/a/f'probe_{step}.json')['summary'] for a in ARMS
-                             if (run/a/f'probe_{step}.json').is_file()}
-        models = available({a:run/a/f'eval_{step}' for a in ARMS})
+        probes[str(step)] = {}
+        for a in ARMS:
+            p = find(f'{a}/probe_{step}.json')
+            if p is not None:
+                probes[str(step)][a] = read(p)['summary']
+        models = available({a:f'{a}/eval_{step}' for a in ARMS})
         if models:
             marks[str(step)] = models
             contrasts[str(step)] = compare({**refs,**models},[('CR','D'),('CR','S0'),('D','S0'),

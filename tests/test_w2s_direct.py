@@ -151,11 +151,49 @@ def test_eval_resume_and_stop(tmp_path,monkeypatch):
 def test_lease_handoffs():
     stats = queue.simulate()
     assert stats['state']=='DONE' and stats['order']==list(d.JOBS) and stats['leases']==4
-    assert stats['first_wave']==['D','CR','ref_Wp','ref_W0']
+    assert stats['first_wave']==['D','CR','CA','B'] and stats['jobs']==4
     assert stats['staggered'] and stats['warning_only']
     assert all(len(t.encode())<=15 and '_end_' not in t for t in stats['titles'])
     for mod in (queue,d):
         assert 'dynamic_gpu_claims' not in Path(mod.__file__).read_text(encoding='utf8')
+
+
+def test_resume_from_source_run(tmp_path,monkeypatch):
+    src,run = tmp_path/'r01',tmp_path/'r02'
+    monkeypatch.setattr(d,'SOURCE_RUN',src)
+    monkeypatch.setattr(d,'SOURCE_SHA','oldsha')
+    monkeypatch.setattr(d,'RUN',run)
+    monkeypatch.setattr(queue,'RUN',run)
+    monkeypatch.setattr(d,'PANELS',{'dev':1})
+    student = tiny()[0][-1]
+    opt = torch.optim.AdamW([p for p in student.parameters() if p.requires_grad],lr=1e-5)
+    with torch.no_grad():
+        for name,p in student.named_parameters():
+            if 'lora_B' in name:
+                p.fill_(.25)
+    (student(torch.tensor([[1,2]])).logits.sum()*0+sum(p.sum() for p in student.parameters() if p.requires_grad)).backward()
+    opt.step()
+    ledger = dict(step=116,tokens=60000000,alpha=1.1,seconds=50000.,marks=[40,100],sha='oldsha',role='CR')
+    engine.save(src/'CR',student,opt,ledger)
+    fresh = tiny()[0][-1]
+    fresh_opt = torch.optim.AdamW([p for p in fresh.parameters() if p.requires_grad],lr=1e-5)
+    restored = d.restore_arm(run/'CR',fresh,fresh_opt,'newsha','CR')
+    assert restored['step']==116 and restored['sha']=='newsha' and restored['resumed_from']=='oldsha'
+    assert (run/'CR/latest.pt').is_file() and fresh_opt.state
+    for (na,pa),(nb,pb) in zip(student.named_parameters(),fresh.named_parameters()):
+        if 'lora_' in na:
+            torch.testing.assert_close(pa,pb)
+    for rel in ('CR/eval_40','CR/eval_100'):
+        atomic(src/rel/'scores.json',dict(dev=dict(n=1)))
+        assert d.has_scores(rel)
+    assert not d.has_scores('CR/eval_200')
+    for rel in ('CR/eval_200','CR/eval_300'):
+        atomic(run/rel/'scores.json',dict(dev=dict(n=1)))
+    atomic(run/'CR/complete.json',dict(job='CR',sha='newsha'))
+    assert queue.valid('CR','newsha')
+    engine.save(src/'D',student,opt,dict(ledger,sha='badsha',role='D'))
+    with pytest.raises(ValueError):
+        d.restore_arm(run/'D',fresh,fresh_opt,'newsha','D')
 
 
 def test_partial_and_paired_report(tmp_path):

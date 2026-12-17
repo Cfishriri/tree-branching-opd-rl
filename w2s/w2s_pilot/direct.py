@@ -9,12 +9,14 @@ from w2s.w2s_delta.tokens import paired
 from .common import SEED
 from .wave2 import BRIDGE, calibration
 
-NAME = 'w2s_direct_budget_20261216_r01'
+NAME = 'w2s_direct_budget_20261217_r02'
+SOURCE_RUN = ROOT/'runs/w2s_direct_budget_20261216_r01'
+SOURCE_SHA = '0b4bc73b0879087ecb0994a56ecc965114af0af8'
 RUN = ROOT/'runs'/NAME
 TMP = ROOT/'tmp'/NAME
 ARMS = ('D','CR','CA','B')
 WEAK = {'ref_Wp':'W+','ref_W0':'W0'}
-JOBS = ('D','CR',*WEAK,'CA','B')
+JOBS = ('D','CR','CA','B')
 DEPS = {}
 TITLES = {k:'w2s_db_'+k for k in JOBS}
 QUEUE_TITLE = 'w2s_db_queue'
@@ -102,6 +104,37 @@ def sync_policy(llm,student):
     return count
 
 
+def has_scores(rel):
+    for root in (RUN,SOURCE_RUN):
+        p = root/rel/'scores.json'
+        if p.is_file() and set(read(p))==set(PANELS):
+            return True
+    return False
+
+
+def restore_arm(path,student,opt,sha,arm):
+    import torch
+    from peft import get_peft_model_state_dict, set_peft_model_state_dict
+    from w2s.w2s_delta import engine
+    if (path/'latest.pt').is_file():
+        return engine.restore(path,student,opt,sha,arm)
+    src = SOURCE_RUN/arm/'latest.pt'
+    if src.is_file():
+        saved = torch.load(src,map_location='cpu',weights_only=True)
+        state = dict(saved['ledger'])
+        if (state['sha'],state['role'])!=(SOURCE_SHA,arm):
+            raise ValueError('Source checkpoint identity mismatch')
+        if set(saved['adapter'])!=set(get_peft_model_state_dict(student)):
+            raise ValueError('Source adapter mismatch')
+        set_peft_model_state_dict(student,saved['adapter'])
+        opt.load_state_dict(saved['opt'])
+        state['resumed_from'] = SOURCE_SHA
+        state['sha'] = sha
+        engine.save(path,student,opt,state)
+        return state
+    return engine.restore(path,student,opt,sha,arm)
+
+
 def train_to(path,arm,sha,mark,rows,c,llm):
     import torch
     from peft import get_peft_model_state_dict
@@ -118,7 +151,7 @@ def train_to(path,arm,sha,mark,rows,c,llm):
     actions = tuple(torch.tensor(c.actions[k],device=device) for k in ('W0','S0'))
     opt = torch.optim.AdamW([p for p in student.parameters() if p.requires_grad],lr=1e-5,
                             betas=(.9,.95),weight_decay=.01)
-    ledger = engine.restore(path,student,opt,sha,arm)
+    ledger = restore_arm(path,student,opt,sha,arm)
     if not 0<=ledger['step']<=mark or ledger['marks']!=[i for i in MARKS if i<=ledger['step']]:
         raise ValueError('Inconsistent update checkpoint')
     generate = sampler(llm,c)
@@ -216,12 +249,11 @@ def execute(job,sha):
         if job in WEAK:
             evaluate(path,key,batch,c)
         else:
-            if job=='CA':
+            if job=='CA' and not has_scores('ref_S0'):
                 evaluate(RUN/'ref_S0','S0',batch,c)
             rows = training_data()
             for mark in MARKS:
-                scores = path/f'eval_{mark}'/'scores.json'
-                if scores.is_file() and set(read(scores))==set(PANELS):
+                if has_scores(f'{job}/eval_{mark}'):
                     continue
                 stop(RUN)
                 train_to(path,job,sha,mark,rows,c,llm)

@@ -43,18 +43,6 @@ def simulate():
     q.tick()
     assert len(q.state['warnings'])==1 and len(q.running)==4
     rows[1]['pids'] = []
-    done.update(d.WEAK)
-    q.tick()
-    rows[2]['pids'] = [19]
-    q.tick()
-    assert 2 in q.held and 2 not in q.running and not closed
-    rows[2]['pids'] = []
-    q.tick()
-    assert q.running[2][0]=='CA' and len(grants)==1
-    loaded.add('CA')
-    q.tick()
-    q.tick()
-    assert q.running[3][0]=='B' and not closed
     for _ in range(32):
         loaded.update(j for j,_ in q.running.values())
         done.update(loaded)
@@ -70,14 +58,21 @@ def simulate():
 
 def valid(job,sha):
     path = RUN/job
-    panels = [path] if job in d.WEAK else [path/f'eval_{k}' for k in d.MARKS]
+    panels = [job] if job in d.WEAK else [f'{job}/eval_{k}' for k in d.MARKS]
     if job=='CA':
-        panels.append(RUN/'ref_S0')
+        panels.append('ref_S0')
     if job in d.ARMS and not (path/'latest.pt').is_file():
         return False
+    def score_file(rel):
+        p = RUN/rel/'scores.json'
+        if p.is_file():
+            return p
+        if rel=='ref_S0' or rel.endswith(('/eval_40','/eval_100')):
+            return d.SOURCE_RUN/rel/'scores.json'
+        return p
     try:
         return (read(path/'complete.json')==dict(job=job,sha=sha) and
-                all({k:s['n'] for k,s in read(p/'scores.json').items()}==d.PANELS for p in panels))
+                all({k:s['n'] for k,s in read(score_file(rel)).items()}==d.PANELS for rel in panels))
     except (OSError,KeyError,ValueError):
         return False
 

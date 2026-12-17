@@ -131,7 +131,21 @@ def dry_run(cfg,scheduler):
             seeds.add(sp.seed)
         assert len(seeds)==1
         panels[name] = dict(n=n,max_prompt=length,cap=d.EVAL_CAP)
-    assert scheduler['state']=='DONE' and scheduler['jobs']==6
+    for ref in ('ref_W0','ref_Wp','ref_S0'):
+        scores = read(d.SOURCE_RUN/ref/'scores.json')
+        assert {k:s['n'] for k,s in scores.items()}==d.PANELS
+    resumed_from = {}
+    for arm in d.ARMS:
+        for mark in (40,100):
+            scores = read(d.SOURCE_RUN/arm/f'eval_{mark}'/'scores.json')
+            assert {k:s['n'] for k,s in scores.items()}==d.PANELS
+        saved = torch.load(d.SOURCE_RUN/arm/'latest.pt',map_location='cpu',weights_only=True)
+        ledger = saved['ledger']
+        assert (ledger['sha'],ledger['role'])==(d.SOURCE_SHA,arm)
+        assert 100<=ledger['step']<200 and ledger['marks']==[40,100] and saved['opt']['state']
+        resumed_from[arm] = dict(step=ledger['step'],tokens=ledger['tokens'],marks=ledger['marks'])
+        del saved
+    assert scheduler['state']=='DONE' and scheduler['jobs']==len(d.JOBS)
     assert all(len(t.encode())<=15 and '_end_' not in t for t in scheduler['titles'])
     release = ROOT/'releases'/d.NAME
     imports = {k:str(Path(m.__file__).resolve()) for k,m in sys.modules.items()
@@ -143,6 +157,7 @@ def dry_run(cfg,scheduler):
         run_started=False,run_exists=d.RUN.exists(),driver_load_attempts=attempts,imports=imports,
         vllm=vllm.__version__,sampler=sampler,policy_probe=probe,settings=d.V1_SETTINGS,models=models,
         admission='NVML idle + UUID flock + recheck',scheduler=scheduler,panels=panels,marks=d.MARKS,
+        source_run=str(d.SOURCE_RUN),source_sha=d.SOURCE_SHA,resumed_from=resumed_from,
         train_questions=len(train),prompt_upper_bound=longest,questions_per_step=d.QUESTIONS,samples_per_question=d.REPS,
         train_cap=d.CAP,steps=d.STEPS,max_tokens=d.MAX_TOKENS,bridge_sha256=cfg['bridge'],weights=weights,
         fixed_probe=dict(n=len(trajectories),over_2k=sum(len(y)>2048 for _,_,y in trajectories),sha256=SHA),
