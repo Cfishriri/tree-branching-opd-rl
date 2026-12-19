@@ -70,4 +70,4 @@
 | **Epistemic Vcap** | 四相容世界可达盲决策价值 `V_cap` vs `V_now`（4 臂×3 种子） | 高信息缺口合成工单（1,024 题） | **已证伪结项** |
 
 - 核心历史代码：`w2s/adopd_v6/`、`w2s/epistemic_vcap/`、`w2s/musique_frontier_pi/`、`scripts/`、`tests/`。
-- **新阶段延续**：Weak-to-Strong（W2S + RL 前后 Δ 约束 + Latent OPD）已独立迁至 **[Cfishriri/W2S](https://github.com/Cfishriri/W2S)**。
+- **新阶段延续**：Weak-to-Strong（W2S + RL 前后 Δ 约束 + Latent OPD）代码位于 `w2s/w2s_delta/`、`w2s/w2s_pilot/`、`colab/`，完整实验结论与机制诊断归档见 **[reports/w2s_20261217/README.md](reports/w2s_20261217/README.md)** 与 **[W2S_弱到强隐空间RL增量汇报_20261217.md](reports/W2S_弱到强隐空间RL增量汇报_20261217.md)**（独立新仓库链接：[Cfishriri/W2S](https://github.com/Cfishriri/W2S)）。

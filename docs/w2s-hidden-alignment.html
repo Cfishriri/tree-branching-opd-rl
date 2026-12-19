@@ -1,0 +1,670 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#faf9f5">
+<title>隐状态怎样对齐？从一条轨迹读懂 CA 投影与 CR 关系蒸馏 · W2S 后训练实习课</title>
+<style>
+:root{--paper:#faf9f5;--white:#fffefa;--ink:#172e30;--mute:#566767;--line:#d5d9d1;--pale:#efefe8;--teal:#006b64;--mint:#e3f2ed;--rust:#af491f;--peach:#f9ebdf;--blue:#355b96;--warn:#a0382a;--mono:'Cascadia Code','SFMono-Regular',Consolas,monospace;--serif:'Iowan Old Style',Georgia,'Source Han Serif SC','Noto Serif CJK SC','Songti SC','SimSun',serif;--sans:'Inter','Segoe UI','PingFang SC','Microsoft YaHei',system-ui,sans-serif}
+*{box-sizing:border-box}html{scroll-padding-top:26px}body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.85 var(--sans);-webkit-font-smoothing:antialiased}a{color:var(--teal);text-underline-offset:4px}a:hover{text-decoration-thickness:2px}button,input,textarea{font:inherit;color:inherit;accent-color:var(--teal)}button,summary,label:has(input){cursor:pointer}button{background:var(--white);border:1px solid #bcc9c4;border-radius:6px;padding:7px 15px;line-height:1.55;font-size:14px;font-weight:600}button:hover{border-color:var(--teal);color:var(--teal);background:var(--mint)}button.primary,button[aria-pressed=true]{background:var(--teal);color:#fff;border-color:var(--teal)}button.primary:hover{background:#005953}button:disabled{opacity:.55;cursor:default}button:focus-visible,summary:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #4c8cce;outline-offset:4px}button.link{border:0;background:transparent;padding:4px 0;color:var(--teal);text-decoration:underline;text-underline-offset:4px}h1,h2,h3,h4,p,figure,dl,ul,ol{margin:0}h1,h2{font-family:var(--serif);letter-spacing:-.035em;line-height:1.28;text-wrap:balance}h1{font-size:clamp(40px,4.3vw,64px);font-weight:700}h2{font-size:clamp(28px,3vw,40px);margin:7px 0 15px}h3{font-size:21px;line-height:1.48;letter-spacing:-.016em;margin:34px 0 11px}h4{font-size:16px;line-height:1.6}p+p,p+ul,p+ol,ul+p,ol+p{margin-top:12px}ul,ol{padding-left:1.5em}li+li{margin-top:7px}li::marker{color:var(--teal);font-weight:700}b,strong{font-weight:700}em{font-style:normal;color:var(--teal);font-weight:700}small,.small{font-size:13px;line-height:1.72;color:var(--mute)}sub,sup{font-size:.73em;line-height:0}code,kbd,.mono{font-family:var(--mono);font-size:.94em;font-variant-numeric:tabular-nums}code{overflow-wrap:anywhere;background:#eeeee6;border-radius:3px;padding:.09em .3em}pre{font:14px/1.75 var(--mono);background:#183537;color:#f4f6ed;padding:19px 22px;border-radius:7px;overflow:auto;tab-size:4;margin:17px 0}pre code{background:none;font-size:inherit;padding:0;overflow-wrap:normal}pre .note{color:#99d8c9}::selection{background:#c2e3d8;color:#122821}.weak{color:var(--rust)}.student{color:var(--teal)}.dim{color:var(--mute)}.num{font:600 12px/1.4 var(--mono);letter-spacing:.09em}.kicker{font:600 12px/1.55 var(--mono);letter-spacing:.115em;color:var(--teal);text-transform:uppercase}.skip{position:fixed;left:-200vw;top:10px}.skip:focus{left:12px;z-index:10;padding:10px;background:white}#readbar{position:fixed;top:0;left:0;z-index:8;height:3px;background:var(--teal);width:0;pointer-events:none}
+.wrap{width:min(1190px,calc(100% - 96px));margin:auto}.mast{display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:79px;border-bottom:1px solid var(--ink)}.brand,.mast-actions,.row{display:flex;align-items:center;gap:13px;flex-wrap:wrap}.brand{gap:15px;font-weight:650;font-size:15px}.symbol{font:700 28px/1 var(--serif);letter-spacing:-1.5px;color:var(--ink)}.symbol i{font-style:normal;color:var(--teal);font-weight:400}.divider{width:1px;height:20px;background:var(--line)}.mast-actions a{font-size:14px;font-weight:600;text-decoration:none}.mast-actions button{font-weight:500;padding:5px 12px;background:transparent}.shell{display:grid;grid-template-columns:206px minmax(0,1fr);gap:clamp(38px,6vw,92px);align-items:start}.rail{position:sticky;top:28px;margin-top:52px;max-height:calc(100vh - 58px);overflow-y:auto;padding:0 12px 10px 0;scrollbar-width:thin}.rail nav{display:grid;gap:2px;margin:16px 0 22px}.rail nav a{color:var(--mute);text-decoration:none;display:flex;gap:11px;align-items:baseline;font-size:14px;line-height:1.5;padding:10px 5px 10px 12px;border-left:2px solid var(--line)}.rail nav a span{font:12px var(--mono);color:#73827f}.rail nav a[aria-current=true],.rail nav a:hover{color:var(--teal);background:linear-gradient(90deg,var(--mint),transparent);border-color:var(--teal);font-weight:650}.rail nav a[aria-current=true] span{color:inherit}.rail-info{border-top:1px solid var(--line);padding-top:17px;margin-top:20px}.rail-info p{margin-top:6px}.rail-info a{text-decoration:none;font-size:13px}.task-count{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:13px}.task-count strong{font-family:var(--mono)}progress{width:100%;height:6px;border:0;display:block;margin:11px 0 8px;background:#ddd;border-radius:4px;overflow:hidden}progress::-webkit-progress-bar{background:#e1e5df}progress::-webkit-progress-value{background:var(--teal)}.mobile-nav{display:none}main{min-width:0;padding-bottom:55px}.intro{padding:51px 0 48px}.intro h1{margin:14px 0}.subtitle{font-size:clamp(18px,1.7vw,23px);line-height:1.63;font-weight:550;color:var(--mute);letter-spacing:-.01em}.lede{font-size:18px;line-height:1.88;margin:16px 0 21px;max-width:46em}.intro .lede{margin-top:23px}.chapter{border-top:1px solid var(--ink);padding:45px 0 52px}.chapter .sec{display:flex;gap:13px;align-items:center;color:var(--teal);font:600 12px var(--mono);letter-spacing:.08em}.sec .idx{padding:3px 6px;border:1px solid var(--teal);border-radius:3px}.chapter h2+p{color:var(--mute);font-size:17px;line-height:1.83}.hero-figure{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:18px 0;margin:25px 0 17px;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(220px,1fr);gap:25px;align-items:center}.hero-figure svg{width:100%;height:auto;display:block}.hero-figure figcaption{border-left:1px solid var(--line);padding:6px 0 6px 24px}.hero-figure figcaption strong{font-size:16px}.hero-figure figcaption p{font-size:14px;line-height:1.75;margin-top:4px}.hero-figure figcaption p+strong{margin-top:16px;display:block}.path{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:22px}.path a{font-size:14px;font-weight:600;text-decoration:none;border-bottom:1px solid var(--line);padding-bottom:9px;display:flex;gap:8px;align-items:center}.path .num{color:var(--mute);font-weight:400;letter-spacing:0}.path a:hover{border-color:var(--teal)}.split{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin:20px 0}.split>div{border-top:2px solid var(--teal);padding-top:12px}.split>div:first-child{border-color:var(--rust)}.split p{margin-top:6px;font-size:15px}.call{border-left:3px solid var(--teal);padding:13px 18px;margin:19px 0 0;background:var(--mint);font-size:15px}.call.caution{background:var(--peach);border-color:var(--rust)}.call strong{color:var(--teal)}.call.caution strong{color:var(--rust)}.formula{font:18px/1.85 Georgia,'Times New Roman','Microsoft YaHei',serif;background:var(--white);border:1px solid var(--line);padding:14px 20px;border-radius:5px;margin:16px 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.formula .line{display:block}.formula .explain{display:block;margin-top:5px;font:14px/1.75 var(--sans);color:var(--mute)}.formula.compact{font-size:17px}.formula .label{font:600 12px var(--mono);letter-spacing:.04em;color:var(--mute);display:inline-block;min-width:42px}.source{font-size:13px;line-height:1.7;color:var(--mute);display:block;margin-top:18px;overflow-wrap:anywhere}.source code{font-size:12.5px}.table-wrap{overflow-x:auto;margin:15px 0;scrollbar-width:thin}table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.72;text-align:left;font-variant-numeric:tabular-nums}th,td{padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}th{background:#eeefe8;font-weight:650;text-align:left}td:first-child{font-weight:600}tr.highlight{background:var(--mint)}.nowrap{white-space:nowrap}details{border-top:1px solid var(--line);margin-top:18px;padding:0}summary{list-style:none;display:flex;align-items:baseline;gap:12px;padding:13px 0;font-weight:600;color:var(--teal);font-size:15px}summary::-webkit-details-marker{display:none}summary:before{content:'+';font:17px var(--mono);flex:none}details[open]>summary:before{content:'−'}details[open]>summary{padding-bottom:9px}details>p,details>ul,details>ol{font-size:15px}details>p:last-child,details>ul:last-child{padding-bottom:5px}
+.lab{margin:22px 0 19px;background:var(--white);border:1px solid #becac3;border-radius:8px;overflow:hidden}.lab-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px 22px;border-bottom:1px solid var(--line);flex-wrap:wrap}.lab-head h3{font-size:17px;margin:0}.lab-head .num{color:var(--teal)}.lab-main{padding:21px 23px}.lab-foot{padding:13px 22px;background:#eef3ed;border-top:1px solid var(--line);font-size:14px;line-height:1.75}.token-line{display:grid;gap:7px;grid-template-columns:repeat(7,minmax(0,1fr));margin:13px 0 18px}.token-line button{padding:9px 0 8px;display:flex;gap:4px;align-items:center;flex-direction:column;font:600 23px/1.45 var(--mono)}.token-line button span{font:12px var(--mono);color:var(--mute)}.token-line button[aria-pressed=true] span{color:white}.token-line .past{background:var(--mint);color:var(--teal)}.trace{display:grid;grid-template-columns:1fr 1fr;gap:21px}.trace>div{padding:12px 0 0;border-top:1px solid var(--line)}.trace samp{font:600 22px/1.5 var(--mono);display:block;overflow-wrap:anywhere;margin:6px 0}.trace .n{font:15px/1.8 var(--mono);font-weight:600;display:block}.trace h4{font-size:14px}.trace p{margin:5px 0}.fit-steps{counter-reset:fit;list-style:none;padding:0;margin:20px 0 0}.fit-steps>li{position:relative;padding:0 0 13px 45px}.fit-steps>li:before{counter-increment:fit;content:counter(fit);position:absolute;top:1px;left:0;background:var(--ink);color:var(--paper);width:28px;height:28px;border-radius:50%;text-align:center;font:600 14px/28px var(--mono)}.fit-steps h3{margin:0 0 6px;font-size:19px}.fit-steps p{font-size:15px}.fit-steps li:last-child{padding-bottom:0}.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.controls .link{margin-left:auto}.lab-split{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:center;margin-top:15px}.lab-split>div{min-width:0}.graph{display:block;width:100%;height:auto;max-width:360px;margin:auto}.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;line-height:1.6;justify-content:center;font-weight:600}.range-label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;font-weight:500;flex-wrap:wrap}.range-label output{font-family:var(--mono);color:var(--teal);font-weight:600}input[type=range]{display:block;width:100%;margin:12px 0 6px;cursor:pointer}.matrix{display:inline-grid;grid-template-columns:repeat(2,1fr);text-align:center;column-gap:18px;row-gap:2px;padding:3px 11px;border-left:1px solid;border-right:1px solid;border-radius:4px;font:14px/1.6 var(--mono);vertical-align:middle}.matrix-line{display:flex;align-items:center;gap:15px;font-family:var(--serif);margin:14px 0}.metrics{border-top:1px solid var(--line);padding-top:12px;font-size:14px}.metrics p{margin:0}.metrics samp{font:14px/1.8 var(--mono)}#toyLoss{font:600 24px/1.6 var(--mono);color:var(--teal);overflow-wrap:anywhere}.mask{display:grid;grid-template-columns:1fr repeat(6,1fr);grid-auto-rows:39px;gap:4px;align-items:stretch;max-width:412px;margin:0 auto}.mask>span,.mask button{display:grid;place-content:center;font:600 13px var(--mono);border-radius:4px}.mask button{padding:0;font-family:var(--sans);border-color:transparent}.mask .pa{background:var(--peach);color:#893710}.mask .aa{background:var(--mint);color:var(--teal)}.mask .off{background:#efefe9;color:#75817b}.mask button:hover,.mask button[aria-pressed=true]{border:2px solid var(--ink);color:inherit}.mask .mrow{color:var(--teal)}.mask-detail h4{margin-bottom:6px}.mask-detail{font-size:15px}.mask-detail .mono{font-size:13px}.mask-detail p{min-height:3.6em}.mask-detail .pair-id{font:600 21px/1.4 var(--mono);color:var(--teal);margin:6px 0 9px}.evidence{margin-top:18px;display:grid;grid-template-columns:1fr 1fr;gap:20px}.evidence div{border-top:1px solid var(--line);padding-top:12px}.evidence b{display:block;font:600 35px/1.5 var(--serif);color:var(--teal)}.evidence p{font-size:15px}.ladder{margin-top:18px}.ladder dt{font-weight:650;color:var(--teal)}.ladder dd{margin:3px 0 16px}.speech{font-family:var(--serif);font-size:18px;line-height:1.95;padding:0 0 0 20px;border-left:3px solid var(--teal);margin:19px 0 13px}.speech p+p{margin-top:10px}
+.score-strip{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:15px 18px;margin:17px 0;background:var(--mint);border-radius:6px}.score-strip output{font:700 20px var(--mono);color:var(--teal)}.quiz-item{border:0;border-bottom:1px solid var(--line);min-width:0;padding:0 0 20px;margin:24px 0}.quiz-item legend{font-weight:650;line-height:1.65;padding:0;margin-bottom:9px}.qno{font:600 13px var(--mono);letter-spacing:.05em;color:var(--teal);display:inline-block;margin-right:10px}.quiz-item label{display:flex;gap:10px;align-items:baseline;position:relative;cursor:pointer;padding:7px 11px;border-radius:4px;font-size:15px;line-height:1.62;margin-top:3px;border:1px solid transparent}.quiz-item label:hover{background:var(--pale)}.quiz-item label:has(input:checked){background:#e9f0ed;border-color:#accbc0}.quiz-item input{flex:none;margin:0;width:15px;height:15px;position:relative;top:2px}.quiz-item .letter{font:600 13px var(--mono);color:var(--mute)}.quiz-item .right,.quiz-item label.right:has(input:checked){background:var(--mint);border-color:#7fbaab}.quiz-item label.wrong:has(input:checked){background:var(--peach);border-color:#cd9c7b}.feedback{font-size:14px;margin:10px 0 0;padding:10px 12px;border-left:3px solid var(--teal);background:var(--white)}.feedback.miss{border-color:var(--rust)}.feedback.miss b{color:var(--warn)}.feedback b{color:var(--teal)}.quiz-item details{margin-top:7px;border:0}.quiz-item summary{padding:4px 0;font-size:13px;font-weight:500}.quiz-item details p{font-size:14px;color:var(--mute)}.quiz-item summary:before{font-size:13px}.quiz-result{margin:18px 0 0;font-size:15px}.quiz-result a{margin-right:12px;display:inline-block}.written{padding:23px 0;border-bottom:1px solid var(--line)}.written h3{margin:0 0 10px;font-size:19px}.written details{margin-top:8px;border:0}.written textarea{resize:vertical;display:block;margin:13px 0 0;padding:12px 14px;background:var(--white);border:1px solid #bdc8c0;border-radius:5px;font-size:15px;line-height:1.7;width:100%;min-height:95px}.rubric{font-size:14px;color:var(--teal);margin-top:9px}.refs{padding:27px 0 10px;border-top:1px solid var(--ink)}.refs h2{font-size:26px}.refs li{font-size:14px}.refs a{overflow-wrap:anywhere}.end{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-top:30px;border-top:1px solid var(--line);padding-top:17px;font-size:13px;color:var(--mute)}.print-only{display:none}
+@media(max-width:1080px){.wrap{width:calc(100% - 56px)}.shell{grid-template-columns:180px minmax(0,1fr);gap:38px}.hero-figure{gap:16px}.hero-figure figcaption{padding-left:16px}.path a{flex-wrap:wrap;gap:3px 8px}.lab-split{gap:20px}}
+@media(max-width:900px){.wrap{width:min(760px,calc(100% - 48px))}.shell{display:block}.rail{display:none}.mobile-nav{display:block;border-bottom:1px solid var(--line);margin-top:0}.mobile-nav summary{font-size:14px;padding:10px 0}.mobile-nav nav{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:0 0 14px}.mobile-nav nav a{font-size:14px;text-decoration:none}.mobile-nav nav span{font:12px var(--mono);color:var(--mute);margin-right:7px}.intro{padding-top:34px}.mast{min-height:68px}.chapter{padding:40px 0}.hero-figure{grid-template-columns:1.45fr 1fr}.brand{font-size:14px}.hero-figure figcaption p{font-size:13px}}
+@media(max-width:650px){body{font-size:15.5px;line-height:1.83}.wrap{width:calc(100% - 36px)}.mast{min-height:60px;gap:12px}.brand,.mast-actions{gap:10px}.brand{font-size:13px}.symbol{font-size:23px}.mast-actions button,.divider{display:none}.mast-actions a{font-size:13px}h1{font-size:clamp(32px,8.7vw,44px)}.intro{padding:29px 0 33px}.intro h1{margin:10px 0}.subtitle{font-size:17px}.lede,.chapter h2+p{font-size:16px}.hero-figure{display:block;padding:12px 0 14px;margin:19px 0 14px}.hero-figure figcaption{border:0;border-top:1px dashed var(--line);padding:13px 0 0;margin-top:7px}.hero-figure figcaption p{font-size:14px}.hero-figure figcaption p+strong{margin-top:11px}.path{grid-template-columns:1fr 1fr;gap:10px 15px}.path a{font-size:13px}.chapter{padding:32px 0 36px}h2{font-size:27px}h3{font-size:19px;margin-top:27px}.split,.lab-split{grid-template-columns:minmax(0,1fr);gap:17px}.split>div{padding-top:9px}.lab-head{padding:12px 14px;gap:3px 8px}.lab-head h3{font-size:16px}.lab-main{padding:15px 13px}.lab-foot{padding:12px 14px}.lab-split{margin-top:11px}.token-line{gap:4px}.token-line button{font-size:18px}.token-line button span{font-size:10px}.trace{gap:10px}.trace .n{font-size:13px}.trace samp{font-size:19px}.trace h4{font-size:13px}.trace p{font-size:13px}.formula,.formula.compact{font-size:16px;padding:12px 13px}.fit-steps>li{padding-left:32px}.fit-steps>li:before{width:23px;height:23px;font-size:12px;line-height:23px}.fit-steps h3{font-size:17px}.fit-steps .formula{margin-left:-32px}.fit-steps .explain{font-size:13px}.call{padding:11px 13px;font-size:14px}.controls button{font-size:13px;padding:7px 10px}.controls .link{padding:4px 0}.mask{grid-auto-rows:35px;gap:3px}.mask-detail p{min-height:auto}.evidence{gap:14px}.evidence b{font-size:29px}.evidence p{font-size:14px}th,td{padding:9px 8px;font-size:13px}table.wide{min-width:540px}pre{font-size:12.5px;padding:14px}.speech{font-size:16px;padding-left:13px}.quiz-item label{padding:7px 5px;gap:7px;font-size:14px}.quiz-item legend{font-size:15.5px}.written h3{font-size:17px}.row{gap:8px}.score-strip{padding:12px 13px}.kicker{font-size:11px}.small{font-size:13px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+@page{size:A4;margin:16mm 16mm 18mm}
+@media print{body{background:#fff;color:#111;font-size:10.5pt;line-height:1.58}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}.wrap{width:100%}.shell{display:block}.rail,.mobile-nav,.mast-actions,#readbar,.skip,.path,.controls,button.link,.noprint,.quiz-item details,.quiz-item .feedback,.score-strip,textarea{display:none!important}.print-only{display:block}.mast{min-height:40px}.intro,.chapter{padding:20px 0}.chapter h2+p,.lede{font-size:11pt}.chapter h2,.refs h2{font-size:20pt}.intro h1{font-size:30pt}h3{font-size:14pt;margin:18px 0 8px}h1,h2,h3,h4,summary,.sec,legend{break-after:avoid}table,figure,pre,.formula,.call,.quiz-item,.evidence,.speech,.lab,.fit-steps li{break-inside:avoid}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:9pt}details>p,details>ul,details>ol,.lab-foot,.fit-steps p,.quiz-item label{font-size:10pt}.table-wrap{overflow:visible}.hero-figure{grid-template-columns:1.3fr 1fr}.lab-main{padding:11px 16px}.lab-split{grid-template-columns:1fr 1fr}a{color:inherit;text-decoration:none}.formula{font-size:12pt}.quiz-item{margin:10px 0;padding-bottom:9px}.quiz-item label{padding:2px 6px}.written{padding:14px 0}.written h3{font-size:13pt}.print-key{break-before:page}.chapter#quiz,.chapter#oral{break-before:page}#notesStatus{display:none}.end{margin-top:14px}}
+</style>
+</head>
+<body>
+<a class="skip" href="#content">跳到正文</a><div id="readbar" aria-hidden="true"></div>
+<div class="wrap">
+<header class="mast" id="top">
+  <div class="brand"><span class="symbol">W<i>→</i>S</span><span class="divider"></span><span>大模型后训练 · 实验精读</span></div>
+  <div class="mast-actions"><a href="#quiz">开始自测 ↗</a><button type="button" id="print">打印 / 存为 PDF</button></div>
+</header>
+<details class="mobile-nav"><summary>章节导航 · 8 节与源码索引</summary><nav id="mnav" aria-label="移动版目录"></nav></details>
+<div class="shell">
+<aside class="rail" aria-label="讲义导航">
+  <div class="kicker">学习路线 / INDEX</div>
+  <nav id="nav" aria-label="章节目录">
+    <a href="#overview" aria-current="true"><span>00</span>先看全局</a>
+    <a href="#trace"><span>01</span>同一个推理位置</a>
+    <a href="#bridge"><span>02</span>CA 的桥怎么拟合</a>
+    <a href="#delta"><span>03</span>亲手算一遍投影</a>
+    <a href="#relational"><span>04</span>CR 怎样绕开投影</a>
+    <a href="#posttrain"><span>05</span>损失与后训练</a>
+    <a href="#evidence"><span>06</span>如何回答面试官</a>
+    <a href="#quiz"><span>07</span>客观题 · 即时批改</a>
+    <a href="#oral"><span>08</span>手推与模拟面试</a>
+    <a href="#sources"><span>↳</span>源码与延伸阅读</a>
+  </nav>
+  <div class="rail-info"><div class="task-count">客观题已作答 <strong id="navCount">0 / 10</strong></div><progress id="navProgress" value="0" max="10" aria-label="已回答的客观题数"></progress><a href="#quiz" id="navScore">去做第一题 →</a></div>
+  <div class="rail-info small">项目口径 · Step 100<p>橙色标记<span class="weak"><b>弱教师 W</b></span><br>青色标记<span class="student"><b>强学生 S</b></span></p></div>
+</aside>
+<main id="content">
+<article>
+<section class="intro" id="overview">
+  <div class="kicker">W2S &nbsp; / &nbsp; DIRECT BUDGET &nbsp; · &nbsp; 交互讲义</div>
+  <h1>隐状态怎样对齐？</h1>
+  <p class="subtitle">从同一条推理轨迹，读懂 CA 的投影与 CR 的关系蒸馏</p>
+  <p class="lede">假设学生写到「12 +」时，弱教师在 RL 前后的内部表示发生了变化。我们想让学生也学到这个变化。可教师的一行有 <b class="weak">1,536 个数</b>，学生有 <b class="student">2,560 个数</b>，连第 1 维代表什么都未必相同。该拿什么比？</p>
+  <figure class="hero-figure">
+    <svg viewBox="0 0 484 246" role="img" aria-labelledby="heroTitle heroDesc">
+      <title id="heroTitle">CA 在同一比较空间中对比两条变化向量</title><desc id="heroDesc">弱教师和学生分别在模型内部做新状态减参考状态，再乘以各自的固定映射，得到弱模型 PCA 坐标中的两条 256 维向量。虚线段表示要缩小的差距。</desc>
+      <defs>
+        <marker id="wArr" markerWidth="6" markerHeight="6" refX="5.4" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#af491f"/></marker>
+        <marker id="sArr" markerWidth="6" markerHeight="6" refX="5.4" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#006b64"/></marker>
+        <marker id="aArr" markerWidth="6" markerHeight="6" refX="5.5" refY="3" orient="auto"><path d="M0 0L6 3L0 6" stroke="#74827e" fill="none"/></marker>
+      </defs>
+      <g font-family="'Segoe UI','Microsoft YaHei',sans-serif" fill="#172e30" font-size="14">
+        <text x="6" y="19" fill="#af491f" font-weight="650">弱教师 · 1,536 维</text>
+        <g stroke="#d4d9d1" stroke-width="1.1" fill="none"><path d="M10 50L144 50M10 74L144 74M10 98L144 98M30 29L30 112M65 29L65 112M100 29L100 112M135 29L135 112"/><path d="M11 173L148 151M11 197L148 175M11 221L148 199M25 154L41 234M59 149L75 229M93 144L109 224M127 139L143 219"/></g>
+        <circle cx="30" cy="95" r="4.5" fill="#af491f"/><path d="M30 95L118 49" stroke="#af491f" stroke-width="3.4" marker-end="url(#wArr)"/><text x="15" y="114">W₀</text><text x="111" y="39">W+</text>
+        <text x="6" y="139" fill="#006b64" font-weight="650">强学生 · 2,560 维</text><circle cx="42" cy="173" r="4.5" fill="#006b64"/><path d="M42 173L115 212" stroke="#006b64" stroke-width="3.4" marker-end="url(#sArr)"/><text x="20" y="166">S₀</text><text x="111" y="233">Sθ</text>
+        <g fill="none" stroke="#74827e" stroke-width="1.4" marker-end="url(#aArr)"><path d="M159 72C229 72 218 121 268 121"/><path d="M160 190C231 190 219 142 268 142"/></g>
+        <g font-family="Georgia,serif" font-size="18" font-style="italic"><text x="176" y="62" fill="#af491f">× F<tspan font-size="12" dy="4">W</tspan></text><text x="175" y="214" fill="#006b64">× F<tspan font-size="12" dy="4">S</tspan></text></g>
+        <text x="285" y="24" font-weight="650">同一套坐标 · 256 维</text>
+        <g stroke="#dae0d8" fill="none"><path d="M288 75H466M288 107H466M288 139H466M288 171H466M325 44V203M358 44V203M391 44V203M424 44V203M457 44V203"/></g>
+        <path d="M292 43V203H473" fill="none" stroke="#82958f" stroke-width="1.4"/>
+        <path d="M292 203L390 70" stroke="#af491f" stroke-width="3.5" marker-end="url(#wArr)"/><path d="M292 203L431 121" stroke="#006b64" stroke-width="3.5" marker-end="url(#sArr)"/>
+        <path d="M390 70L431 121" stroke="#394853" stroke-width="1.9" stroke-dasharray="4 4"/><circle cx="292" cy="203" r="4.5" fill="#172e30"/>
+        <text x="369" y="58" fill="#af491f" font-weight="650">ΔW</text><text x="436" y="136" fill="#006b64" font-weight="650">ΔS</text><text x="427" y="86" font-size="13">误差</text>
+        <text x="295" y="230" font-size="13" fill="#566767">比较变化，不比较起点</text>
+      </g>
+    </svg>
+    <figcaption><strong class="weak">监督方向：弱 → 强</strong><p>用 W+ 相对 W₀ 的变化做目标，更新强学生 Sθ 的 LoRA。教师不动。</p><strong class="student">拟合方向：学生 → 弱模型坐标</strong><p>先把两边各降到 256 维，再学学生坐标到弱模型坐标的映射。图只画两个方向，实际不止二维。</p></figcaption>
+  </figure>
+  <p><b>先分开三个问题：</b>在哪个 token 取状态？在哪一层取？取出来以后，怎样让两个模型的数值可比？前两个问题 CA 和 CR 都要回答。最后一个问题，<em>CA 比向量，CR 比向量之间的关系。</em></p>
+  <div class="path" aria-label="30 分钟首轮建议"><a href="#trace"><span class="num">03 min</span>猜一个位置</a><a href="#bridge"><span class="num">07 min</span>读关键代码</a><a href="#toy"><span class="num">15 min</span>调桥与做题</a><a href="#pitch"><span class="num">05 min</span>合上答案复述</a></div>
+  <p class="source">学习建议：首轮 30 分钟走通主线，完整课后卷另留 30–40 分钟。数字标为“实测”“项目配置”或“教学例子”，不把示意图当作实验结果。</p>
+</section>
+<section class="chapter" id="trace">
+  <div class="sec"><span class="idx">01</span> POSITION &amp; DEPTH</div>
+  <h2>先约定：大家都读到哪儿了？</h2>
+  <p>把 decoder-only Transformer 想成一摞反复修改的草稿。每一层、每一个位置都有一行浮点数，记录该位置在已读上下文中的表示。这一行就是这里说的 hidden state。</p>
+  <h3>一条学生轨迹，四种读法</h3>
+  <p>在某一训练臂内，当前学生先自行采样回答 <b>y</b>。接下来固定这串 token，四个视角分别把「题目 + 同一串回答」送入因果模型做前向。这样能问：<b>如果读到同一个前缀，RL 前后的教师有什么变化？学生呢？</b></p>
+  <div class="table-wrap"><table class="wide"><thead><tr><th>视角</th><th>本项目的模型</th><th>层数 × 隐宽</th><th>这一步的职责</th></tr></thead><tbody>
+    <tr><td class="weak">W₀</td><td>DeepSeek-R1-Distill-Qwen-1.5B</td><td>28 × 1,536</td><td>冻结，弱模型起点</td></tr>
+    <tr><td class="weak">W+</td><td>JustRL-DeepSeek-1.5B</td><td>28 × 1,536</td><td>冻结，弱模型 RL 后</td></tr>
+    <tr><td class="student">S₀</td><td>Qwen3-4B，关闭适配器</td><td>36 × 2,560</td><td>冻结，学生起点</td></tr>
+    <tr><td class="student">Sθ</td><td>同一 Qwen3-4B，开启 LoRA</td><td>36 × 2,560</td><td><b>只有 LoRA 接收梯度</b></td></tr>
+  </tbody></table></div>
+  <p class="small">算损失时是三个模型实例、四种视角。S₀ 通过 <code>student.disable_adapter()</code> 取得；采样引擎另计。不同训练臂的学生策略会分化，所以不保证 D、CA、CR 各自生成的回答相同。</p>
+  <div class="call"><strong>面试追问：既然是 on-policy，为什么又能 teacher forcing？</strong><br>前者回答“轨迹由谁生成”——当前策略。后者回答“给定轨迹后怎样算分”——把已采样序列一次喂入，用因果掩码并行读取各前缀。没有把教师的标准答案强塞给学生，也没有对离散抽样本身反传。</div>
+  <h3>位置对齐：同一动作，不一定是同一 ID</h3>
+  <p>两个模型分别用自己的聊天模板包装同一题目和数学指令。回答则不重新分词：程序按普通词元所代表的<b>原始字节串</b>建立双射，再为两个思考标记和 EOS 单独配对。于是回答的第 t 个动作能一一对应，即使提示词长度不同。</p>
+  <details><summary>展开看实测词表、特殊 ID 和问题锚点</summary>
+    <p>普通字节词元 151,643 个，加 3 个控制动作，总计 <b>151,646</b> 个合法动作。本组 tokenizer 实际只有以下三项需要改 ID。共同动作集合不等于隐空间，也不意味着模型词表的每一行都能采样。</p>
+    <div class="table-wrap"><table><thead><tr><th>动作</th><th class="student">学生 ID</th><th class="weak">弱教师 ID</th></tr></thead><tbody><tr><td><code>&lt;think&gt;</code></td><td>151667</td><td>151648</td></tr><tr><td><code>&lt;/think&gt;</code></td><td>151668</td><td>151649</td></tr><tr><td>EOS</td><td>151645</td><td>151643</td></tr></tbody></table></div>
+    <p>在题干部分，<code>paired()</code> 先找两边都存在的字符结束边界，再按题干前缀的 UTF-8 字节长度，在 1/8 到 8/8 的目标处各取最近共同边界并去重，得到<b>最多 8 个</b>锚点。它们供 CR 使用，不是 CA 额外训练的题干向量。</p>
+    <p>下例题干实测只有 6 个共同选中位置：学生 <code>22, 23, 25, 27, 28, 30</code>；教师 <code>21, 22, 24, 26, 27, 29</code>。不要拿整段长度差去平移每个题干锚点。</p>
+  </details>
+  <figure class="lab" id="positionLab">
+    <div class="lab-head"><h3>点一个 token，看相差一位的两种状态</h3><span class="num">实验台 01</span></div>
+    <div class="lab-main">
+      <div class="row"><b class="mono">What is 12 + 7?</b><span class="small">项目 tokenizer 实测 · 回答为教学构造</span></div>
+      <p class="small">提示长度：<b class="weak">W = 33</b>，<b class="student">S = 38</b>。下方按 0 开始编号，浅色代表此前已读的回答。</p>
+      <div class="token-line" id="tokens" role="group" aria-label="选择回答中的词元"></div>
+      <div class="trace" aria-live="polite">
+        <div><h4>预测它 · 输出端 D</h4><samp id="seenBefore">12</samp><p class="small">已读回答，不含选中项</p><span class="n weak" id="predictW">W[34]</span><span class="n student" id="predictS">S[39]</span></div>
+        <div><h4>读完它 · 隐状态 CA</h4><samp id="seenAfter">12+</samp><p class="small">已读回答，含选中项</p><span class="n weak" id="latentW">W[35]</span><span class="n student" id="latentS">S[40]</span></div>
+      </div>
+    </div>
+    <figcaption class="lab-foot" id="traceCaption">选中第 3 个动作「+」。预测它时只读过「12」；对齐其隐状态时已经读过「12+」。</figcaption>
+  </figure>
+  <p>设本模型的提示长度为 <b>a</b>，回答从 <b>t = 0</b> 计。预测 y[t] 取 <code>a + t − 1</code>，只看见 y[:t]；比较读后状态取 <code>a + t</code>，已看见 y[:t+1]。前者用主干的<b>最终归一化后</b>状态接语言模型头；后者从指定 Transformer 块的输出截取残差流，最后一层的 hook 也在最终归一化<b>之前</b>。</p>
+  <div class="call caution"><strong>为什么同一行不能同时干两件事？</strong> 把 <code>h[a+t]</code> 拿来给 y[t] 打概率分，输入里已经有 y[t]，会泄漏答案。用它研究“刚读完 y[t] 后发生了什么”却完全合理。它也正是预测下一 token 的上游表示。</div>
+  <h3>层对齐：按网络深度取三个截面</h3>
+  <p>层数不同，就约定相同的网络进度。第 <b>⌈qL⌉</b> 个块，Python 下标是 <code>ceil(q * L) - 1</code>。一行隐状态不是全句池化、注意力权重或 KV cache；它是该块在指定 token 上输出的向量。</p>
+  <div class="table-wrap"><table><thead><tr><th>相对深度 q</th><th class="weak">W₀ / W+ · 28 层</th><th class="student">S₀ / Sθ · 36 层</th></tr></thead><tbody><tr><td>50%</td><td>第 14 层 · 下标 13</td><td>第 18 层 · 下标 17</td></tr><tr><td>75%</td><td>第 21 层 · 下标 20</td><td>第 27 层 · 下标 26</td></tr><tr><td>100%</td><td>第 28 层 · 下标 27</td><td>第 36 层 · 下标 35</td></tr></tbody></table></div>
+  <p><b>这里有两个假设边界。</b>同一个回答前缀不代表两边所有输入 token 完全相同，聊天模板仍不同；同一深度比例也不保证两层具有相同语义功能。它们只是可复现的配对规则。</p>
+  <details><summary>读 5 行源码：哪些位置真的进入损失？</summary>
+<pre><code><span class="note"># objective.states() 的切片逻辑；a 是本模型提示长度，b 是回答长度</span>
+body = [a+j for j, token in enumerate(response) if token not in controls]
+positions = anchors + body[31:-1:32] + body[-1:]
+output_states = last[i, a-1:a+b-1]  <span class="note"># D：预测前</span>
+vector_states = tap[i, body]         <span class="note"># CA：所有非控制回答位置</span>
+relation_states = tap[i, positions]  <span class="note"># CR：题干 + 稀疏回答锚点</span></code></pre>
+    <p>控制符仍在前向上下文里，只是不当作隐状态采样点。<b>思考文字并没有被删掉</b>，末尾正常回答文字也算正文。先保留原始下标再筛选，不能把筛后的第 j 项当原序列的第 j 项。若所有回答动作都是控制符，隐损失返回与计算图相连的零。</p>
+  </details>
+  <div class="source">代码定位：<code>tokens.py → contract / prompt / paired</code>，<code>objective.py → states / losses</code>。</div>
+</section>
+<section class="chapter" id="bridge">
+  <div class="sec"><span class="idx">02</span> CALIBRATION</div>
+  <h2>CA 的桥：先降维，再认坐标</h2>
+  <p>两个人各自画了一张地图，都只有两根轴。第一张的横轴指东，第二张的横轴却指北。只把两张地图都压到二维，并不能直接比较“向右走一步”。</p>
+  <p>在 CA 中，<b>PCA</b> 决定每边保留哪些高方差方向；<b>岭回归</b>利用同一批样本，把一边的坐标翻译成另一边的坐标。两步都只在校准阶段执行，训练中用的是冻结好的矩阵。</p>
+  <div class="split">
+    <div><h4 class="weak">阶段一 · 只用基座拟合桥</h4><p>固定一条由 S₀ 生成的回答。取 W₀ 与 S₀ 在同一位置的状态配成一行。<b>W+、在线 Sθ、答案对错都不参与拟合桥。</b></p></div>
+    <div><h4 class="student">阶段二 · 四视角算变化</h4><p>改由当前 Sθ 生成新回答，比较 W+ 相对 W₀ 的变化和 Sθ 相对 S₀ 的变化。<b>训练 LoRA，不重拟合桥。</b></p></div>
+  </div>
+  <h3>先把数据堆成两张表</h3>
+  <p>项目单独留出 <b>256 道无标签校准题</b>，每题 S₀ 生成一次，最多 2,048 个动作。每条回答的非控制正文中用 <code>linspace</code> 均匀取最多 32 个位置。于是每个深度对至多有 256 × 32 = <b>8,192 对行</b>。下面只讲一对层，另两对独立重复，<b>一共三套桥</b>。</p>
+  <div class="formula"><span class="line weak">H<sub>W</sub> ∈ ℝ<sup>N × 1536</sup>　← W₀ 在 N 个配对位置的状态</span><span class="line student">H<sub>S</sub> ∈ ℝ<sup>N × 2560</sup>　← S₀ 在相同 N 个位置的状态</span><span class="explain">本文一律采用行向量，右乘矩阵。第 i 行必须来自相同题、相同回答、相同读后位置、对应深度。打乱行序会破坏跨模型回归，即使各自 PCA 几乎不变。</span></div>
+  <ol class="fit-steps">
+    <li><h3>每行先单位化，再按列中心化</h3>
+      <p>把每个向量转成 FP32 并做 L2 归一化。再按模型、按层计算校准集的平均向量 μ，逐行减掉。单位化弱化幅值差异，中心化让 PCA 研究围绕均值的波动。</p>
+      <div class="formula"><span class="line">U(h) = h / max(‖h‖₂, ε)</span><span class="line">X<sub>W</sub> = U(H<sub>W</sub>) − μ<sub>W</sub>，　X<sub>S</sub> = U(H<sub>S</sub>) − μ<sub>S</sub></span><span class="explain">U 对每一行独立处理；μ 是单位化之后的列均值。不是给每维除以标准差，也不是模型内部的 RMSNorm。</span></div>
+    </li>
+    <li><h3>分别做 PCA：留下 256 根轴</h3>
+      <p>对各自的 XᵀX 做对称特征分解，取最大 256 个特征值所对应的特征向量作列。<code>eigh</code> 升序返回，故用 <code>vec[:, -256:]</code>。除不除以 N−1 不改变特征向量。</p>
+      <div class="formula"><span class="line weak">P<sub>W</sub> : 1536 × 256　　 Z<sub>W</sub> = X<sub>W</sub>P<sub>W</sub> : N × 256</span><span class="line student">P<sub>S</sub> : 2560 × 256　　 Z<sub>S</sub> = X<sub>S</sub>P<sub>S</sub> : N × 256</span></div>
+      <p><b>为什么还没结束？</b> 两边的第一主成分分别解释各自的最大方差，不约定解释同一件事。符号可以相反，信息可能分布在不同轴上，重根子空间还可以任意旋转。现在只是形状相同。</p>
+    </li>
+    <li><h3>用成对样本拟合学生 → 弱模型的岭回归</h3>
+      <p>把学生低维坐标 Z<sub>S</sub> 当输入，把弱模型低维坐标 Z<sub>W</sub> 当回归目标。找一个 256 × 256 的 M，让同一行尽量重合，并惩罚过大的系数，避免低方差方向导致求解不稳定。</p>
+      <div class="formula">
+        <span class="line">M* = arg min<sub>M</sub> ‖Z<sub>S</sub>M − Z<sub>W</sub>‖<sub>F</sub>² + λ‖M‖<sub>F</sub>²</span>
+        <span class="line">G = Z<sub>S</sub>ᵀZ<sub>S</sub>，　C = Z<sub>S</sub>ᵀZ<sub>W</sub></span>
+        <span class="line">λ = max(0.001 × mean(diag G), 10<sup>−12</sup>)</span>
+        <span class="line"><b>(G + λI) M* = C</b></span>
+        <span class="explain">‖·‖<sub>F</sub>² 就是把所有元素的平方加起来。代码用 <code>torch.linalg.solve</code> 解线性方程，不显式求逆。M 不要求正交，可以同时旋转、拉伸和收缩。</span>
+      </div>
+      <details><summary>白板推导：为什么右端是 SᵀW，而不是 WᵀS？</summary><p>对 M 求导：2Z<sub>S</sub>ᵀ(Z<sub>S</sub>M − Z<sub>W</sub>) + 2λM = 0。移项得到 (Z<sub>S</sub>ᵀZ<sub>S</sub> + λI)M = Z<sub>S</sub>ᵀZ<sub>W</sub>。左右都是 256 × 256，写反通常<b>不会报 shape 错</b>。换成 WᵀS 又换左侧 Gram 才是在做反方向回归；有降维与正则时，两者一般不互为逆。</p></details>
+    </li>
+    <li><h3>收成两个冻结矩阵，供训练直接右乘</h3>
+      <div class="formula"><span class="line weak"><b>F<sub>W</sub> = P<sub>W</sub></b>　: 1536 × 256</span><span class="line student"><b>F<sub>S</sub> = P<sub>S</sub> M*</b>　: (2560 × 256)(256 × 256) → 2560 × 256</span><span class="explain">两边结果都以弱模型的 PCA 坐标表示。F<sub>S</sub> 包含一次回归，严格说是低秩线性映射，不是正交投影矩阵，也不是 LoRA 的 A 或 B。</span></div>
+    </li>
+  </ol>
+  <details><summary>对照原函数，口述每个张量的形状</summary>
+<pre><code>def bridge(w, s, rank=256):
+    def pca(x):
+        x = unit(x)
+        centered = x - x.mean(0)
+        _, vec = torch.linalg.eigh(centered.T @ centered)
+        return vec[:, -rank:], centered @ vec[:, -rank:]
+    fw, w = pca(w)  <span class="note"># fw = P_W；w 现在指 Z_W</span>
+    fs, s = pca(s)  <span class="note"># fs = P_S；s 现在指 Z_S</span>
+    gram = s.T @ s
+    penalty = gram.diag().mean() * 0.001
+    gram.diagonal().add_(penalty.clamp_min(1e-12))
+    return fw, fs @ torch.linalg.solve(gram, s.T @ w)</code></pre>
+    <p>留意最后一行返回的第二项。只存 <code>fs</code> 会丢掉坐标翻译。三对矩阵写入 <code>bridge.pt</code>，训练加载时核对形状、有限值和 <code>requires_grad=False</code>。</p>
+  </details>
+  <div class="call caution"><strong>面试官可能抓住的假设：</strong>桥是在基座的静态状态上拟合的，却被用于后训练的变化向量。只有当这些局部变化也大致遵守同一线性对应时，迁移才有意义。高方差不必然等于任务相关，低维化可能丢掉稀有但有用的方向。</div>
+  <div class="source">代码定位：<code>assets.py → calib</code>，<code>engine.py → bridge_calib / calibrate</code>，<code>objective.py → unit / bridge</code>，<code>wave2.py → calibration</code>。</div>
+</section>
+<section class="chapter" id="delta">
+  <div class="sec"><span class="idx">03</span> VECTOR DELTA</div>
+  <h2>CA 训练时，究竟在减什么？</h2>
+  <p>先在每个模型家族内部做“新减旧”，再拿两边的变化去比较。教师提供变化目标，学生可以保留原来的能力起点，不需要把绝对状态复制成小模型的样子。</p>
+  <div class="formula">
+    <span class="line weak">ΔW = [ U(h<sub>W+</sub>) − U(h<sub>W₀</sub>) ] F<sub>W</sub>　∈ ℝ<sup>256</sup></span>
+    <span class="line student">ΔS = [ U(h<sub>Sθ</sub>) − U(h<sub>S₀</sub>) ] F<sub>S</sub>　∈ ℝ<sup>256</sup></span>
+    <span class="line"><b>单点误差 ℓ<sub>A</sub> = ‖ΔS − ΔW‖₂²</b></span>
+    <span class="explain">h 的题目、回答、读后位置和配对深度都固定。本项目先对 256 个坐标的平方求和，再在每条回答的正文位置内求均值，最后对三对层与各回答等权平均得到 L<sub>A</sub>。</span>
+  </div>
+  <p>为什么训练式里没有校准均值？设同一侧 T(h) = [U(h) − μ]F。则 <b>T(h<sub>新</sub>) − T(h<sub>旧</sub>) = [U(h<sub>新</sub>) − U(h<sub>旧</sub>)]F</b>。两次用的是同一 μ 和 F，均值自然消掉。<em>这不意味着拟合 PCA 时可以跳过中心化。</em></p>
+  <div class="call"><strong>一个反例就能记住顺序。</strong> 若 h<sub>旧</sub> = (3,4)，h<sub>新</sub> = (6,8)，单位化后都是 (0.6,0.8)，变化为零。若先相减再单位化，却得到 (0.6,0.8)。这两种写法对纯幅值变化的判断完全相反。</div>
+  <h3 id="toy">二维实验：两边其实说的是同一件事</h3>
+  <p>把 256 维缩成 2 维。已知学生的 PCA 变化是 <b class="student">(0.20, 0.10)</b>，教师目标是 <b class="weak">(0.10, 0.20)</b>。校准数据告诉我们，两根轴的含义刚好互换。先猜：如果只做 PCA，损失是多少？</p>
+  <figure class="lab" id="bridgeLab">
+    <div class="lab-head"><h3>坐标翻译器</h3><span class="num">实验台 02 · 教学矩阵</span></div>
+    <div class="lab-main">
+      <div class="controls"><button type="button" id="pcaOnly" aria-pressed="false">只做 PCA</button><button type="button" id="ridgeOn" aria-pressed="true">PCA + 岭回归</button><button class="link" type="button" id="toyReset">恢复默认</button></div>
+      <div class="lab-split">
+        <div>
+          <svg viewBox="0 0 330 302" class="graph" role="img" aria-labelledby="toyTitle toyDesc">
+            <title id="toyTitle">二维投影前后方向对比</title><desc id="toyDesc">左下是原点。橙色为目标，青色为当前学生变化，灰色虚线连接两个终点。数值同步在图旁列出。</desc>
+            <defs><marker id="miniWeak" markerWidth="5" markerHeight="5" refX="4.8" refY="2.5" orient="auto"><path d="M0 0L5 2.5L0 5Z" fill="#af491f"/></marker></defs>
+            <g stroke="#dce2db" stroke-width="1" fill="none"><path d="M43 23V263M93 23V263M143 23V263M193 23V263M243 23V263M293 23V263M43 63H306M43 113H306M43 163H306M43 213H306M43 263H306"/></g>
+            <g stroke="#778b85" stroke-width="1.3" fill="none"><path d="M43 18V263H310M38 23L43 18L48 23M305 258L310 263L305 268"/></g>
+            <g fill="#5a6d67" font-size="12" font-family="Consolas,monospace"><text x="22" y="278">0</text><text x="3" y="167">.10</text><text x="3" y="67">.20</text><text x="133" y="281">.10</text><text x="233" y="281">.20</text><text x="53" y="16">PC 2</text><text x="278" y="295">PC 1</text></g>
+            <path d="M43 263L143 63" stroke="#af491f" stroke-width="5" fill="none" marker-end="url(#miniWeak)" opacity=".9"/>
+            <path d="M43 263L243 163" stroke="#97ada5" fill="none" stroke-dasharray="3 5" stroke-width="1.5"/>
+            <path id="gapLine" d="M143 63L143 63" stroke="#384c56" stroke-width="1.8" stroke-dasharray="5 5" fill="none"/>
+            <line id="sLine" x1="43" y1="263" x2="143" y2="63" stroke="#006b64" stroke-width="3" stroke-dasharray="8 4"/>
+            <circle cx="143" cy="63" r="8" fill="#fffefa" stroke="#af491f" stroke-width="3"/><circle id="sPoint" cx="143" cy="63" r="4.5" fill="#006b64"/><circle cx="43" cy="263" r="4" fill="#172e30"/>
+            <g font-size="12.5" font-family="'Segoe UI','Microsoft YaHei',sans-serif"><text x="155" y="51" fill="#af491f">弱教师目标</text><text x="244" y="151" fill="#60736f">原坐标</text></g>
+          </svg>
+          <div class="legend"><span class="weak">○ 教师 ΔW</span><span class="student">● 学生 ΔS</span><span>虚线段：误差</span></div>
+        </div>
+        <div>
+          <label for="lambdaSlider" class="range-label">正则系数 c <output id="cValue">0.001</output></label>
+          <input type="range" id="lambdaSlider" min="-4" max="1" step="0.1" value="-3" aria-label="调节岭回归正则系数的十进制对数">
+          <p class="small" id="lambdaLabel">λ = c × 2.5 = 0.0025</p>
+          <div class="matrix-line"><span id="matrixName">M =</span><div class="matrix" aria-label="实际使用的二维映射"><span id="m00">0</span><span id="m01">0.9994</span><span id="m10">0.9975</span><span id="m11">0</span></div></div>
+          <div class="metrics" aria-live="polite"><p class="weak">ΔW &nbsp; <samp>(0.1000, 0.2000)</samp></p><p class="student">ΔS &nbsp; <samp id="toyDelta">(0.0998, 0.1999)</samp></p><p class="small">该点的平方误差 ℓ<sub>A</sub></p><output id="toyLoss"></output></div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="lab-foot" id="toyVerdict"></figcaption>
+  </figure>
+  <details><summary>我想手算：这组矩阵从哪里来？</summary>
+    <p>这是人为设定的校准统计量，不是从大模型权重里提取的数值。设 G = diag(4, 1)，C 的两行为 (0, 4)、(1, 0)。若关系恰为两轴互换，就有 C = G × 交换矩阵。项目中的相对系数是 c = 0.001，因此 λ = 0.001 × (4+1)/2 = 0.0025。</p>
+    <div class="formula"><span class="line">M = [ [0, 4/(4+λ)], [1/(1+λ), 0] ]</span><span class="line">ΔS = (0.20, 0.10) M = (0.10/(1+λ), 0.80/(4+λ))</span></div>
+    <p>只做 PCA 相当于 M = I，误差为 0.10² + (−0.10)² = 0.02。若 λ → 0，M 接近交换矩阵，误差趋近零。λ 很大时，映射被压向零，误差趋近 0.10² + 0.20² = 0.05。这里故意构造了理想配对，真实数据不保证这样的效果。</p>
+  </details>
+  <h3>梯度怎样跨过一座冻结的桥？</h3>
+  <p>设学生单位向量为 u，行向量误差 e = ΔS − ΔW。单点损失求导得到：</p>
+  <div class="formula"><span class="line">∂ℓ<sub>A</sub> / ∂u = 2e F<sub>S</sub>ᵀ　: (1 × 256)(256 × 2560) → 1 × 2560</span><span class="explain">这里未乘联合损失权重和均值系数。反传用的是转置，不是逆矩阵。F<sub>S</sub> 不更新，但乘法对输入仍可导。</span></div>
+  <p>接着梯度通过单位化、残差块回到可训练的 LoRA。<b>冻结参数</b>不等于<b>把学生整条前向包进 <code>no_grad()</code></b>。后者会让这条学习路径断掉。</p>
+  <details><summary>进阶追问：CA 根本看不见哪些变化？</summary>
+    <p>在 ‖h‖ 大于 ε 时，U 的雅可比是 (I − uᵀu)/‖h‖。纯正比例缩放被单位化消掉。另一个盲区是满足 vF<sub>S</sub> = 0 的方向：即使两个单位向量差别很大，只要差向量落在这个零空间里，CA 看到的变化也为零。</p>
+    <p>F<sub>S</sub> 的秩最多 256，行向量映射的核至少有 2,560 − 256 = 2,304 维。这个维数描述线性映射本身，不表示真实模型的语义自由度恰好少了 2,304，也不表示输出损失完全看不到这些方向。</p>
+  </details>
+  <div class="source">代码定位：<code>objective.py → vector</code> 的核心是 <code>((student-s) @ fs - (plus-w) @ fw).square().sum(-1).mean()</code>，四个变量已分别单位化。</div>
+</section>
+<section class="chapter" id="relational">
+  <div class="sec"><span class="idx">04</span> RELATIONAL DELTA</div>
+  <h2>CR 不翻译坐标，改比相对关系</h2>
+  <p>换个问题：读到某一步时，这个状态和题干中某个条件的状态，有多相似？教师 RL 前后，这个相似度变了多少？一个相似度是一个数，和向量有 1,536 维还是 2,560 维无关。</p>
+  <h3>先在模型内部算，再跨模型比较</h3>
+  <p>每个视角分别把 p 个题干锚点和 n 个回答锚点按顺序堆成 H。设 Z = U(H)。只用回答做行、全部锚点做列，得到一个 n × (p+n) 的矩形余弦相似度表。</p>
+  <div class="formula"><span class="line">R(H) = Z[p:] Zᵀ</span><span class="line weak">ΔR<sub>W</sub> = R(H<sub>W+</sub>) − R(H<sub>W₀</sub>)</span><span class="line student">ΔR<sub>S</sub> = R(H<sub>Sθ</sub>) − R(H<sub>S₀</sub>)</span><span class="line">E = ΔR<sub>S</sub> − ΔR<sub>W</sub></span><span class="explain">先各算各的余弦，再做差。不是先求隐向量的差，再算差向量的 Gram 矩阵。比如教师从 0.20 变到 0.50、学生从 0.60 变到 0.90，虽然绝对值不同，这一对的误差仍为 0。</span></div>
+  <p>回答很长，没必要让所有 token 两两相乘。CR 在非控制回答中取<b>第 32、64、96……个位置和最后一个</b>，重复的末位只取一次。65 个正文 token 选 32、64、65；64 个只选 32、64。题干锚点来自第 01 节的共同边界。</p>
+  <figure class="lab" id="maskLab">
+    <div class="lab-head"><h3>哪些相似度真的算进损失？</h3><span class="num">实验台 03 · 点选格子</span></div>
+    <div class="lab-main">
+      <p class="small">示例：2 个题干锚点 Q，4 个回答锚点 A。行是当前回答，列是它的比较对象。</p>
+      <div class="lab-split">
+        <div><div class="mask" id="mask" role="group" aria-label="CR 的有效位置矩阵"></div><div class="legend" style="margin-top:13px"><span class="weak">题干</span><span class="student">过去回答</span><span>× 屏蔽</span></div></div>
+        <div class="mask-detail" aria-live="polite"><div class="small">选中关系</div><div class="pair-id" id="pairId">A3 ↔ A1</div><h4 id="pairTitle">有效 · 过去的回答锚点</h4><p id="pairText"></p></div>
+      </div>
+    </div>
+    <figcaption class="lab-foot">每行有效格数是 2、3、4、5，共 14 格。先在一行内平均，再对 4 行平均。因此第一行的一个有效格权重是 1/8，末行的一个是 1/20，而非全体统一 1/14。</figcaption>
+  </figure>
+  <p>行号 i 从 0 开始，允许全部 p 个题干锚点和 i 个更早的回答锚点。自己与自己的余弦恒为 1（非零向量），没有增量信息；未来锚点不参与。这正是 <code>.tril(p-1)</code> 要实现的掩码。</p>
+  <div class="formula"><span class="line">L<sub>B, 单层单回答</sub> = (1/n) ∑<sub>i=0…n−1</sub> [ (1/(p+i)) ∑<sub>j=0…p+i−1</sub> E<sub>ij</sub>² ]</span><span class="explain">再对三对层与各条回答等权平均。若 p = 8，非控制正文恰为 2,048 个，n = 64，表为 64 × 72；有效格共 64 × 8 + 64 × 63 / 2 = 2,528 个。</span></div>
+  <details><summary>为什么 CR 不需要跨模型投影？它会损失什么信息？</summary>
+    <p>在一个模型里，把所有锚点同时右乘同一个正交矩阵 Q，行范数不变，且 (ZQ)(ZQ)ᵀ = ZQQᵀZᵀ = ZZᵀ。换一套正交坐标不改变这个关系表。两边即使宽度不同，最后比较的也是同一批锚点对的标量。</p>
+    <p>代价是：只改变整体朝向、保持所有夹角的变化，CR 看不见。稀疏采样还会漏掉两个锚点之间的瞬时变化。它不对任意拉伸都不变，也不是 Transformer 的注意力矩阵：没有 Q/K 投影和 softmax。相似度变大更不等于模型确实使用了某个条件。</p>
+  </details>
+  <div class="table-wrap"><table class="wide"><thead><tr><th>不要混在一起</th><th>什么时候？</th><th>实际选哪些回答位置？</th><th>跨模型坐标桥</th></tr></thead><tbody><tr><td>桥校准</td><td>训练前，用 S₀ 轨迹</td><td>每条均匀取最多 32 个</td><td>拟合三套</td></tr><tr class="highlight"><td>CA 向量项</td><td>训练中，用 Sθ 轨迹</td><td>所有非控制正文位置</td><td>使用冻结桥</td></tr><tr><td>CR 关系项</td><td>训练中，用 Sθ 轨迹</td><td>每 32 个取一位并补末位，另有题干锚点</td><td>不需要</td></tr></tbody></table></div>
+  <div class="source">代码定位：<code>objective.py → states / gram / relational</code>。日志里的按对计数 RMS 与训练时的按行等权损失并非同一个加权方式。</div>
+</section>
+<section class="chapter" id="posttrain">
+  <div class="sec"><span class="idx">05</span> ON-POLICY DISTILLATION</div>
+  <h2>把 CA 放回完整的后训练流程</h2>
+  <p>若只讲 PCA，面试官还不知道这项工作怎样改变学生。要说明谁采样、谁提供信号、损失怎样组合，以及梯度究竟更新了哪些参数。</p>
+  <h3>四个训练臂，先找共同的基线</h3>
+  <div class="table-wrap"><table class="wide"><thead><tr><th>训练臂</th><th>实际优化目标</th><th>它回答的问题</th></tr></thead><tbody>
+    <tr><td>D</td><td>L<sub>D</sub></td><td>只迁移教师输出策略增量，能做到什么？</td></tr>
+    <tr class="highlight"><td>CA</td><td>L<sub>D</sub> + β<sub>CA</sub>L<sub>A</sub></td><td>在 D 上加投影后的向量增量，有没有额外收益？</td></tr>
+    <tr><td>CR</td><td>L<sub>D</sub> + β<sub>CR</sub>L<sub>B</sub></td><td>在 D 上加锚点关系增量，结果如何？</td></tr>
+    <tr><td>B</td><td>L<sub>B</sub></td><td>去掉 D，关系项单独训练是否有效？</td></tr>
+  </tbody></table></div>
+  <p class="small">S₀ 是冻结基准，不是第五条训练臂。早期协议还有单独的 A（纯向量项），不属于本次 Step 100 四臂。CA 与 CR 都包含 D；不能把 CA 的全部得分归功于投影。</p>
+  <h3>D：教师改变了什么动作的概率？</h3>
+  <p>同一前缀 x 下，若某候选动作在 W₀ 的概率是 0.10，在 W+ 变成 0.20，隐式奖励为 log(0.20/0.10) = <b>+0.693</b>。它表达的是 RL 后相对更偏好这个动作，不是“这个动作有 69.3% 概率正确”。</p>
+  <div class="formula compact">
+    <span class="line">r(a | x) = log π<sub>W+</sub>(a | x) − log π<sub>W₀</sub>(a | x)</span>
+    <span class="line">K = Top16(π<sub>θ</sub>)，　q(a) = π<sub>θ</sub>(a) / ∑<sub>b∈K</sub> π<sub>θ</sub>(b)</span>
+    <span class="line">ℓ<sub>D</sub> = −∑<sub>a∈K</sub> stopgrad[q(a) r(a)] log π<sub>θ</sub>(a) + α KL(π<sub>θ</sub> ‖ π<sub>S₀</sub>)</span>
+    <span class="explain">各分布都条件于同一个动作前缀，省略了 x。式子写的是本项目 D 分支的单位置更新，再按位置、回答平均，不是对论文所有实现细节的复述。</span>
+  </div>
+  <ul>
+    <li><b>Top-16 是算训练信号用的。</b>候选由学生选出，不只看实际采到的那个动作。系数在这 16 个动作里重新归一化并截断梯度，奖励没有额外减均值。被乘的 log π<sub>θ</sub> 与 KL 仍在完整合法动作集合上计算。</li>
+    <li><b>KL 的参考是冻结学生 S₀。</b>不是 W+，也不是上一训练步。它约束学生偏离起点的程度，不保证每次更新都提高准确率。代码按平均奖励符号调 α，而不是按固定目标 KL 调节。</li>
+    <li><b>采样本身不是 Top-16。</b>本轮 rollout 温度 1、top-p 1、top-k 关闭，每次更新 64 题 × 4 条，每条上限 2,048 动作。31,744 是长评测上限。每题采 4 条并不自动构成 GRPO。</li>
+  </ul>
+  <details><summary>进阶：为什么输出函数里有 detach，学生却仍能收到梯度？</summary>
+    <p>一个 <code>detach</code> 用在候选与奖励系数上，让它们充当固定权重；另一个用于大词表分块求梯度。代码把每块学生末层状态临时当作叶子求出 g，再用 <code>proxy = (student * g).sum()</code>，返回 <code>proxy - proxy.detach() + value</code>。前向数值等于真实 loss，反向对学生状态的梯度等于缓存的 g。</p>
+    <p>这样不需要让全部位置的完整词表计算图同时驻留。它还依赖本项目输出头冻结，只需要把梯度传回状态；如果换成要训练的 LM head，必须额外处理其参数梯度。</p>
+  </details>
+  <h3>参数怎么更新？先分清四个容易撞名的量</h3>
+  <div class="table-wrap"><table class="wide"><thead><tr><th>名字</th><th>本轮值或规则</th><th>控制什么</th></tr></thead><tbody>
+    <tr><td>LoRA 的 r、α</td><td>32、64，dropout 0</td><td>线性层更新 ΔW<sub>权重</sub> = (α/r)BA，缩放为 2；与前文教师状态增量不是同一个 ΔW。</td></tr>
+    <tr><td>桥的秩、λ</td><td>256；λ 按校准 Gram 缩放</td><td>投影空间宽度、岭回归的稳定性。与 LoRA 秩无关。</td></tr>
+    <tr><td>D 的 α</td><td>初值 1，限制在 [0.5, 2.5]</td><td>输出分布相对 S₀ 的 KL 惩罚。</td></tr>
+    <tr><td>联合项 β</td><td>CA ≈ 9.4213；CR ≈ 4.2349</td><td>历史校准日志中的固定损失权重，不是优势系数或学习率。</td></tr>
+  </tbody></table></div>
+  <p>β 怎么定？用 8 个校准小批，每批 2 条回答，在可训练参数上分别算 D 和隐损失的梯度范数。取<b>各自中位数之比</b>，例如 β<sub>CA</sub> = median ‖∇L<sub>D</sub>‖ / median ‖∇L<sub>A</sub>‖。这一步会用 W+ 算监督，但此时桥早已拟合并冻结。</p>
+  <div class="call"><strong>为什么不能直接让两个 loss 数值相等？</strong> 优化器响应的是梯度。即使两项梯度范数相等，方向也可能相反。令 g = g<sub>D</sub> + βg<sub>A</sub>，则 ‖g‖² = ‖g<sub>D</sub>‖² + β²‖g<sub>A</sub>‖² + 2β⟨g<sub>D</sub>,g<sub>A</sub>⟩。因此还要看梯度余弦，初始配平也不保证全程配平。</div>
+  <h3>一轮训练按什么顺序发生？</h3>
+<pre><code><span class="note"># 教学伪代码：只展开 CA，省去分块、按层循环和日志</span>
+y = rollout(current_student, questions)   <span class="note"># 用当前策略采样，不对采样反传</span>
+with torch.no_grad():
+    w0, wp = read_weak_pair(translate(y))
+    with student.disable_adapter():
+        s0 = read_student(y)
+live = read_student(y)                     <span class="note"># LoRA 开启，保留计算图</span>
+dw = (unit(wp.body) - unit(w0.body)) @ fw
+ds = (unit(live.body) - unit(s0.body)) @ fs
+la = (ds - dw).square().sum(-1).mean()     <span class="note"># 此处为单回答、单层</span>
+loss = direct_loss(...) + beta_ca * la
+loss.backward()                            <span class="note"># 梯度只进入可训练 LoRA</span>
+clip_grad_norm_(trainable, 1.0)
+optimizer.step()
+sync_policy_to_sampler()</code></pre>
+  <p>LoRA 覆盖每层注意力的 q/k/v/o 和 MLP 的 gate/up/down 共 7 个线性投影。训练时基座权重冻结，AdamW 更新适配器。<b>部署时只要学生基座加 LoRA，或合并后的学生权重。</b>两个弱模型、三套桥和隐状态 hook 都不是上线推理组件。</p>
+  <h3>和常见后训练方法放在一起比较</h3>
+  <div class="table-wrap"><table class="wide"><thead><tr><th>方法</th><th>监督从哪里来？</th><th>面试要说清的差别</th></tr></thead><tbody>
+    <tr><td>SFT</td><td>给定示范，用正确下一词做交叉熵</td><td>通常在离线示范前缀上训练，推理时却会看到自己的错误前缀。</td></tr>
+    <tr><td>经典 DPO</td><td>同一提示下偏好与非偏好回答对</td><td>优化两条回答相对参考策略的对数概率差；不要求这里的两个弱检查点。</td></tr>
+    <tr><td>GRPO</td><td>同题成组采样，由奖励构造组内相对优势</td><td>靠组内比较构造策略更新信号；本项目 D 不从 4 条回答的对错构造优势。</td></tr>
+    <tr><td>常规在线蒸馏</td><td>学生产生前缀，教师给出分布反馈</td><td>可匹配教师绝对策略；弱教师的能力上限也可能被学进去。</td></tr>
+    <tr class="highlight"><td>本项目 D / CA / CR</td><td>弱教师 RL 前后检查点的差异</td><td>D 学输出偏好变化，CA / CR 再加隐空间变化。学生阶段不使用题目金标算奖励。</td></tr>
+  </tbody></table></div>
+  <p class="small">“学生不看金标”不等于整个研究没有监督，弱教师的 RL 和离线准确率评测都有自己的监督来源。Direct-OPD 是输出端思路来源；这里的 CA 投影与 CR 关系项属于本项目实验设计。</p>
+  <div class="source">代码定位：<code>direct.py → rollout / sampling / train_to</code>，<code>objective.py → signal / output / losses</code>，<code>engine.py → adapter / calibrate / update</code>。</div>
+</section>
+<section class="chapter" id="evidence">
+  <div class="sec"><span class="idx">06</span> INTERVIEW &amp; EVIDENCE</div>
+  <h2>损失降了，能说推理变强了吗？</h2>
+  <p>暂时不能。面试时把“能拟合”“有选择性”和“生成变好”分开说，比背一组最好看的准确率更有说服力。</p>
+  <h3>先用项目里真实发生过的反例</h3>
+  <div class="evidence"><div><b>43 / 43</b><p>在合格的 2,048-token 固定前缀上，CR 的关系误差全部小于 D；不只正确路线，错误路线也降了。</p></div><div><b>0.288</b><p>用「D 的关系误差 − CR 的关系误差」给同题路线排序，最终答对的路线得分更高的题均 AUC。随机参考为 0.5。</p></div></div>
+  <p style="margin-top:15px">这项诊断仅有 <b>11 道混合正误题、43 条合格前缀、33 个同题正负对</b>。每题内部先比较，平局计半，再按题平均。题内标签置换双侧 p ≈ 0.0636。它说明“整体拟合明显改善”不能替代“只对正确路线更有效”的证据；也<b>不能</b>反过来断言 CR 生成时偏爱错误路线。这是 CR 的观察，不是对 CA 投影的直接测试。</p>
+  <h3>再看 100 步的先导评测</h3>
+  <p>2026-12-17 历史诊断，SmallMath 96 题 + Omni-MATH 整数子集 32 题，主采样每题一条，31,744 上限、严格判分。各臂正确数为 S₀ 69、D 65、CA 70、CR 71、B 68，分母均为 128。</p>
+  <div class="table-wrap"><table class="wide"><thead><tr><th>配对比较</th><th>独赢 / 独输</th><th>净差</th><th>按题 bootstrap 95% CI</th><th>双侧精确 p</th></tr></thead><tbody><tr class="highlight"><td>CA − D</td><td>7 / 2</td><td>+3.91 pp</td><td>[−0.78, +8.59] pp</td><td>0.180</td></tr><tr><td>CR − D</td><td>8 / 2</td><td>+4.69 pp</td><td>[0.00, +9.38] pp</td><td>0.1094</td></tr><tr><td>CR − CA</td><td>8 / 7</td><td>+0.78 pp</td><td>—</td><td>1.000</td></tr></tbody></table></div>
+  <p class="small">pp 是百分点。p 取双侧精确 McNemar；横线表示此处不列区间。混合先导题量小、部分题面有风险、仅一条训练种子。题级重采样不能覆盖训练种子波动。这不是 AIME avg@32，也不能据此给 CA 与 CR 排名。</p>
+  <details><summary>一个常见追问：60 道 AIME 每题采 32 次，就是 1,920 道独立题吗？</summary>
+    <p>不是。avg@32 是每题 32 次成功率的平均，不是 32 次里至少答对一次的 pass@32。对比两个模型时先算每道题的平均准确率差，再按题做配对 bootstrap 或题级标签交换。更多采样可降低每题采样噪声，不能创造更多独立题目，更不能替代多次独立训练。</p>
+  </details>
+  <h3>如果面试官问：“怎样验证哪些隐变化真的有用？”</h3>
+  <dl class="ladder">
+    <dt>第一层 · 表征有没有拟合？</dt><dd>在同一批未参与校准的固定轨迹上，用同一套冻结桥比较 D 与 CA 的投影误差。再做配对行打乱、只用 PCA 等对照，区分真正的跨模型配对和普通正则化效果。</dd>
+    <dt>第二层 · 正确路线的概率有没有相对提高？</dt><dd>同题抽多条独立路线，保留正误都有的题。截成等长、不包含终答的早期前缀，在同一前缀上测每 token 的平均 log π<sub>CA</sub> − log π<sub>D</sub>，再比较最终答对与答错两类的分数。按题聚合，同时报告两类各自绝对变化。两类都下降时，正确类降得少也可能排得更高。</dd>
+    <dt>第三层 · 自由生成是否更好，能否归因？</dt><dd>在独立保留题上统一生成预算、模板、种子与判分，比较 CA、D、S₀ 的自由生成；分开分析格式、截断、长度与正确率。若想归因到特定层或方向，还需控制训练强度、随机方向或错配目标，并做移除与恢复实验。只凭固定轨迹的相关性不够。</dd>
+  </dl>
+  <div class="call caution"><strong>报告边界：</strong>上述三层是回答机制追问的检验思路，不是已经完成的 CA 因果实验。最终答对不保证前缀每一步都正确；题目又是按有正有误筛选的，结论不应直接外推到全部问题。</div>
+  <h3 id="pitch">90 秒项目介绍：先讲一遍，再展开对照</h3>
+  <div class="row noprint"><button type="button" id="timerBtn" class="primary">开始 90 秒</button><button type="button" id="timerReset">复位</button><output class="mono" id="timer" role="timer">01:30</output></div>
+  <p class="small">复述顺序：研究动机 → 怎么对齐 → CA 与 CR 的差别 → 证据边界。不要只报英文缩写。</p>
+  <details class="answer"><summary>参考口述：不看公式能讲清的版本</summary>
+    <div class="speech"><p>我们想迁移的是小模型做完 RL 后发生的变化，而不是小模型最后的全部行为。学生先自己做题，再让弱教师训练前后、学生基座和当前学生，读同一条学生回答。用回答位置和相对层深配对，避免拿两条完全不同的推理过程硬比。</p><p>CA 的难点是教师和学生隐宽不同，坐标也没有共同含义。我先用两个冻结基座在无标签校准轨迹上的配对状态，各自做单位化、中心化和 PCA，再用岭回归把学生的 256 维坐标映到弱模型坐标。训练时桥固定，分别算两边单位化后的新旧差，在公共坐标里最小化差中之差，再与输出端的教师对数概率比信号联合更新学生 LoRA。</p><p>CR 则直接比较锚点间余弦关系的变化，不拟合跨模型坐标。100 步先导中 CA 相对 D 多答对 5 题，但配对区间跨零。我们还需要检验它是否提高正确路线的相对概率，再用独立自由生成确认，不能把隐损失下降直接称作推理能力提升。</p></div>
+  </details>
+  <div class="source">数据定位：<code>tmp/w2s_rl_diag_analysis_20261217.md</code> 第 2、3 节与 <code>tmp/w2s_rd_scores_20261217.json</code>。讲义内已列出复述需要的分母、判分口径和限制。</div>
+</section>
+<section class="chapter" id="quiz">
+  <div class="sec"><span class="idx">07</span> CHECK YOUR UNDERSTANDING</div>
+  <h2>课后卷 A · 十道概念与计算题</h2>
+  <p>每题只有一个最佳答案，每题 5 分。先独立预测，再看提示。提交后会说明错误所在并给出回读位置；未答题不会被直接剧透。</p>
+  <div class="score-strip noprint"><div><b id="answered">已答 0 / 10</b><div class="small" id="storageStatus">答案和草稿只保存在本浏览器，不会上传。</div></div><output id="scoreTop" aria-live="polite">— / 50</output></div>
+  <noscript><p>请在浏览器中启用 JavaScript 使用自动批改与交互演示。第 08 节的手推题和参考答案无需联网。</p></noscript>
+  <form id="quizForm" autocomplete="off">
+    <div id="questions"></div>
+    <div class="row noprint"><button class="primary" type="submit">批改已答题</button><button type="button" id="retry">重做错题</button><button type="button" id="clearQuiz" class="link">清空选择</button><output id="scoreBottom" aria-live="polite"></output></div>
+    <div id="result" class="quiz-result noprint" role="status"></div>
+  </form>
+  <div class="print-only print-key"><h3>客观题答案与解析</h3><ol id="printKey"></ol></div>
+</section>
+<section class="chapter" id="oral">
+  <div class="sec"><span class="idx">08</span> WHITEBOARD &amp; MOCK INTERVIEW</div>
+  <h2>课后卷 B · 五道白板与口述题</h2>
+  <p>每题 10 分，按展开后的得分点自评。先把答案写在草稿里，或用纸笔推一遍。能在追问中说清假设、张量形状和失败条件，比记住超参数更重要。</p>
+  <div class="written" id="q11">
+    <h3><span class="qno">11 / 手算</span>从一组统计量算到损失</h3>
+    <p>设 G = diag(4, 1)，C 的两行是 (0, 4)、(1, 0)。这道教学题特意把 λ 设成 <b>1</b>。学生在 PCA 坐标中的增量为 (0.20, 0.10)，教师目标为 (0.10, 0.20)。请算 M、ΔS 和单点误差；再写出对学生 PCA 增量的梯度。注意行向量约定。</p>
+    <textarea data-note="11" aria-label="第 11 题草稿" placeholder="先写 (G + λI)M = C，再把 M 每一行单独算出来……"></textarea>
+    <details class="answer"><summary>核对推导与评分</summary>
+      <p>G + I = diag(5, 2)，所以 M = [[0, 0.8], [0.5, 0]]。学生行向量右乘后得到 ΔS = (0.05, 0.16)，误差 e = (−0.05, −0.04)，ℓ = 0.0025 + 0.0016 = <b>0.0041</b>。对投影前的学生 PCA 增量求导为 2eMᵀ = <b>(−0.064, −0.05)</b>。</p>
+      <p>若想用实验台复核，可在纸上用 c = 1/2.5 = 0.4；滑块按对数档位变化，取最接近 0.4 的档，结果只近似一致。</p>
+      <div class="rubric">M 正确 3 分 · ΔS 正确 2 分 · 平方和 2 分 · 梯度方向与数值 3 分。</div>
+    </details>
+  </div>
+  <div class="written" id="q12">
+    <h3><span class="qno">12 / 读码</span>下面的“CA 实现”至少有五处问题</h3>
+    <p>假设四份 h 已经取自配对层的正文，形状分别为 T × 1536 和 T × 2560，F<sub>W</sub>、F<sub>S</sub> 是事先拟合好的桥。指出错误并写出能够向学生回传梯度的版本。</p>
+<pre><code>with torch.no_grad():
+    live = student(tokens)
+    teacher_delta = unit(wp - w0) @ fw
+    student_delta = unit(live - s0) @ fs.T
+loss = (student_delta + teacher_delta).square().mean()
+loss.backward()</code></pre>
+    <textarea data-note="12" aria-label="第 12 题草稿" placeholder="先找会报错的，再找运行成功却改了目标的……"></textarea>
+    <details class="answer"><summary>核对代码与评分</summary>
+<pre><code><span class="note"># 此处 read_body 返回选定层的正文状态，而不是整个模型输出对象</span>
+with torch.no_grad():
+    target = (unit(wp) - unit(w0)) @ fw
+    ref = unit(s0)
+live = read_body(student, tokens)   <span class="note"># 必须保留计算图</span>
+pred = (unit(live) - ref) @ fs
+loss = (pred - target).square().sum(-1).mean()
+loss.backward()</code></pre>
+      <p>五类错误：学生在无梯度上下文中；把单位化放到差分后；F<sub>S</sub> 被多转置；匹配两边的差写成和；直接对全部元素求均值把损失又缩小了 256 倍。实际还应从模型输出中取正确的 hook 张量，并检查参考模型是否关闭适配器。题目假定 T &gt; 0，空正文另按源码处理。</p>
+      <div class="rubric">五类错误各 2 分，说明每处影响才得满分。可额外自查 <code>loss.requires_grad</code> 与 LoRA 参数的梯度。</div>
+    </details>
+  </div>
+  <div class="written" id="q13">
+    <h3><span class="qno">13 / 证明</span>给出一个 CR 看不到、CA 可能看到的变化</h3>
+    <p>设同一模型内的所有锚点在更新后都旋转了 90°。证明该模型的关系增量可以为零。构造二维例子说明它的投影向量增量仍可非零。最后指出：这是否必然导致 CA 损失非零？</p>
+    <textarea data-note="13" aria-label="第 13 题草稿" placeholder="从 (ZQ)(ZQ)ᵀ 开始，区分“增量”和“增量误差”……"></textarea>
+    <details class="answer"><summary>核对证明与评分</summary>
+      <p>设 Q 正交，更新前后的单位化状态是 Z 与 ZQ。因为 QQᵀ = I，完整 Gram 矩阵相同，取回答行、加掩码后也相同，故该侧 ΔR = 0。例：F 取二维单位阵，(1,0) 旋转为 (0,1)，投影增量是 (−1,1)，不为零。</p>
+      <p>不必然有损失。CA 比较两边增量之差，若另一侧也给出 (−1,1)，差仍为零；真实低秩 F 也可能滤掉旋转产生的变化。</p>
+      <div class="rubric">正交不变证明 4 分 · 具体反例 3 分 · 区分非零增量与非零损失 3 分。</div>
+    </details>
+  </div>
+  <div class="written" id="q14">
+    <h3><span class="qno">14 / 实验</span>怎样排除 CA 只学会了格式？</h3>
+    <p>假设 CA 相对 D 的严格准确率上升，同时输出长度缩短且更常写 <code>\boxed{}</code>。不要笼统说“多跑几个 benchmark”。请给出一个固定前缀诊断、一个自由生成对照、一个破坏机制的负对照，并说明统计单位。</p>
+    <textarea data-note="14" aria-label="第 14 题草稿" placeholder="写出待估计量、控制变量、能推翻你解释的观察……"></textarea>
+    <details class="answer"><summary>一份可以经得住追问的答案</summary>
+      <ol><li>对预先独立采样的同题正误路线取等长 512 / 1,024 / 2,048 前缀，排除终答泄漏。计算每 token 平均 log π<sub>CA</sub> − log π<sub>D</sub>，先题内比正负路线，再跨题汇总，并报告有效题数。</li><li>统一预算、解码参数和逐题种子，盲化复核明确终答，分开披露严格分、去格式复核分、截断、长度与重复。不能只挑两边都正常结束的样本作总体结论。</li><li>把拟合桥时 S₀ 与 W₀ 的配对行打乱，保持各自 PCA 和其他训练条件一致，校准或报告梯度强度；与真桥、D 比较。若错配也一样好，跨模型语义对应的解释就变弱。</li><li>在独立保留题和多个训练种子复核，按题配对估计区间，另报告种子间差异。若只有严格分变好，复核分和早期路线偏好均无改善，应优先考虑格式解释。</li></ol>
+      <div class="rubric">固定前缀诊断 3 分 · 自由生成与格式控制 3 分 · 负对照 2 分 · 统计单位与反证条件 2 分。</div>
+    </details>
+  </div>
+  <div class="written" id="q15">
+    <h3><span class="qno">15 / 终面</span>不看稿，90 秒说明你的项目</h3>
+    <p>面试官：“既然学生比教师强，为什么还要向它学？你怎么知道两边的第 256 个方向是一回事？部署时是不是还得加载弱教师？最后到底证明了什么？”</p>
+    <textarea data-note="15" aria-label="第 15 题草稿" placeholder="用自己的话写四到六句，不需要背项目全称和所有 ID。"></textarea>
+    <details class="answer"><summary>评分锚点与追问</summary>
+      <ul><li>把弱教师前后策略与表示的变化当作候选信号，不把弱教师绝对能力当上限，也不保证变化一定有益。</li><li>说明同轨迹、对应深度、单位化、两侧 PCA、学生到弱模型的配对岭回归。不存在“第 256 维天然相同”的假设。</li><li>说明 D 上叠加向量或关系损失，只训练学生 LoRA；部署无需弱教师和桥。</li><li>说出历史先导 CA 相对 D 净多 5/128，配对区间跨零；指出一次诊断不足以证明提高真实推理能力，并给出下一项有区分力的验证。</li></ul>
+      <div class="rubric">动机 2 分 · 对齐与方向 3 分 · 训练与部署 2 分 · 证据与边界 3 分。可对照 <a href="#pitch">第 06 节口述示范</a>。</div>
+    </details>
+  </div>
+  <div class="call"><strong>自评标准，不是招聘门槛。</strong> 满分 100。建议客观题至少 40/50、白板题至少 35/50，并能独立讲清第 12、14 题。即使总分高，若还把“监督方向”和“映射方向”混淆，也建议回到第 02 节重新画图。</div>
+  <div class="row noprint" style="margin-top:19px"><button type="button" id="exportAnswers">导出我的作答（文本）</button><button class="link" type="button" id="clearNotes">清空白板草稿</button><span class="small" id="notesStatus" role="status"></span></div>
+</section>
+<section class="refs" id="sources">
+  <div class="kicker">REFERENCE / 复习时从这里回到代码</div>
+  <h2>源码索引与延伸阅读</h2>
+  <p class="small">讲义本身不依赖联网或本地仓库。源码链接按本文件位于项目 <code>docs/</code> 下编写，单独转发时请按函数名检索。依据本地代码快照 <code>a783aa5f</code> 及 Step 100 记录，区分本项目的实现选择与论文方法。</p>
+  <div class="table-wrap"><table class="wide"><thead><tr><th>要核实什么</th><th>本地源码</th><th>入口 / 行号参考</th></tr></thead><tbody>
+    <tr><td>动作与题干边界</td><td><a href="../w2s/w2s_delta/tokens.py"><code>w2s/w2s_delta/tokens.py</code></a></td><td>contract、prompt、paired · 8–88</td></tr>
+    <tr><td>CA、CR 核心式</td><td><a href="../w2s/w2s_delta/objective.py"><code>w2s/w2s_delta/objective.py</code></a></td><td>unit、bridge、vector、gram、relational · 8–54</td></tr>
+    <tr><td>D、层与位置、分臂</td><td><a href="../w2s/w2s_delta/objective.py"><code>objective.py</code></a></td><td>signal / output · 97–144；states · 151–181；losses · 208 起</td></tr>
+    <tr><td>样本切分与桥拟合</td><td><a href="../w2s/w2s_delta/assets.py"><code>assets.py</code></a> / <a href="../w2s/w2s_delta/engine.py"><code>engine.py</code></a></td><td>calib · 158–163；calibrate / bridge_calib · 71–125</td></tr>
+    <tr><td>LoRA 与梯度组合</td><td><a href="../w2s/w2s_delta/engine.py"><code>w2s/w2s_delta/engine.py</code></a></td><td>adapter · 23–31；update · 146–196</td></tr>
+    <tr><td>加载桥、采样与循环</td><td><a href="../w2s/w2s_pilot/wave2.py"><code>w2s/w2s_pilot/wave2.py</code></a> / <a href="../w2s/w2s_pilot/direct.py"><code>direct.py</code></a></td><td>calibration · 27–38；rollout / sampling · 41–57；train_to · 138 起</td></tr>
+  </tbody></table></div>
+  <details><summary>延伸阅读：哪些是已有方法，哪些是本项目的设置？</summary>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2607.05394" target="_blank" rel="noopener noreferrer">Weak-to-Strong Generalization via Direct On-Policy Distillation</a>：理解弱教师前后策略比值，不把本文 CA、CR 当原论文结论。</li>
+      <li><a href="https://arxiv.org/abs/2306.13649" target="_blank" rel="noopener noreferrer">On-Policy Distillation of Language Models</a>：学生自己的前缀与训练分布偏移。</li>
+      <li><a href="https://arxiv.org/abs/1904.05068" target="_blank" rel="noopener noreferrer">Relational Knowledge Distillation</a>：迁移关系而非直接复制表示的背景；本项目使用锚点余弦的前后增量。</li>
+      <li><a href="https://arxiv.org/abs/2106.09685" target="_blank" rel="noopener noreferrer">LoRA</a>：参数低秩更新与推理合并。与用于度量的 PCA 低维空间要区分。</li>
+      <li><a href="https://arxiv.org/abs/2305.18290" target="_blank" rel="noopener noreferrer">Direct Preference Optimization</a> 与 <a href="https://arxiv.org/abs/2402.03300" target="_blank" rel="noopener noreferrer">DeepSeekMath</a>：分别复习偏好对、组相对策略优化。</li>
+    </ul>
+  </details>
+  <div class="end"><span>W2S · 后训练实习面试自学讲义　/　离线交互版</span><a href="#top">回到开头 ↑</a></div>
+</section>
+</article>
+</main>
+</div>
+</div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const all = selector => Array.from(document.querySelectorAll(selector));
+const navLinks=all('#nav a');
+$('mnav').innerHTML=$('nav').innerHTML;
+$('mnav').addEventListener('click',e=>{if(e.target.closest('a')) e.currentTarget.parentElement.open=false;});
+const sections=navLinks.map(link=>$(link.hash.slice(1)));
+function readPosition(){
+  const bottom=document.documentElement.scrollHeight-innerHeight;
+  $('readbar').style.width=(bottom>0?Math.min(100,Math.max(0,scrollY/bottom*100)):0)+'%';
+  let index=0;
+  sections.forEach((section,i)=>{if(section.getBoundingClientRect().top<=110) index=i;});
+  if(bottom>0 && scrollY>=bottom-3) index=sections.length-1;
+  navLinks.forEach((link,i)=>{if(i===index) link.setAttribute('aria-current','true');else link.removeAttribute('aria-current');});
+}
+let reading=false;
+function track(){if(!reading){reading=true;requestAnimationFrame(()=>{readPosition();reading=false;});}}
+addEventListener('scroll',track,{passive:true});addEventListener('resize',track);
+$('print').onclick=()=>window.print();
+let toClose=[];
+addEventListener('beforeprint',()=>{toClose=all('main details:not([open])').filter(d=>!d.closest('#quiz'));toClose.forEach(d=>d.open=true);});
+addEventListener('afterprint',()=>{toClose.forEach(d=>d.open=false);toClose=[];});
+const answerTokens=['1','2','+','7','=','1','9'],tokenIDs=[16,17,10,22,28,16,24];
+function showPosition(t){
+  const before=answerTokens.slice(0,t).join(''),after=before+answerTokens[t];
+  all('#tokens button').forEach((b,j)=>{b.setAttribute('aria-pressed',String(j===t));b.classList.toggle('past',j<t);});
+  $('seenBefore').textContent=before||'∅';$('seenAfter').textContent=after;
+  for(const [name,a] of [['W',33],['S',38]]){
+    $('predict'+name).textContent=`${name}[${a+t-1}]`;
+    $('latent'+name).textContent=`${name}[${a+t}]`;
+  }
+  $('traceCaption').textContent=`t = ${t} · 动作「${answerTokens[t]}」的 ID 是 ${tokenIDs[t]}。预测它时${before?'只读过「'+before+'」':'只读过提示词，还没有回答'}；读后状态已包含「${after}」。`;
+}
+answerTokens.forEach((token,j)=>{
+  const b=document.createElement('button');b.type='button';b.dataset.t=String(j);
+  b.setAttribute('aria-label',`回答下标 ${j}，词元 ${token}`);b.innerHTML=`${token}<span>t=${j}</span>`;
+  b.onclick=()=>showPosition(j);$('tokens').append(b);
+});showPosition(2);
+let useRidge=true;
+function showProjection(){
+  const c=10**Number($('lambdaSlider').value),lambda=c*2.5;
+  const m=useRidge?[0,4/(4+lambda),1/(1+lambda),0]:[1,0,0,1];
+  const x=.2*m[0]+.1*m[2],y=.2*m[1]+.1*m[3];
+  const loss=(x-.1)**2+(y-.2)**2;
+  const px=43+x*1000,py=263-y*1000;
+  $('pcaOnly').setAttribute('aria-pressed',String(!useRidge));$('ridgeOn').setAttribute('aria-pressed',String(useRidge));
+  $('lambdaSlider').disabled=!useRidge;
+  $('lambdaSlider').setAttribute('aria-valuetext',`系数 ${Number(c.toPrecision(4))}`);
+  $('cValue').textContent=useRidge?String(Number(c.toPrecision(4))):'不使用';
+  $('lambdaLabel').textContent=useRidge?`λ = c × 2.5 = ${Number(lambda.toPrecision(5))}`:'省略回归，直接当成同一套轴。';
+  $('matrixName').textContent=useRidge?'M =':'I =';
+  ['m00','m01','m10','m11'].forEach((id,i)=>$(id).textContent=(m[i]===0||m[i]===1)?String(m[i]):m[i].toFixed(4));
+  $('toyDelta').textContent=`(${x.toFixed(4)}, ${y.toFixed(4)})`;
+  $('toyLoss').textContent=loss<.0001?loss.toExponential(4):String(Number(loss.toPrecision(5)));
+  $('sLine').setAttribute('x2',px);$('sLine').setAttribute('y2',py);$('sPoint').setAttribute('cx',px);$('sPoint').setAttribute('cy',py);
+  $('gapLine').setAttribute('d',`M143 63L${px} ${py}`);
+  $('toyVerdict').textContent=!useRidge?'两根坐标轴的含义互换了。形状相同，直接相减仍有 0.02 的误差。试着打开岭回归。':
+    lambda<.04?'两点几乎重合。M 把两根轴交换，并稍微收缩。把滑块向右拖，观察正则太强时会发生什么。':
+    (loss>.02?'正则过强把学生向量拉向了原点，误差甚至高于不做回归。这个例子不保证任何投影都有效。':'两根轴仍然互换，但校准方差小的方向收缩得更多。比较 M 的两个非对角元素。');
+}
+$('ridgeOn').onclick=()=>{useRidge=true;showProjection();};$('pcaOnly').onclick=()=>{useRidge=false;showProjection();};
+$('lambdaSlider').oninput=showProjection;$('toyReset').onclick=()=>{useRidge=true;$('lambdaSlider').value='-3';showProjection();};showProjection();
+function maskLabel(text,cls=''){
+  const cell=document.createElement('span');cell.textContent=text;cell.className=cls;$('mask').append(cell);
+}
+const columns=['Q1','Q2','A1','A2','A3','A4'];maskLabel('');columns.forEach(x=>maskLabel(x));
+function selectPair(i,j){
+  const valid=j<2+i,ref=columns[j];
+  all('#mask button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pair===i+':'+j)));
+  $('pairId').textContent=`A${i+1} ↔ ${ref}`;
+  $('pairTitle').textContent=valid?(j<2?'有效 · 题干锚点':'有效 · 过去的回答锚点'):(j===2+i?'屏蔽 · 自身':'屏蔽 · 未来的回答锚点');
+  $('pairText').textContent=valid?`第 ${i+1} 行有 2 个题干、${i} 个更早的回答锚点，共 ${2+i} 个有效格。该项的平方误差权重为 1/(4 × ${i+2}) = 1/${4*(i+2)}。`:
+    (j===2+i?'非零向量与自己余弦恒为 1，前后差为 0。该格不参与分子，也不计入行平均的分母。':'该列对应的回答位置比当前行晚。这里只比较当前与过去，不使用未来锚点，权重为 0。');
+}
+for(let i=0;i<4;i++){
+  maskLabel('A'+(i+1),'mrow');
+  columns.forEach((col,j)=>{
+    const b=document.createElement('button');b.type='button';b.dataset.pair=i+':'+j;
+    b.className=j<2?'pa':j<2+i?'aa':'off';b.textContent=j<2+i?'✓':'×';
+    b.setAttribute('aria-label',`A${i+1} 与 ${col}，${j<2+i?'有效':'屏蔽'}`);
+    b.onclick=()=>selectPair(i,j);$('mask').append(b);
+  });
+}selectPair(2,2);
+let remaining=90000,deadline=0,timerId=null;
+function timerText(){const n=Math.ceil(remaining/1000);$('timer').textContent=String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');}
+function stopTimer(){clearInterval(timerId);timerId=null;}
+function tick(){remaining=Math.max(0,deadline-Date.now());timerText();if(!remaining){stopTimer();$('timerBtn').textContent='再讲一遍';}}
+$('timerBtn').onclick=()=>{
+  if(timerId!==null){tick();stopTimer();$('timerBtn').textContent=remaining?'继续口述':'再讲一遍';}
+  else{if(!remaining)remaining=90000;deadline=Date.now()+remaining;$('timerBtn').textContent='暂停';timerId=setInterval(tick,200);tick();}
+};
+$('timerReset').onclick=()=>{stopTimer();remaining=90000;timerText();$('timerBtn').textContent='开始 90 秒';};
+const questions=[
+  {q:'在一次 CA 更新中，哪种做法真正实现了按轨迹对齐？',
+   options:['四个视角各生成一次，按回答的相对长度插值','当前学生生成一次，四个视角在对应动作前缀上做前向','由 W+ 生成标准答案，再让 Sθ 做监督微调','把不同训练臂用同一种子采样，就能保证每条轨迹相同'],
+   key:1,chapter:'trace',hint:'先回答“谁在写”，再回答“谁在读”。',why:'同一臂内由当前学生写，四个视角读。模板可以不同，回答动作按字节与控制符契约翻译。随机种子相同无法抵消策略分布的变化。'},
+  {q:'学生提示长度 a = 38，回答下标 t = 4，且是正文动作。给该动作算 log 概率与提取它的读后状态，分别取哪两个下标？',
+   options:['42、42','42、43','41、42','40、41'],key:2,chapter:'trace',hint:'先在实验台点 t = 0，观察预测第一个回答动作时用了哪个位置。',why:'预测用 a+t−1 = 41；读后用 a+t = 42。把 42 同时用于预测和读后比较，会让当前标签泄漏进打分状态。'},
+  {q:'在 75% 深度的层对上，哪一组是 Python hook 下标，并且取的是正确位置？',
+   options:['W[20] 与 S[26]，取块输出','W[21] 与 S[27]，取块输出','W[20] 与 S[20]，取注意力权重','W[27] 与 S[35]，取最终归一化后输出'],key:0,chapter:'trace',hint:'先算人类从 1 开始的层号，再减 1。',why:'ceil(28×0.75)−1 = 20，ceil(36×0.75)−1 = 26。这里钩取 Transformer 块的输出，不是注意力图。'},
+  {q:'哪一项准确描述桥的训练数据？',
+   options:['用 W+ 正确回答与 Sθ 错误回答配对，每 32 个位置取一个','用测试集里预测一致的样本监督桥','用 Sθ 每一步的新轨迹联合更新桥和 LoRA','用冻结 S₀ 的校准轨迹，每条均匀取最多 32 个正文位置的 W₀、S₀ 配对状态'],key:3,chapter:'bridge',hint:'把“拟合桥”和“算损失权重”看作先后两件事。',why:'桥只用两边的起点模型；W+ 在后续监督和梯度配平中出现。均匀取最多 32 个位置与每 32 个位置取一个是两种采样规则。'},
+  {q:'两个 PCA 输出都是 N × 256。把学生变化映入弱模型坐标应保存什么？',
+   options:['F_S = P_S，因为维度已经相同','F_S = P_S M，其中 (Z_SᵀZ_S + λI)M = Z_SᵀZ_W','F_S = P_W M，直接与学生 2,560 维状态相乘','F_S = P_S Mᵀ，因为监督来自教师'],key:1,chapter:'bridge',hint:'设回归预测为 Z_S M，写出目标和一阶条件。',why:'行向量约定决定了前向用 P_S M。两侧 PCA 坐标没有天然对应，转置只在相应链式求导中出现，不能因监督方向而随意换成 Mᵀ。'},
+  {q:'某一侧 h旧 = (3,4)，h新 = (6,8)。按本项目写法，该侧投影增量是多少？',
+   options:['无论该侧 F 为何，结果都是零向量','一定是 (3,4)','一定是 (0.6,0.8)','必须知道校准均值才能计算'],key:0,chapter:'delta',hint:'比较 U(h新) − U(h旧) 和 U(h新 − h旧)。',why:'两向量同方向，分别单位化后相同，差为 0。固定的均值项在差分时抵消。'},
+  {q:'CR 有 p = 3 个题干锚点和 96 个正文 token。每层有效关系有多少个？',
+   options:['9','15','18','12'],key:3,chapter:'relational',hint:'末位已经是第 96 个，不要重复。第 i 行有效格数是 p+i，i 从 0 开始。',why:'3 个回答锚点是 32、64、96。各行 3、4、5 个有效格，合计 12；不是整个 3×6 矩形的 18 个。'},
+  {q:'项目 D 分支计算输出端信号时，哪句话正确？',
+   options:['只更新实际采到的动作，奖励来自最终答案正误','采样时强制 top-k = 16，KL 也只在 16 个动作上算','取学生概率最高的 16 个候选，固定其系数，KL 在合法动作全集上算','W+ 提供 KL 参考分布，S₀ 用来替代弱教师'],key:2,chapter:'posttrain',hint:'把 rollout 与损失打分分开，区分奖励、参考策略和候选集。',why:'学生 top-16 只用于更新信号的局部候选。奖励是两弱教师对数概率之差，KL 参考为 S₀，训练采样本身没有 top-16 限制。'},
+  {q:'若校准时 D 和向量项的梯度范数中位数分别为 0.12 和 0.03，β_CA 如何设定？它保证什么？',
+   options:['4，校准尺度上两项梯度范数大致配平，但不保证同向','0.25，保证两项 loss 相等','4，保证训练全程两项梯度正交','0.09，保证准确率不下降'],key:0,chapter:'posttrain',hint:'要让 β × 0.03 接近 0.12。',why:'β = 0.12/0.03 = 4。按中位数配平不等于每个批次都配平，更不能消除梯度冲突或保证准确率。'},
+  {q:'固定前缀上 CR 的关系误差在 43/43 条都小于 D。最严谨的表述是哪项？',
+   options:['已经证明 CR 让正确推理更容易出现','说明 CA 的岭回归方向写反了','43 条独立证据证明 CR 比 S₀ 更强','只能说明这些前缀的关系拟合改善，还要比较正误路线选择性与自由生成'],key:3,chapter:'evidence',hint:'想象每条错误路线也获得了同样甚至更大的拟合改善。',why:'固定轨迹上的误差下降、正确路线相对概率提高和总体答题准确率上升是三个不同命题。43 条轨迹还只来自 11 道题，并非独立训练重复。'}
+];
+const storageKey='w2s-alignment-course-v1';
+const letter=i=>'ABCD'[i];
+const notes=all('textarea[data-note]');
+let storeOK=true,previous={};
+function storageUnavailable(){storeOK=false;$('storageStatus').textContent='浏览器未允许本地存储。请在关闭前导出作答。';$('notesStatus').textContent='仅本页有效，建议导出。';}
+try{previous=JSON.parse(localStorage.getItem(storageKey)||'{}')||{};}catch(e){storageUnavailable();}
+let chosen=questions.map((q,i)=>{const a=previous.chosen?.[i];return Number.isInteger(a)&&a>=0&&a<q.options.length?a:null;});
+let marked=questions.map((q,i)=>chosen[i]!==null && previous.marked?.[i]===true);
+function save(){
+  if(!storeOK)return;
+  try{localStorage.setItem(storageKey,JSON.stringify({chosen,marked,notes:Object.fromEntries(notes.map(n=>[n.dataset.note,n.value]))}));}
+  catch(e){storageUnavailable();}
+}
+notes.forEach(n=>{n.value=typeof previous.notes?.[n.dataset.note]==='string'?previous.notes[n.dataset.note]:'';n.oninput=()=>{save();if(storeOK)$('notesStatus').textContent='草稿已保存在本浏览器。';};});
+function drawQuestion(q,i){
+  const f=document.createElement('fieldset');f.className='quiz-item';f.id='q'+(i+1);
+  const legend=document.createElement('legend');legend.innerHTML=`<span class="qno">${String(i+1).padStart(2,'0')}</span>`;legend.append(q.q);f.append(legend);
+  q.options.forEach((option,j)=>{
+    const label=document.createElement('label'),r=document.createElement('input');r.type='radio';r.name='a'+i;r.value=String(j);r.checked=chosen[i]===j;
+    r.addEventListener('change',()=>{chosen[i]=j;marked[i]=false;save();drawGrade();});
+    const l=document.createElement('span');l.className='letter';l.textContent=letter(j);const words=document.createElement('span');words.textContent=option;
+    label.append(r,l,words);f.append(label);
+  });
+  const d=document.createElement('details');d.innerHTML='<summary>需要一点提示</summary>';const p=document.createElement('p');p.textContent=q.hint;d.append(p);f.append(d);
+  const feedback=document.createElement('div');feedback.className='feedback';feedback.id='fb'+i;feedback.hidden=true;f.append(feedback);$('questions').append(f);
+  const li=document.createElement('li');li.textContent=letter(q.key)+' · '+q.why;$('printKey').append(li);
+}
+questions.forEach(drawQuestion);
+function drawGrade(){
+  const answered=chosen.filter(a=>a!==null).length,graded=marked.filter(Boolean).length;
+  const successes=questions.filter((q,i)=>marked[i]&&chosen[i]===q.key).length;
+  const wrong=[],pending=[];
+  questions.forEach((q,i)=>{
+    const f=$('q'+(i+1)),feedback=$('fb'+i),correct=chosen[i]===q.key;
+    f.querySelectorAll('label').forEach((label,j)=>{label.classList.toggle('right',marked[i]&&j===q.key);label.classList.toggle('wrong',marked[i]&&j===chosen[i]&&!correct);});
+    feedback.hidden=!marked[i];feedback.classList.toggle('miss',!correct);
+    if(marked[i]){
+      const ring=navLinks.find(a=>a.hash==='#'+q.chapter);
+      feedback.innerHTML=`<b>${correct?'答对了':'需复习'} · ${letter(q.key)}</b>　${q.why} <a href="#${q.chapter}">回读第 ${ring.querySelector('span').textContent} 节</a>`;
+      if(!correct)wrong.push(i);
+    }else{feedback.textContent='';pending.push(i);}
+  });
+  $('navCount').textContent=answered+' / 10';$('navProgress').value=answered;$('answered').textContent=`已答 ${answered} / 10 · 已批 ${graded} 题`;
+  $('scoreTop').textContent=(graded?5*successes:'—')+' / 50';$('scoreBottom').textContent=graded?`已批 ${graded} 题，答对 ${successes} 题，得 ${5*successes} 分。`:'';
+  const next=chosen.indexOf(null);$('navScore').textContent=next>=0?`去做第 ${next+1} 题 →`:graded<10?'去批改 →':`客观题 ${successes*5} / 50 →`;
+  $('navScore').href=next>=0?'#q'+(next+1):'#scoreBottom';
+  $('result').replaceChildren();$('retry').disabled=wrong.length===0;
+  if(graded){
+    if(wrong.length){$('result').append('需复习：');wrong.forEach(i=>{const a=document.createElement('a');a.href='#q'+(i+1);a.textContent='第 '+(i+1)+' 题';$('result').append(a);});}
+    if(pending.length){const a=document.createElement('a');a.href='#q'+(pending[0]+1);a.textContent='下一道未批题 →';$('result').append(a);}
+    if(graded===10&&!wrong.length){$('result').innerHTML='十题全对。现在不看答案，试试 <a href="#q11">手算一道新矩阵 →</a>';}
+  }
+  track();
+}
+$('quizForm').onsubmit=e=>{e.preventDefault();marked=chosen.map(a=>a!==null);save();drawGrade();if(!marked.some(Boolean))$('result').textContent='请先选择至少一道题的答案。';};
+function resetQuestion(i){
+  chosen[i]=null;marked[i]=false;const f=$('q'+(i+1));f.querySelectorAll('input').forEach(r=>r.checked=false);f.querySelector('details').open=false;
+}
+$('retry').onclick=()=>{const bad=questions.map((q,i)=>marked[i]&&q.key!==chosen[i]?i:-1).filter(i=>i>=0);if(!bad.length)return;bad.forEach(resetQuestion);save();drawGrade();$('q'+(bad[0]+1)).scrollIntoView();};
+$('clearQuiz').onclick=()=>{if(!confirm('清空全部客观题选项和批改结果？白板草稿会保留。'))return;questions.forEach((q,i)=>resetQuestion(i));save();drawGrade();$('quiz').scrollIntoView();};
+$('clearNotes').onclick=()=>{if(!confirm('清空五道白板题的草稿？客观题会保留。'))return;notes.forEach(n=>n.value='');save();$('notesStatus').textContent='白板草稿已清空。';};
+$('exportAnswers').onclick=()=>{
+  const lines=['W2S 隐状态对齐 · 我的课后卷','A 卷：'+($('scoreBottom').textContent||'未批改'),''];
+  questions.forEach((q,i)=>{const a=chosen[i];lines.push(`${i+1}. ${q.q}`,a===null?'未答':`我的答案：${letter(a)} · ${q.options[a]}`,marked[i]?(a===q.key?'答对':'需复习'):'未批改','');});
+  lines.push('B 卷');notes.forEach(n=>lines.push(n.closest('.written').querySelector('h3').textContent,n.value||'未答',''));
+  const a=document.createElement('a'),url=URL.createObjectURL(new Blob(['\ufeff'+lines.join('\n')],{type:'text/plain;charset=utf-8'}));a.href=url;a.download='W2S-我的课后卷.txt';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+drawGrade();readPosition();
+</script>
+</body>
+</html>
