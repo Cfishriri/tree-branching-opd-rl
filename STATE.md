@@ -1,5 +1,20 @@
 # 实验状态
 
+## W2S-Δ 顶会论文 Proposal 定稿待郑哥审阅；多卡实验全停静待拍板（2026-12-20 15:25，北京时间）
+
+- **最新主线进展（经 12/19 导师/郑哥面谈定调：正式进入 1 个月冲顶会 Paper 包装与实验落地阶段）**：
+  - **可交付郑哥审阅的完整 Proposal 与 30 天实验计划已定稿**：[docs/W2S_LATENT_OPD_PROPOSAL_20261220.md](file:///C:/Users/23008/orca/workspaces/orca-workspace/实验/docs/W2S_LATENT_OPD_PROPOSAL_20261220.md)（围绕四大贡献重构：Latent-space W2S-OPD 动机 → S²D-OPD JSD Token Selection Mask $M$ → 基于基座线性 CKA 的 Optimal Transport 跨层匹配 $P^*$ [含 `50/75/100%` 退化特例] → 顺着 Direct-OPD 推广的关系分布 KL/MSE 理论命题 → 严格对标 Direct-OPD Table 1 五组师生 × AIME 24/25/26 `avg@32` + 14 组 Full-FT 防质疑消融）。
+  - **关键口径已核清**：查实 Direct-OPD 公开脚本保留 `Qwen3` 默认 thinking 模式（`nonthinking` 仅限论文图 3 另一组对照）；训练/评测模板论文要求 DAPO `Answer:`，而仓库随附验证题偏用 `boxed`，因此新主表采用同条件 Full-FT 重训比较，不再混拼历史 `boxed` 分数；彻底砍掉 `MATH / MATH-500 / SmallMath / Omni-MATH` 过渡评测。
+- **最新实测结果留档（Colab A100 80GB，12/19 完结，已停机省额度）**：
+  - 同步第 100 步 LoRA 权重在 `AIME 2024 + 2025`（60 题，31,744 上限，`T=0.6`，`avg@8` = 480 条/臂）：`CR100 = 72.08% (346/480)` vs `D100 = 70.21% (337/480)`（`+1.88 pp`，按题 12 胜 7 负 41 平，`p=.429`）；其中 **AIME 2025** `CR100 = 71.25% (171/240)` vs `D100 = 66.67% (160/240)`（**`+4.58 pp`**，截断数 `24 → 14` 下降 42%，均长几乎不变 `17,245 vs 17,144`）。同口径 `S0 avg@8` 未跑；原始分片存于用户 Google Drive `MyDrive/w2s_colab_eval/aime24_25_avg32/`。
+- **服务器与资产状态**：
+  - `:34591` 我方全部历史训练（含 `w2s_direct_budget_20261217_r02`）已于 12/17 21:51 优雅停机并释放四卡让同事赶论文；所有 `r01/r02` 检查点完整留存（本地 `tmp/colab_export_step100/` 亦有 `r01` 四臂 `ckpt_100.pt` 备份）。
+  - **进入 Full-FT 前的硬前提**：4×A800 80GB 规划每组双卡 FSDP 全分片（58–71 GiB/卡），两组并发工作磁盘需预留 **$\ge 180\text{ GiB}$**（12/17 时 `/root/data2` 仅余 ~85 GiB，启动前须先核查/扩容磁盘）。
+- **同期配套档案**：[W2S_阶段实验进展与AIME对标汇报_20261219.md](file:///C:/Users/23008/orca/workspaces/orca-workspace/实验/reports/W2S_阶段实验进展与AIME对标汇报_20261219.md)、[W2S_PRINCIPLED_COMPRESSION_DESIGN_20261220.md](file:///C:/Users/23008/orca/workspaces/orca-workspace/实验/docs/W2S_PRINCIPLED_COMPRESSION_DESIGN_20261220.md)、[W2S_ROUTE_CREDIT_PROTOCOL_20261219.md](file:///C:/Users/23008/orca/workspaces/orca-workspace/实验/docs/W2S_ROUTE_CREDIT_PROTOCOL_20261219.md)、[W2S_RouteCredit_Survey_20261219.md](file:///C:/Users/23008/orca/workspaces/orca-workspace/实验/reports/W2S_RouteCredit_Survey_20261219.md)。
+- **新会话接手下一步**：等郑哥审阅 [docs/W2S_LATENT_OPD_PROPOSAL_20261220.md](file:///C:/Users/23008/orca/workspaces/orca-workspace/实验/docs/W2S_LATENT_OPD_PROPOSAL_20261220.md) 拍板后，直接进入 Full-FT + JSD Selection Mask + OT Layer Matching 代码实现、磁盘扩容核查与 `:34591` 四卡主实验启动（常驻 W2S GPT 对话 `dispatch:ctx_19250a3e8b0f` 可继续复用或按需新开）。
+
+---
+
 ## 凌晨 `03:01–03:12` 三基准排队与启动中断复盘：非程序报错/非 OOM，系遭外部强杀并被对方守护进程秒级重占（2026-12-07 14:54，北京时间）
 
 - **时间线核查（`/root/data2/w2s_mvp/runs/unified_3bench_opd_20261207_004701`，当前零残留进程、无自动重试）**：
