@@ -1,0 +1,187 @@
+"""Stage 1a file contracts shared by the CPU supervisor and isolated workers."""
+from dataclasses import asdict
+import hashlib
+from pathlib import Path
+import random
+
+from . import assets, eval_runner as ev
+from .eval_runner import publish_file, read_json
+from .spec import PAIR_SEEDS, Protocol, fingerprint
+
+
+ARMS = ('D0', 'L0')
+EXPORTS = (100, 160, 200, 300)
+INPUTS = {'base4', 'cal_questions', 'pair4', 'bases4', 'w0', 'order0', 'panels', 'aime', 'aime24_25'}
+
+
+def sha(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def receipt(root, key, paths):
+    files = {path.relative_to(root).as_posix(): sha(path) for path in paths}
+    if not files:
+        raise ValueError('no evidence for task')
+    publish_file(root/'receipts'/(key+'.json'), dict(task=key, identity=read_json(root/'run.json'), files=files))
+
+
+def verified(root, key):
+    path = root/'receipts'/(key+'.json')
+    if not path.is_file():
+        return False
+    info = read_json(path)
+    if (info['task'] != key or info['identity'] != read_json(root/'run.json') or not info['files']
+            or any(root.resolve() not in (root/k).resolve().parents or sha(root/k) != digest
+                   for k, digest in info['files'].items())):
+        raise ValueError('invalid task receipt: '+key)
+    return True
+
+
+def prepare(root, cfg, *, protocol=Protocol(), steps=300, validate=None):
+    """Inputs: local Skywork JSON [{id,text}] and five JSON panels [{id,text,gold}]."""
+    if verified(root, 'data'):
+        return
+    panels = {k: read_json(Path(cfg['panels'][k])) for k in assets.PANEL_SIZES}
+    ids = {k: [x['id'] for x in rows] for k, rows in panels.items()}
+    assets.panel_ledger(ids, protocol)
+    # The published February prompt includes a literal boxed formatting example.
+    # Exclude only this exact suffix from leakage matching, never from evaluation.
+    example = (r' For instance, if you believe 0,1, and 2 are the possible values, '
+               r'format you reply as \\boxed{0,1,2}')
+    blind = []
+    for key, rows in panels.items():
+        for row in rows:
+            text = row['text']
+            if key == 'hmmt_feb26' and row['id'] == 'hmmt26:32':
+                text = text.removesuffix(example)
+            blind.append(dict(id=key+':'+row['id'], text=text))
+    if any(not str(x['gold']).strip() for rows in panels.values() for x in rows):
+        raise ValueError('missing evaluation gold')
+    clean = assets.split_manifest(train=read_json(Path(cfg['skywork'])), calibration=[], evaluation=blind,
+                                  revisions=cfg['revisions'], clean_train=True)
+    pool = clean['train']
+    random.Random(PAIR_SEEDS[0]).shuffle(pool)
+    n, count = protocol.calibration_size, protocol.prompts*steps
+    if len(pool) < n+count:
+        raise ValueError('insufficient distinct clean training inputs')
+    train, cal = pool[n:], pool[:n]
+    orders = [random.Random(seed).sample(train, count) for seed in PAIR_SEEDS]
+    if validate:
+        for row in cal+orders[0]:
+            validate(row['text'])
+    split_id = fingerprint('stage1a-split', [clean['split_id'], cal, orders, panels])
+    files = {'train': train, 'calibration': cal, 'panels': panels, 'ids': ids,
+             'split': dict(split_id=split_id, revisions=cfg['revisions'], collisions=clean['collisions'])}
+    files.update({'order'+str(i): rows for i, rows in enumerate(orders)})
+    for key, value in files.items():
+        path = root/'inputs'/(key+'.json')
+        publish_file(path, value)
+        if key == 'panels':
+            path.chmod(0o400)
+    receipt(root, 'data', [root/'inputs'/(k+'.json') for k in files])
+
+
+def eval_manifest(root, task, protocol):
+    ids = read_json(root/'inputs/ids.json')
+    blocks = ev.split_blocks(ids, protocol=protocol)
+    if task.endswith('.early'):
+        blocks = tuple(b for b in blocks if b.requests[0].panel.startswith('aime') and b.requests[0].rep < 16)
+    if '.curve' in task:
+        blocks = tuple(b for b in blocks if b.requests[0].panel in ('aime24', 'aime25') and b.requests[0].rep < 8)
+    if task == 'S0.4.eval':
+        version = 'base4'
+    else:
+        arm, suffix = task.split('.')
+        step = {'end': 300, 'early': 100}.get(suffix, suffix.removeprefix('curve'))
+        version = f'{arm}@{step}'
+        if not verified(root, version):
+            raise ValueError('uncommitted evaluation policy')
+    return ev.Manifest(run=read_json(root/'run.json')['manifest_id'], weights=version,
+                       blocks=blocks, grader=protocol.grader)
+
+
+def evaluate(root, task, protocol, generate, decode):
+    from .grade import SymbolicJudge, grade
+    manifest = eval_manifest(root, task, protocol)
+    directory = root/'evaluation'/task
+    panels = read_json(root/'inputs/panels.json')
+    lookup = {(k, x['id']): x for k, rows in panels.items() for x in rows}
+    ev.mark_exported(directory, manifest)
+    marks = ev.reconcile_marks(directory, manifest)
+    observed_tokens, elapsed, requests_done = 0, 0., 0
+    with SymbolicJudge() as judge:
+        for block in manifest.blocks:
+            if (root/'STOP').exists():
+                return False
+            if block.key not in marks['generated']:
+                requests = [dict(**asdict(r), text=lookup[r.panel, r.qid]['text']) for r in block.requests]
+                ev.write_block(directory, manifest, block, 'generated', generate(requests))
+            rows = read_json(ev._path(directory, manifest, block, 'generated'))['records']
+            observed_tokens += sum(len(x['token_ids']) for x in rows)
+            elapsed += sum(x['seconds'] for x in rows)
+            requests_done += len(rows)
+            if block.key in marks['graded']:
+                continue
+            grades = []
+            for r, row in zip(block.requests, rows, strict=True):
+                cut = row['finish_reason'] == 'length'
+                result = grade(decode(row['token_ids']), lookup[r.panel, r.qid]['gold'],
+                               contest='aime' if r.panel.startswith('aime') else 'hmmt',
+                               protocol=protocol, truncated=cut, judge=judge)
+                grades.append(dict(**asdict(r), correct=result.strict_score, format_error=result.format_error,
+                                   truncated=cut, length=len(row['token_ids']), reason=result.reason))
+            ev.write_block(directory, manifest, block, 'graded', grades)
+            marks['graded'].append(block.key)
+            if block.key not in marks['generated']:
+                marks['generated'].append(block.key)
+            publish_file(directory/'marks.json', marks)
+            if elapsed > 0:
+                from datetime import datetime, timedelta, timezone
+                remaining = sum(len(b.requests) for b in manifest.blocks)-requests_done
+                seconds = remaining*elapsed/requests_done
+                eta = datetime.now(timezone(timedelta(hours=8)))+timedelta(seconds=seconds)
+                publish_file(directory/'progress.json', dict(requests=requests_done, tokens=observed_tokens,
+                             tokens_per_second=observed_tokens/elapsed, generation_eta=eta.isoformat()))
+    return finish_eval(root, task, protocol)
+
+
+def finish_eval(root, task, protocol):
+    manifest = eval_manifest(root, task, protocol)
+    directory = root/'evaluation'/task
+    marks = ev.reconcile_marks(directory, manifest)
+    if not marks['exported'] or len(marks['graded']) != len(manifest.blocks):
+        return False
+    publish_file(directory/'marks.json', marks)
+    receipt(root, task, [directory/'marks.json'])
+    return True
+
+
+def reports(root, protocol, *, evaluation=True, dynamic=True):
+    if evaluation and not verified(root, 'paired'):
+        from .report import Outcome, paired_report, publish_report
+        pair = []
+        for arm in ARMS:
+            task = arm+'.end'
+            manifest = eval_manifest(root, task, protocol)
+            if not finish_eval(root, task, protocol):
+                raise ValueError('incomplete evaluation')
+            rows = {}
+            for b in manifest.blocks:
+                path = ev._path(root/'evaluation'/task, manifest, b, 'graded')
+                for r, x in zip(b.requests, read_json(path)['records'], strict=True):
+                    rows[r] = Outcome(x['correct'], x['truncated'], x['format_error'], x['length'])
+            pair.append(rows)
+        ledger = assets.panel_ledger(read_json(root/'inputs/ids.json'), protocol)
+        publish_report(root/'reports', paired_report(ledger, [pair]))
+        receipt(root, 'paired', [root/'reports/report.json', root/'reports/report.md'])
+    if dynamic and not verified(root, 'dynamic'):
+        from .dynamic_ot import compare_dynamic_ot, publish_dynamic_ot
+        files = []
+        for source in ('fixed_cal', 'on_policy'):
+            data = [[read_json(root/arm/'audit'/f'{source}-{s}.json')
+                     for s in protocol.dynamic_ot_steps] for arm in ARMS]
+            out = root/'reports'/source
+            publish_dynamic_ot(out, compare_dynamic_ot(*data, trajectory_source=source))
+            files.extend([out/'dynamic_ot.json', out/'dynamic_ot.md'])
+        receipt(root, 'dynamic', files)

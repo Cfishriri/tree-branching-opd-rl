@@ -1,0 +1,329 @@
+"""Stage 1a model operations, shared by live ranks and CPU replay. No vLLM imports."""
+from dataclasses import dataclass, replace
+from pathlib import Path
+import time
+
+import torch
+
+from . import checkpoint as cp, controls, dynamic_ot, fsdp_step as fs, objective, policy_export as pe
+from . import tokens, transport
+from .anchors import truncated_jsd
+from .eval_runner import publish_file, read_json
+from .runtime_data import ARMS, EXPORTS, receipt, verified
+from .scheduler import estimate
+from .spec import PAIR_SEEDS, Protocol, fingerprint
+
+
+@dataclass
+class Models:
+    actor: object
+    reference: object
+    plus: object
+    base: object
+    student: tokens.ActionSpace
+    teacher: tokens.ActionSpace
+
+    @property
+    def args(self):
+        return self.actor, self.reference, self.plus, self.base, self.student, self.teacher
+
+    def route(self, row, protocol):
+        prompts = [tokens.render(space, row['text'], protocol=protocol) for space in (self.student, self.teacher)]
+        if max(len(p.ids) for p in prompts) > protocol.prompt_cap:
+            raise ValueError('prompt too long')
+        ids = tuple(row['token_ids'])
+        self.student.text_positions(ids)
+        if not 0 < len(ids) <= protocol.response_cap:
+            raise ValueError('wrong response length')
+        return fs.Route(*prompts, ids)
+
+
+@dataclass(frozen=True)
+class Group:
+    rank: int = 0
+    world: int = 1
+
+    def sync(self):
+        if self.world > 1:
+            torch.distributed.barrier()
+
+    def total(self, x):
+        if self.world > 1:
+            torch.distributed.all_reduce(x)
+        return x
+
+    def broadcast(self, x):
+        if self.world > 1:
+            torch.distributed.broadcast(x, 0)
+        return x
+
+    def agreed(self, condition, device):
+        return bool(self.broadcast(torch.tensor(int(condition), device=device)).item())
+
+
+def requests(rows, step, protocol, *, calibration=False):
+    repeats = 1 if calibration else protocol.repeats
+    if (len(rows) != (protocol.calibration_size if calibration else protocol.prompts)
+            or len({r['id'] for r in rows}) != len(rows) or any(set(r) != {'id', 'text'} for r in rows)):
+        raise ValueError('invalid blind question batch')
+    stream = 'calibration' if calibration else 'rollout'
+    return [dict(**r, rep=i, seed=controls.stream_seed(PAIR_SEEDS[0], 0, step, r['id'], i, stream) % 2**32)
+            for r in rows for i in range(repeats)]
+
+
+def validate_outputs(requested, outputs, space, cap):
+    for request, row in zip(requested, outputs, strict=True):
+        ids = row['token_ids']
+        space.text_positions(ids)
+        if (not 0 < len(ids) <= cap or set(row) != set(request) | {'token_ids', 'finish_reason'}
+                or any(row[k] != v for k, v in request.items()) or row['finish_reason'] not in ('length', 'stop')
+                or (row['finish_reason'] == 'length' and len(ids) != cap)
+                or (row['finish_reason'] == 'stop' and ids[-1] != space.model.eos)):
+            raise ValueError('invalid rollout identity, termination or length')
+
+
+def _batches(models, rows, plan, step, protocol, group, *, calibration=False):
+    count = 1 if calibration else protocol.repeats
+    if len(rows) % (group.world*count):
+        raise ValueError('unbalanced trajectory shards')
+    for i in range(group.rank*count, len(rows), group.world*count):
+        rng = controls.generator(PAIR_SEEDS[0], 0, step, rows[i]['id'], 0, 'layers')
+        pairs = transport.sample_layers(plan, rng, protocol.layer_samples)
+        for j in range(i, i+count, 2):
+            routes = tuple(models.route(r, protocol) for r in rows[j:min(j+2, i+count)])
+            yield fs.Microbatch(routes, pairs)
+
+
+@torch.no_grad()
+def _extract(models, row, protocol, *, logits=False):
+    route = models.route(row, protocol)
+    body = models.student.text_positions(route.ids)
+    mapped = tuple(models.teacher.actions[models.student.rank[i]] for i in route.ids)
+    device = next(models.actor.parameters()).device
+
+    def forward(model, prompt, response):
+        ids = torch.tensor([prompt.ids+response], device=device)
+        positions = torch.tensor(body, dtype=torch.long, device=device)+len(prompt.ids)
+
+        def project(h, blocks, w):
+            return blocks[0].index_select(1, positions), h[0, positions-1] if logits else None
+        return model(ids, torch.ones_like(ids), tuple(range(model.config.num_hidden_layers)), project)
+
+    w0, h0 = forward(models.base, route.teacher, mapped)
+    wp, hp = forward(models.plus, route.teacher, mapped)
+    student, hs = forward(models.actor, route.student, route.ids)
+    return (w0, wp, student), (h0, hp, hs)
+
+
+def trajectories(models, rows, protocol):
+    for row in rows:
+        yield _extract(models, row, protocol)[0]
+
+
+def _probabilities(h, w, actions, chunk=2048):
+    """Two passes, no full T x vocabulary materialization. FP64 for probability mass."""
+    ids = torch.tensor(actions, device=h.device)
+
+    def tiles():
+        for idx in ids.split(chunk):
+            yield (h.float() @ w.detach().index_select(0, idx).float().T).double()
+    z = torch.full((len(h), 1), -torch.inf, device=h.device, dtype=torch.float64)
+    for tile in tiles():
+        z = torch.logaddexp(z, tile.logsumexp(1, keepdim=True))
+    for tile in tiles():
+        yield (tile-z).exp()
+
+
+def _diagnostics(models, row, plan, protocol):
+    (w0, wp, _), (h0, hp, hs) = _extract(models, row, protocol, logits=True)
+    if not len(hs):
+        return dict(id=row['id'], body=0)
+    with torch.no_grad():
+        _, ranks = objective.chunked_log_probs(hs, models.actor.lm_head.weight, models.student.actions,
+                                               k=protocol.top_k)
+        teacher = models.teacher.actions
+        heads = [(hp, models.plus.lm_head.weight), (h0, models.base.lm_head.weight)]
+        tiles = zip(*(_probabilities(h, w, teacher) for h, w in heads), strict=True)
+        jsd = objective.diagnose_jsd_truncation(ranks, tiles, stride=protocol.stride)
+        kept = [objective.chunked_log_probs(h, w, teacher, ranks=ranks)[0].exp() for h, w in heads]
+        scores = truncated_jsd(ranks, *kept).score
+        rng = controls.generator(PAIR_SEEDS[0], 0, 0, row['id'], 0, 'compression')
+        pair_ids = [i for i, _ in transport.sample_layers(plan, rng)]
+        positions = torch.arange(len(hs), device=hs.device)
+        delta = controls.relations(wp[pair_ids], positions, 0)-controls.relations(w0[pair_ids], positions, 0)
+    # At S0 the student change is identically zero. Cosines here are in relation space.
+    compression = objective.diagnose_token_compression(scores, torch.zeros_like(delta, requires_grad=True),
+                                                        delta, rng=rng, stride=protocol.stride)
+    return dict(id=row['id'], body=len(hs), jsd=jsd, compression=compression, gradient_space='relation')
+
+
+def wave_plan(root, models, rows, protocol=Protocol()):
+    if len(rows) != protocol.calibration_size:
+        raise ValueError('incomplete calibration')
+    stats = transport.StreamingCKA(models.base.config.num_hidden_layers, models.actor.config.num_hidden_layers)
+    for base, _, student in trajectories(models, rows, protocol):
+        stats.add(base, student)
+    options = dict(gamma=protocol.gamma, beta=protocol.depth_bias, epsilon=protocol.epsilon)
+    initial = transport.layer_plan(stats, **options)
+    ot = transport.diagnose_ot(stats.mean(), **options)
+    output = dict(plan=initial.probability.tolist(), counts=stats.count.tolist(), cka=stats.mean().tolist(),
+                  residual=initial.residual, mass=initial.mass, cost=initial.cost.tolist(),
+                  calibration_id=fingerprint('calibration', rows),
+                  ot={k: v.tolist() if torch.is_tensor(v) else v for k, v in ot.items()},
+                  diagnostics=[_diagnostics(models, r, initial.probability, protocol) for r in rows])
+    publish_file(root/'plan4.json', output)
+    receipt(root, 'plan4', [root/'plan4.json'])
+    return initial.probability
+
+
+def calibrate(root, models, calibration, plan, protocol=Protocol(), group=Group()):
+    batches = _batches(models, calibration, plan, 0, protocol, group, calibration=True)
+    scored = [fs.score_batch(*models.args, batch, protocol=protocol) for batch in batches]
+    info = fs.calibrate_lambda(models.actor, scored, alpha=objective.KLController().alpha,
+                               world_size=group.world, reduce_sum=group.total)
+    if not group.rank:
+        publish_file(root/'scale4.json', info)
+        if info['lambda_1to1'] is not None:
+            receipt(root, 'scale4', [root/'scale4.json'])
+    if info['lambda_1to1'] is None:
+        raise ValueError('no nondegenerate calibration scale')
+    group.sync()
+    return info['lambda_1to1']
+
+
+def _audit(root, models, arm, step, fixed, online, plan, protocol, group):
+    for source, rows in [('fixed_cal', fixed), ('on_policy', online)]:
+        record = dynamic_ot.audit_dynamic_ot(trajectories(models, rows, protocol), initial_plan_w0=plan,
+                                             step=step, arm=arm, trajectory_source=source, protocol=protocol)
+        if record['trajectories'] != record['expected_trajectories']:
+            raise ValueError('incomplete audit')
+        if not group.rank:
+            publish_file(root/arm/'audit'/f'{source}-{step}.json', record)
+    group.sync()
+
+
+def _save(root, arm, models, optimizer, controller, progress, group):
+    path = root/arm/'checkpoints'
+    run = progress.arm_id
+    cp.write_rank(path, run, progress.step, models.actor, optimizer, controller, progress,
+                  rank=group.rank, world=group.world)
+    group.sync()
+    if not group.rank:
+        previous = cp.commit(path, run, progress.step, world=group.world, rotatable=True)
+        if previous is not None:
+            cp.retire(path, run, previous)
+    group.sync()
+
+
+def _export(root, arm, model, version, group):
+    key = f'{arm}@{version.step}'
+    out = root/'exports'/key
+    if not group.agreed(out.exists(), next(model.parameters()).device):
+        pe.publish(out, model, version, writer=not group.rank)
+    group.sync()
+    if not group.rank:
+        for _ in pe.checked_stream(model.config, pe.read_snapshot(out, model.config, version)):
+            pass
+        receipt(root, key, [out/'manifest.json', out/'COMMITTED'])
+    group.sync()
+
+
+def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=Group(),
+          exports=EXPORTS, save_every=10, code_sha, model_id, scratch, after_commit=None):
+    """All ranks participate in exports and audits; rollout returns this arm's global ordered rows."""
+    if arm not in ARMS or not verified(root, 'plan4'):
+        raise ValueError('unknown arm or missing frozen plan')
+    plan_doc = read_json(root/'plan4.json')
+    plan = torch.tensor(plan_doc['plan'], dtype=torch.float64)
+    fixed = read_json(root/'cal4.json')
+    if fingerprint('calibration', fixed) != plan_doc['calibration_id']:
+        raise ValueError('wrong calibration trajectories')
+    order = read_json(root/'inputs/order0.json')
+    data_id = read_json(root/'inputs/split.json')['split_id']
+    science = protocol.science_id(split_id=data_id, revisions=model_id, implementation=code_sha)
+    scale = 0.
+    if arm == 'L0':
+        if not verified(root, 'scale4'):
+            raise ValueError('missing calibrated lambda')
+        scale = read_json(root/'scale4.json')['lambda_1to1']
+    arm_id = fingerprint('train', [science, arm, PAIR_SEEDS[0], steps, plan_doc['plan'], scale, order])
+    path = root/arm/'checkpoints'
+    device = next(models.actor.parameters()).device
+    opt, controller = fs.optimizer_for(models.actor, lr=protocol.lr), objective.KLController()
+    progress = cp.Progress(0, 0, 0., 0, dict(seed=PAIR_SEEDS[0]), plan, scale, science, arm_id,
+                           fingerprint('env', [str(torch.__version__), group.world, device.type]), code_sha,
+                           None, (group.world,), data_id, fingerprint('models', model_id), {'first': []})
+    if (path/'latest.json').is_file():
+        state = cp.read_rank(path, arm_id, rank=group.rank, world=group.world)
+        progress = cp.restore(state, models.actor, opt, controller, science_id=science, arm_id=arm_id)
+        del state
+        if not torch.equal(progress.plan, plan) or progress.scale != scale or progress.cursor != progress.step*protocol.prompts:
+            raise ValueError('checkpoint contract mismatch')
+    def version(step):
+        return pe.Version(arm, PAIR_SEEDS[0], step, arm_id)
+
+    if progress.step in exports and not verified(root, f'{arm}@{progress.step}'):
+        _export(root, arm, models.actor, version(progress.step), group)
+    committed = progress.step
+    for i in range(progress.step, steps):
+        if group.agreed((root/'STOP').exists(), device):
+            if i > committed:
+                _save(root, arm, models, opt, controller, progress, group)
+            return False
+        start = time.monotonic()
+        if device.type == 'cuda':
+            torch.cuda.reset_peak_memory_stats()
+            torch.cuda.empty_cache()
+        wanted = requests(order[progress.cursor:progress.cursor+protocol.prompts], i, protocol)
+        # Shared tmpfs, unique per attempt. Never keep a per-step disk copy.
+        snap = Path(scratch)/f'policy-{i}'
+        pe.publish(snap, models.actor, version(i), writer=not group.rank)
+        group.sync()
+        exported = time.monotonic()
+        online = rollout(snap, version(i), wanted, group)
+        validate_outputs(wanted, online, models.student, protocol.response_cap)
+        group.sync()
+        if not group.rank:
+            pe.retire_transient(snap, version(i))
+        group.sync()
+        sampled = time.monotonic()
+        if i == 0 and i in protocol.dynamic_ot_steps:
+            _audit(root, models, arm, i, fixed, online, plan, protocol, group)
+        batches = _batches(models, online, plan, i, protocol, group)
+        metrics = fs.train_step(*models.args, batches, opt, controller, scale=scale, protocol=protocol,
+                                world_size=group.world, reduce_sum=group.total, broadcast=group.broadcast)
+        opt.zero_grad(set_to_none=True)
+        if device.type == 'cuda':
+            torch.cuda.synchronize()
+            metrics.update(peak_allocated=torch.cuda.max_memory_allocated(), peak_reserved=torch.cuda.max_memory_reserved(),
+                           free_bytes=torch.cuda.mem_get_info()[0])
+        step = i+1
+        if step in protocol.dynamic_ot_steps:
+            _audit(root, models, arm, step, fixed, online, plan, protocol, group)
+        elapsed = group.broadcast(torch.tensor(time.monotonic()-start, dtype=torch.float64, device=device)).item()
+        first = (progress.marks['first']+[elapsed])[:5]
+        progress = replace(progress, step=step, tokens=progress.tokens+metrics['global_tokens'],
+                           seconds=progress.seconds+elapsed, cursor=progress.cursor+protocol.prompts,
+                           parent_version=f'{arm}@{i}', marks=dict(first=first))
+        save = step in (*exports, 5, steps) or step % save_every == 0 or group.agreed((root/'STOP').exists(), device)
+        if save:
+            _save(root, arm, models, opt, controller, progress, group)
+            committed = step
+        if step in exports:
+            _export(root, arm, models.actor, version(step), group)
+        if not group.rank:
+            eta = estimate(first, steps_left=steps-step, train_gpus=group.world, eval_tokens=0,
+                           eval_tokens_per_second=1) if len(first) == 5 else None
+            info = dict(**metrics, arm=arm, step=step, committed=committed, export_s=exported-start,
+                        rollout_s=sampled-exported, update_audit_s=elapsed-(sampled-start),
+                        wall_s=time.monotonic()-start, training_eta=eta)
+            publish_file(root/arm/'steps'/f'{step}.json', info)
+            publish_file(root/arm/'progress.json', info)
+            if save and after_commit:
+                after_commit(step)
+        group.sync()
+    if not group.rank:
+        audits = [root/arm/'audit'/f'{source}-{step}.json' for source in ('fixed_cal', 'on_policy')
+                  for step in protocol.dynamic_ot_steps if step <= steps]
+        receipt(root, arm, [path/'latest.json', *audits])
+    return True
