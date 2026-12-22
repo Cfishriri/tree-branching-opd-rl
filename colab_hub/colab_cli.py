@@ -11,6 +11,7 @@ from .models import external_path, redact, utc_now, validate_id
 from .profiles import configured, proxy_env
 
 GPUS = ("H100", "A100", "G4", "L4", "T4")
+HIGH_MEM_GPUS = ("A100", "T4")
 
 
 def _colab_bin():
@@ -38,6 +39,10 @@ def _run(*args, config_path=None, account=None, runner=None, code=None, timeout=
     env = {k: v for k, v in os.environ.items() if not k.startswith("COLAB_HUB_PROXY_") and k not in {
         "HF_TOKEN", "HUGGINGFACE_TOKEN", "HUGGING_FACE_HUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN",
         "GOOGLE_APPLICATION_CREDENTIALS", "PASSWORD"}}
+    if args[0] == "new":
+        # The official CLI otherwise retries the allocation POST up to three times per GPU.
+        # Only the watcher owns pacing; a manual provision is one shot as well.
+        env["COLAB_CLI_ASSIGN_RETRIES"] = "0"
     if account:
         config_path = account.colab_config or config_path
         if account.colab_auth_mode == "adc":
@@ -65,10 +70,18 @@ def _run(*args, config_path=None, account=None, runner=None, code=None, timeout=
     if re.search(r"Enter the authorization code|No valid default credentials|invalid_grant", detail, re.I):
         raise ColabError("login_required")
     if result.returncode:
-        if re.search(r"\b412\b|precondition failed|too many active sessions", detail, re.I):
+        # Do not infer status from e.g. a numeric session name, port or log timestamp.
+        match = re.search(r"\bHTTP\s+(412|502|503|504)\b", detail, re.I)
+        status = int(match[1]) if match else None
+        if status == 412 or re.search(r"precondition failed|too many active sessions", detail, re.I):
             raise ColabError("session_limit", 412)
-        if re.search(r"\b503\b", detail):
-            raise ColabError("capacity_unavailable", 503)
+        if status in (502, 503, 504):
+            # Keep the historical JSON code for 503. It does not prove a lack of GPU stock.
+            raise ColabError("capacity_unavailable" if status == 503 else "backend_unavailable", status)
+        if re.search(r"allocation request for .+ timed out", detail, re.I):
+            raise ColabError("colab_timeout")
+        if re.search(r"backend rejected accelerator", detail, re.I):
+            raise ColabError("accelerator_rejected", 400)
         raise ColabError()
     return redact(result.stdout or "")
 
@@ -105,7 +118,7 @@ def provision(session_name, *, gpu="H100", high_mem=False, config_path=None, acc
     if gpu not in GPUS:
         raise ValueError("unsupported GPU")
     args = ["new", "-s", validate_id(session_name, "session"), "--gpu", gpu]
-    if high_mem and gpu in ("A100", "T4"):
+    if high_mem and gpu in HIGH_MEM_GPUS:
         args.append("--high-mem")
     try:
         output = _run(*args, config_path=config_path, account=account, runner=runner, timeout=240)

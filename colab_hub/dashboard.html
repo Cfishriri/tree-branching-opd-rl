@@ -7,7 +7,8 @@
 *{box-sizing:border-box}body{margin:0 auto;padding:0 clamp(16px,4vw,60px) 64px;max-width:1550px}header,.row,.tools,nav,.actions,h1{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,.row{justify-content:space-between}header{padding:24px 0 16px}h1{font-size:26px;line-height:1.2;letter-spacing:-.02em;margin:0}h1 span{font-size:16px;color:var(--dim);font-weight:500}svg{color:var(--accent)}nav{border-block:1px solid var(--line);gap:22px;padding:10px 0}a{color:var(--accent);text-underline-offset:4px}nav a{color:inherit;text-decoration:none;font-weight:600}a:hover{text-decoration:underline}#clock{margin-left:auto}#connection{display:inline-flex;align-items:center;gap:8px;overflow-wrap:anywhere;font-size:14px}#connection:before{content:'';width:9px;height:9px;border-radius:50%;background:#82939b;flex:none}#connection.ok:before{background:#07875f}#connection.bad:before{background:var(--danger)}
 h2{font-size:20px;margin:0;letter-spacing:.01em}h3{margin:0;font-size:16px}section{margin:28px 0;scroll-margin-top:16px}section>.row{margin-bottom:10px}p{margin:6px 0}small,.dim,#clock,.help{font-size:14px;color:var(--dim)}small{display:block}b,strong{font-weight:640}.bad,.danger{color:var(--danger)}.ok{color:var(--accent)}.notice:not(:empty),#error:not(:empty){background:#fff3da;color:#804009;border:1px solid #e4c98f;padding:10px 14px;margin:10px 0;white-space:pre-line;overflow-wrap:anywhere;border-radius:6px}#feedback:not(:empty){position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#183943;color:white;z-index:5;max-width:92vw;width:max-content;padding:12px 18px;border-radius:6px;box-shadow:0 6px 22px #0002;overflow-wrap:anywhere}#feedback.bad{background:#872d20}
 .panel,details,dialog{background:white;border:1px solid var(--line);border-radius:8px;min-width:0;overflow-wrap:anywhere}details{margin:10px 0}summary{cursor:pointer;color:var(--accent);padding:12px 16px;font-weight:600}details[open]>summary{border-bottom:1px solid var(--line)}.empty{padding:18px;color:var(--dim)}button,select,input{font:inherit;color:inherit;background:white;border:1px solid #9baeb7;border-radius:5px;padding:7px 11px;min-height:38px;max-width:100%;min-width:0}button{cursor:pointer;font-weight:550;line-height:1.35}button:enabled:hover,summary:hover{background:#e9f5f1}button:active{transform:translateY(1px)}button:disabled{cursor:not-allowed;color:#667780;background:#f1f4f5;border-color:var(--line);font-weight:400}.primary{color:white;background:var(--accent);border-color:var(--accent)}.primary:enabled:hover{background:#005449}.danger:enabled:hover{background:#fff0ec}.quiet{border-color:transparent;background:transparent}.actions{gap:6px}.actions button,.actions select{font-size:14px;padding:6px 9px;min-height:34px}.actions select{max-width:160px}button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #118b89;outline-offset:2px}::selection{background:#bcefe6;color:#133733}input::placeholder{color:#60747e}label{display:grid;gap:5px;color:var(--dim);font-size:14px}label :is(input,select){color:#163541;font-size:15px}input[type=checkbox]{width:17px;min-height:17px}.check{display:flex;gap:6px;align-items:center;min-height:40px}form,.pad{padding:16px}.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));align-items:end;gap:14px}.tools{align-items:end}.tools select{max-width:245px}.tools label{flex:1;min-width:120px}.tools input{width:110px}.form .wide{grid-column:1/-1}[hidden]{display:none!important}.preset{padding:15px 16px 0}.preset+.tools{padding-top:10px}.preset+.tools input{width:100%}.preset+.tools label:first-child{flex:1.4}.preset+.tools select{max-width:100%}
-table{width:100%;text-align:left;border-spacing:0;table-layout:fixed}th,td{padding:12px 14px;vertical-align:middle;overflow-wrap:anywhere}th{font-size:14px;font-weight:550;color:var(--dim);background:#e8eff1}th:first-child{border-radius:7px 0 0}th:last-child{border-radius:0 7px 0 0}td{border-top:1px solid var(--line)}tbody tr:hover{background:#fafcfb}td small{margin-top:3px}.white,.black,.badge{display:inline-block;font-size:13px;line-height:1.65;border-radius:4px;padding:1px 6px;margin-right:6px;font-weight:550;background:#e7eff1;color:#314e5c}.white{background:#e0efff;color:#184c83}.black{background:#263b46;color:white}.badge.ok{color:#006451;background:#dcf3e9}.badge.bad{color:#9e3022;background:#fff0e9}#accounts th:first-child{width:22%}#accounts th:nth-child(2){width:15%}#accounts th:last-child{width:29%}#tasks th:first-child{width:25%}#tasks th:nth-child(2){width:18%}#tasks th:last-child{width:34%}#tasks .tools{padding:12px 14px}#tasks .tools label{max-width:230px}#tasks .tools .help{margin-left:auto;max-width:52ch}.metric{font-size:18px;font-weight:650}progress{display:block;width:100%;height:12px;margin:8px 0}article{display:grid;grid-template-columns:1.1fr 1fr 1fr;align-items:center;gap:20px;padding:16px}article+article{border-top:1px solid var(--line)}dialog{width:min(460px,94vw);padding:0;color:inherit}dialog::backdrop{background:#0f253660}dialog form{display:grid;gap:14px;padding:24px}dialog input{width:100%}pre{white-space:pre-wrap;overflow-wrap:anywhere}#fallback:empty{display:none}
+table{width:100%;text-align:left;border-spacing:0;table-layout:fixed}th,td{padding:12px 14px;vertical-align:middle;overflow-wrap:anywhere}th{font-size:14px;font-weight:550;color:var(--dim);background:#e8eff1}th:first-child{border-radius:7px 0 0}th:last-child{border-radius:0 7px 0 0}td{border-top:1px solid var(--line)}tbody tr:hover{background:#fafcfb}td small{margin-top:3px}.white,.black,.badge{display:inline-block;font-size:13px;line-height:1.65;border-radius:4px;padding:1px 6px;margin-right:6px;font-weight:550;background:#e7eff1;color:#314e5c}.white{background:#e0efff;color:#184c83}.black{background:#263b46;color:white}.badge.ok{color:#006451;background:#dcf3e9}.badge.bad{color:#9e3022;background:#fff0e9}#accounts th:first-child{width:22%}#accounts th:nth-child(2){width:15%}#accounts th:last-child{width:29%}#watch th:nth-child(3){width:9%}#watch th:nth-child(4){width:11%}#watch th:nth-child(5){width:29%}#tasks th:first-child{width:25%}#tasks th:nth-child(2){width:18%}#tasks th:last-child{width:34%}#tasks .tools{padding:12px 14px}#tasks .tools label{max-width:230px}#tasks .tools .help{margin-left:auto;max-width:52ch}.metric{font-size:18px;font-weight:650}progress{display:block;width:100%;height:12px;margin:8px 0}article{display:grid;grid-template-columns:1.1fr 1fr 1fr;align-items:center;gap:20px;padding:16px}article+article{border-top:1px solid var(--line)}dialog{width:min(460px,94vw);padding:0;color:inherit}dialog::backdrop{background:#0f253660}dialog form{display:grid;gap:14px;padding:24px}dialog input{width:100%}pre{white-space:pre-wrap;overflow-wrap:anywhere}#fallback:empty{display:none}
+#capacity .tools label:has(#gpuOrder){flex:1.5;min-width:min(100%,215px)}#gpuOrder{width:100%;max-width:none}#minutes:disabled{background:#f1f4f5;color:var(--dim);border-color:var(--line)}
 @media(max-width:1020px){#accounts th:last-child,#tasks th:last-child{width:30%}th,td{padding:10px}article{grid-template-columns:1fr 1fr}article>:first-child{grid-column:1/-1}#tasks .tools .help{margin:0;max-width:100%}.tools label{max-width:100%}}
 @media(max-width:830px){#capacity .tools label:nth-child(2){flex-basis:174px}body{padding-bottom:50px}header{padding-top:18px}h1{font-size:23px}nav{gap:10px 16px}nav a{font-size:14px}#clock{margin:0;font-size:13px}section{margin-top:22px}table,tbody,tr,td{display:block}thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}tr{padding:14px}tr+tr{border-top:1px solid var(--line)}td{display:grid;grid-template-columns:123px minmax(0,1fr);gap:8px;border:0;padding:5px 0}td:before{content:attr(data-title);color:var(--dim);font-size:13px}td:first-child,td.operations{display:block}td:first-child:before,td.operations:before{display:none}td:first-child{font-weight:620;padding-top:0}td:first-child small{font-weight:400}.operations{padding:10px 0 0}.actions button{min-height:38px}.tools select,.tools input{width:100%;max-width:100%}.tools{gap:12px}.tools>button.primary{flex:auto}article{grid-template-columns:1fr;gap:9px}#feedback:not(:empty){bottom:10px}.metric{font-size:16px}}
 @media(prefers-reduced-motion:no-preference){dialog[open]{animation:enter .16s ease-out}@keyframes enter{from{opacity:.7;transform:translateY(10px)}}}
@@ -30,12 +31,18 @@ table{width:100%;text-align:left;border-spacing:0;table-layout:fixed}th,td{paddi
 <label>余额备注（选填）<input name="balance_note" maxlength="300" placeholder="仅填写非敏感备注"></label>
 <button class="primary">保存账号</button><span class="wide help">新号保存后点「授权登录」。代理只填地址和端口，不要填写密码。黑号始终使用临时磁盘。</span>
 </form></details><div id="accounts" class="panel"><div class="empty">正在读取账号…</div></div></section>
-<section id="capacity"><div class="row"><h2>等卡监控</h2><span class="dim">每号最多 20 轮，分配成功即停</span></div>
+<section id="capacity"><div class="row"><h2>等卡监控</h2><span class="dim">默认只试一轮，核实卡型后停止</span></div>
 <div class="panel"><div class="tools pad">
-<label>等卡账号<select id="watchAlias"></select></label><label>卡型顺位<select id="gpuOrder"><option value="H100,G4,A100">H100 → G4 → A100</option><option>H100</option><option>G4</option><option>A100</option><option>L4</option></select></label>
-<label>间隔（分钟）<input id="minutes" type="number" min="3" max="1440" value="12" required></label>
+<label>等卡账号<select id="watchAlias"></select></label><label>申请顺序<select id="gpuOrder">
+<option value="A100-high,L4">A100 高内存 → L4</option><option value="A100-high,L4,T4">A100 高内存 → L4 → T4</option>
+<option value="H100,G4,A100">H100 → G4 → A100</option><option>H100</option><option>G4</option><option value="A100">A100 · 标准</option><option value="A100-high">A100 · High-RAM</option><option>L4</option><option>T4</option></select></label>
+<label>轮数<select id="roundLimit"><option value="1">只试一轮</option><option value="2">最多 2 轮</option></select></label>
+<label>间隔（分钟）<input id="minutes" type="number" min="3" max="1440" value="12" required disabled></label>
 <button data-action="watch/start" class="primary">开始蹲卡</button><button data-action="watch/stop">停止蹲卡</button><button data-action="sync">刷新余额</button></div>
-<div id="watch"></div></div><p class="help">申请成功后可能立即扣费，不会自动跑任务。停止蹲卡不会释放会话，请在账号台账中点「停掉在线卡」。</p></section>
+<div id="watch"></div></div>
+<div id="allocationHint" class="notice" hidden></div>
+<p id="orderHint" class="help"></p>
+<p class="help">每轮每种卡只申请一次，换卡前核对在线会话。分配成功可能立即扣费，不会自动跑任务。停止蹲卡不会释放会话。</p></section>
 <section id="queue"><div class="row"><h2>任务队列</h2><span class="dim" id="taskSummary">新增任务默认未授权</span></div>
 <div class="panel"><div class="preset"><h3>Stage 1a</h3><p class="help">准备数据 → Wave 0 → D0 100 步 → L0 100 步 → S0 分片评测。只创建计划，不会启动实验。</p></div>
 <form class="tools" id="presetForm">
@@ -69,12 +76,12 @@ const esc=value=>String(value??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&
 const bj=x=>x?new Date(x).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false}):'—';
 const num=(n,digits=2)=>n==null?'—':Number(n).toFixed(digits), gib=n=>n?num(n/2**30,1):'—';
 const timer=x=>x?`<span data-end="${esc(x)}">计算中…</span>`:'—';
-const labels={planned:'待授权',active:'已放行',running:'运行中',complete:'已完成',cancelled:'已取消',retired:'已退役',paused:'已暂停',handoff:'交接中',failed:'失败',starting:'准备中',checking:'查询会话',requesting:'正在申请',waiting:'等待中',stopping:'正在停止',stopped:'已停止',exhausted:'已达轮次上限',allocated:'已分配',503:'503 无库存',412:'412 已达上限',allocated_sync_failed:'已分配，台账同步失败',launching:'派发中',finished:'派发已结束',prepare:'准备数据',wave0:'校准',eval:'评测',train:'训练',report:'报告'};
+const labels={planned:'待授权',active:'已放行',running:'运行中',complete:'已完成',cancelled:'已取消',retired:'已退役',paused:'已暂停',handoff:'交接中',failed:'失败',starting:'准备中',checking:'查询会话',requesting:'正在申请',waiting:'等待中',stopping:'正在停止',stopped:'已停止',exhausted:'未分到卡，已停止',unavailable:'连续失败，已停止',unconfirmed:'待核实，已停止',online_only:'有会话，无可用 CLI 卡',allocation_busy:'另一个窗口正在申请',ready:'CLI 返回就绪',allocated:'已分配',503:'503 分配服务暂不可用',502:'502 网关异常',504:'504 网关超时',412:'412 分配条件受限',400:'400 卡型请求被拒',reconciling:'核对在线会话',colab_timeout:'申请超时，请核对会话',allocation_unconfirmed:'分配结果未确认',existing:'已有在线会话',reconciled:'复查发现在线会话',created:'CLI 新建成功',allocated_sync_failed:'已分配，台账同步失败',launching:'派发中',finished:'派发已结束',prepare:'准备数据',wave0:'校准',eval:'评测',train:'训练',report:'报告'};
 const label=k=>esc(Object.hasOwn(labels,k)?labels[k]:k);
-const badge=k=>`<span class="badge ${['running','allocated','complete','active'].includes(k)?'ok':k==='failed'?'bad':''}">${label(k)}</span>`;
+const badge=k=>`<span class="badge ${['running','allocated','complete','active'].includes(k)?'ok':['failed','unconfirmed','unavailable'].includes(k)?'bad':''}">${label(k)}</span>`;
 const button=(action,text,style='',disabled=false)=>`<button data-action="${action}" class="${style}" ${disabled?'disabled':''}>${text}</button>`;
 const options=rows=>rows.map(([value,text])=>`<option value="${esc(value)}">${esc(text)}</option>`).join('');
-const activeWatch=w=>['starting','checking','requesting','waiting','stopping'].includes(w?.status);
+const activeWatch=w=>['starting','checking','requesting','reconciling','waiting','stopping'].includes(w?.status);
 const named=a=>(a?.cli_active_sessions||[]).filter(s=>s.name&&s.name!=='?'&&!s.orphan);
 let state=null, watches={}, loginState=null, pending=false, loading=false, toast;
 function table(cols,rows,empty){
@@ -108,7 +115,7 @@ function renderAccounts(){
  choices('alias',choicesList,'请先添加账号');choices('watchAlias',choicesList,'请先添加账号');
  $('accountSummary').textContent=`${active.length} 个可用账号 · ${state.accounts.reduce((n,a)=>n+(a.cli_active_sessions||[]).length,0)} 个在线会话`;
  $('accounts').innerHTML=table(['账号 / 当前任务','CLI 余额 / CU','在线会话 / 同步时间','接入 / 质保剩余','操作'],state.accounts.map(a=>{
-  const sessions=named(a), online=(a.cli_active_sessions||[]).map(s=>`${esc(s.orphan?'[?] 未绑定':s.name)} · ${esc(s.hardware)}`).join('<br>');
+  const sessions=named(a), online=(a.cli_active_sessions||[]).map(s=>`${esc(s.orphan?'[?] 未绑定':s.name)} · ${esc(s.hardware)}${s.shape?` · ${esc(s.shape)}`:''}`).join('<br>');
   const black=a.type==='black', alive=a.status==='active';
   const controls=[];
   if(alive){
@@ -131,12 +138,25 @@ function watchButtons(){
   b.disabled=!a||(b.dataset.action==='watch/start'&&(active||a.login_required))||(b.dataset.action==='watch/stop'&&!active);
  });
 }
+function watchResult(w){
+ const attempts=w.attempts||[];
+ const lines=attempts.map(a=>`${esc(a.gpu)}${a.high_mem?' High-RAM':''} · ${label(a.result)} · ${num(a.elapsed_seconds,1)} 秒`);
+ if(w.allocation_source)lines.push(label(w.allocation_source));
+ if(!lines.length||(w.last_result&&w.last_result!==attempts.at(-1)?.result&&!['allocated','online_only'].includes(w.last_result)))lines.push(label(w.last_result));
+ return lines.join('<br>');
+}
 async function watchStatus(){
  try{
-  const d=await api('cli/watch');const allocated=Object.values(d.watchers).some(w=>w.status==='allocated'&&watches[w.alias]?.status!=='allocated');
+  const d=await api('cli/watch');const allocated=Object.values(d.watchers).some(w=>['allocated','online_only'].includes(w.status)&&watches[w.alias]?.status!==w.status);
   watches=d.watchers;$('warnings').textContent=d.warnings.join('\n');
-  $('watch').innerHTML=table(['账号 / 会话','等卡状态','轮次','当前卡型','最近响应','下次尝试'],Object.values(watches).map(w=>[
-   `${esc(w.alias)}<small>${esc(w.session_name)}</small>`, badge(w.status),`${w.round} / ${w.max_rounds}`,esc(w.current_gpu),label(w.last_result),`${bj(w.next_attempt_at)}<small>${timer(w.next_attempt_at)}</small>`]),'尚未开始蹲卡。选好账号和卡型后，点击「开始蹲卡」。');
+  const hints=Object.values(watches).map(w=>{
+   if(w.status==='online_only')return `${w.alias}：只发现未绑定的会话或非 GPU 会话。为避免重复扣费，未再申请。`;
+   if(w.status==='unconfirmed')return `${w.alias}：CLI 已返回就绪，但暂时无法核实卡型。可能已在扣费，请先点「刷新余额」，不要重复申请。`;
+   if(['exhausted','unavailable'].includes(w.status)&&w.attempts?.some(a=>a.result===503))return `${w.alias}：分配服务返回 503，已停止申请。`+(w.gpus.includes('T4')?'':'如果任务能用 16 GB 显存，可明确选择带 T4 的顺序。');
+  }).filter(Boolean);
+  $('allocationHint').textContent=hints.join('\n');$('allocationHint').hidden=!hints.length;
+  $('watch').innerHTML=table(['账号 / 会话','等卡状态','轮次','当前卡型','本轮请求与耗时','下次尝试'],Object.values(watches).map(w=>[
+   `${esc(w.alias)}<small>${esc(w.session_name)}</small>`, badge(w.status),`${w.round} / ${w.max_rounds}`,`${esc(w.current_gpu)}${w.current_shape?`<small>${esc(w.current_shape)}</small>`:''}`,watchResult(w),w.next_attempt_at?`${bj(w.next_attempt_at)}<small>${timer(w.next_attempt_at)}</small>`:'—']),'尚未开始蹲卡。选好账号和卡型后，点击「开始蹲卡」。');
   watchButtons();tick();if(allocated)load();
  }catch{$('watch').textContent='暂时读不到等卡状态，请检查本地服务。'}
 }
@@ -253,8 +273,11 @@ document.addEventListener('click',e=>{
  if(action==='sync')return perform('cli/sync',{alias},'余额与在线会话已刷新。');
  if(action==='watch/start'){
   if(!$('minutes').reportValidity())return;
-  const gpus=$('gpuOrder').value.split(','),interval_minutes=Number($('minutes').value);
-  if(confirm(`${alias}：每 ${interval_minutes} 分钟按 ${gpus.join(' → ')} 顺序申请，最多 20 轮。分配后可能立即扣费，确认开始？`))perform('cli/watch/start',{alias,gpus,interval_minutes},'已开始蹲卡。');
+  const choice=$('gpuOrder').value,high_mem=choice.startsWith('A100-high'),gpus=choice.replace('A100-high','A100').split(',');
+  const max_rounds=Number($('roundLimit').value),interval_minutes=max_rounds===1?12:Number($('minutes').value);
+  const cadence=max_rounds===1?'只试一轮':`每轮结束后等待 ${interval_minutes} 分钟，最多 ${max_rounds} 轮`;
+  const warning=gpus.includes('T4')?'T4 只有 16 GB 显存，请先确认任务能在这张卡上运行。':'';
+  if(confirm(`${alias}：按 ${$('gpuOrder').selectedOptions[0].textContent} 顺序申请，${cadence}。${warning}分配后可能立即扣费，确认开始？`))perform('cli/watch/start',{alias,gpus,high_mem,interval_minutes,max_rounds},'已开始蹲卡。');
  }else if(action==='watch/stop')perform('cli/watch/stop',{alias},'已请求停止。正在处理的申请仍可能成功。');
  else if(action==='stop'){
   const session=group.querySelector('select').value;
@@ -269,6 +292,12 @@ document.addEventListener('click',e=>{
  }
 });
 $('alias').onchange=renderTasks;$('watchAlias').onchange=watchButtons;
+$('roundLimit').onchange=()=>{$('minutes').disabled=$('roundLimit').value==='1'};
+$('gpuOrder').onchange=()=>{
+ const order=$('gpuOrder').value;
+ $('orderHint').textContent=order.includes('T4')?'已允许 T4（16 GB 显存），仅适合轻量任务。':order==='A100-high,L4'?'先申请 A100 High-RAM。若返回 503 且未发现在线会话，再试 L4。不申请 T4。':'';
+};
+$('gpuOrder').onchange();$('roundLimit').onchange();
 $('refresh').onclick=()=>{load();watchStatus()};accountForm.onchange();taskForm.onchange();
 load();watchStatus();tick();setInterval(tick,1000);setInterval(watchStatus,5000);setInterval(load,30000);
 setInterval(()=>{if(Object.values(state?.launches||{}).some(x=>x.status==='launching'))load()},6000);

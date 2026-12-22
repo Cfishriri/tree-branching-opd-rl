@@ -888,17 +888,17 @@ def test_watcher_cadence_retries_quota_and_allocation(tmp_path, monkeypatch):
     def run(cmd, **kwargs):
         calls.append(cmd)
         if cmd[-1] == "sessions":
-            return _result(EMPTY_SESSIONS)
-        return {2:_result(stderr="HTTP 503",rc=1),3:_result(stderr="HTTP 412",rc=1),
-                5:_result("[colab] Session READY.")}[len(calls)]
+            return _result(SESSIONS.replace('train-1', 'hub_a') if len(calls) == 8 else EMPTY_SESSIONS)
+        return {2:_result(stderr="HTTP 503",rc=1),4:_result(stderr="HTTP 412",rc=1),
+                7:_result("[colab] Session READY.")}[len(calls)]
     manager = watcher.GPUWatcherManager(ledger, runner=run)
     for options in (dict(interval_minutes=2),dict(max_rounds=0),dict(gpus=["H100","H100"]),dict(gpus=["bad"])):
         with pytest.raises(ValueError):
             manager.start("a", **options)
-    manager.start("a", interval_minutes=3)
+    manager.start("a", gpus=["H100", "G4", "A100"], max_rounds=20, interval_minutes=3)
     row = _wait_watch(manager,"a","allocated")
     assert row["round"] == 2 and row["session_name"] == "hub_a" and waits == [180]
-    assert [cmd[-1] for cmd in calls] == ["sessions","H100","G4","sessions","H100"]
+    assert [cmd[-1] for cmd in calls] == ["sessions","H100","sessions","G4","sessions","sessions","H100","sessions"]
     assert not any("--high-mem" in cmd for cmd in calls)
     assert ledger.get_account("a").cli_active_sessions[0]["hardware"] == "H100"
     calls.clear()
@@ -915,7 +915,7 @@ def test_watcher_stop_is_prompt_exclusive_and_bounded(tmp_path):
     def capacity(cmd, **kwargs):
         return _result(EMPTY_SESSIONS) if "sessions" in cmd else _result(stderr="HTTP 503",rc=1)
     manager = GPUWatcherManager(ledger, runner=capacity)
-    manager.start("a", gpus=["L4"])
+    manager.start("a", gpus=["L4"], max_rounds=20)
     row = _wait_watch(manager,"a","waiting")
     assert row["last_result"] == 503 and row["current_gpu"] == "L4"
     assert datetime.fromisoformat(row["next_attempt_at"]) > datetime.now(timezone.utc)+timedelta(minutes=11)
@@ -978,7 +978,7 @@ def test_cli_sync_and_watch_api_security_and_ui(tmp_path, monkeypatch, capsys):
         status = request("/api/v1/status")
         assert status["accounts"][0]["cli_balance_cu"] == 2465 and len(status["warnings"]) == 2
         html = request("/")
-        assert all(x in html for x in ("等卡监控","开始蹲卡","停止蹲卡","刷新余额","CLI 余额","CU/h","在线会话","同步时间","503 无库存","412 已达上限"))
+        assert all(x in html for x in ("等卡监控","开始蹲卡","停止蹲卡","刷新余额","CLI 余额","CU/h","在线会话","同步时间","503 分配服务暂不可用","412 分配条件受限","只试一轮","High-RAM"))
         base = "/api/v1/cli/"
         data = {"alias":"a"}
         for extra in ({"Host":"attacker.invalid"}, {"Origin":"https://attacker.invalid"}, {"Origin":"null"},
@@ -1342,3 +1342,258 @@ def test_dashboard_imported_adc_is_local_and_login_expires(dashboard_api, tmp_pa
     assert not Path(account.colab_adc_file).exists()
     monkeypatch.setattr(profiles,'begin_consent',lambda account:(object(),'https://example.invalid/login'))
     assert api('cli/login/start',dict(alias='fresh'),502)=={'error_code':'login_unavailable'}
+
+
+@pytest.mark.parametrize('status', [502, 503, 504])
+def test_colab_new_no_implicit_retries_and_no_numeric_false_positives(monkeypatch, status):
+    import os
+    from colab_hub import colab_cli
+    from unittest.mock import Mock
+    monkeypatch.setenv('COLAB_CLI_ASSIGN_RETRIES','7')
+    run=Mock(return_value=_result(stderr=f'[colab] Backend returned HTTP {status} while allocating L4.',rc=1))
+    reply=colab_cli.provision('s',gpu='L4',runner=run)
+    assert not reply['ok'] and reply['http_status']==status
+    assert run.call_count==1 and run.call_args.kwargs['env']['COLAB_CLI_ASSIGN_RETRIES']=='0'
+    assert os.environ['COLAB_CLI_ASSIGN_RETRIES']=='7'
+    run.return_value=_result(EMPTY_SESSIONS)
+    assert not colab_cli.sessions(runner=run) and run.call_args.kwargs['env']['COLAB_CLI_ASSIGN_RETRIES']=='7'
+    run.return_value=_result(stderr="[colab] Creating session 'hub-503'...\nconnection lost",rc=1)
+    assert colab_cli.provision('hub-503',runner=run)['http_status'] is None
+
+
+def test_watcher_reconciles_ambiguous_result_before_fallback(tmp_path):
+    from colab_hub.watcher import GPUWatcherManager
+    ledger=Ledger(tmp_path)
+    ledger.add_account(Account('a','white'))
+    calls=[]
+    def run(cmd,**kw):
+        calls.append(cmd)
+        if 'sessions' in cmd:
+            return _result(EMPTY_SESSIONS if len(calls)==1 else SESSIONS)
+        return _result(stderr='[colab] Backend returned HTTP 503 while allocating A100.',rc=1)
+    manager=GPUWatcherManager(ledger,runner=run)
+    manager.start('a',gpus=['A100','L4'],high_mem=True,max_rounds=1)
+    row=_wait_watch(manager,'a','allocated')
+    assert [cmd[-1] for cmd in calls]==['sessions','--high-mem','sessions']
+    assert row['allocation_source']=='reconciled' and row['current_gpu']=='H100'
+    assert row['attempts'][0]['gpu']=='A100' and row['attempts'][0]['result']==503
+    assert row['attempts'][0]['high_mem'] is True and row['attempts'][0]['elapsed_seconds']>=0
+    assert ledger.get_account('a').cli_active_sessions[0]['name']=='train-1'
+
+
+def test_watcher_records_each_gpu_and_does_not_repeat_uncertain_new(tmp_path):
+    from colab_hub.watcher import GPUWatcherManager
+    ledger=Ledger(tmp_path)
+    ledger.add_account(Account('a','white'))
+    calls=[]
+    def run(cmd,**kw):
+        calls.append(cmd)
+        if 'sessions' in cmd:
+            return _result(EMPTY_SESSIONS)
+        if 'L4' in cmd:
+            return _result(stderr='[colab] Allocation request for L4 timed out.',rc=1)
+        return _result(stderr='[colab] Backend returned HTTP 503 while allocating A100.',rc=1)
+    manager=GPUWatcherManager(ledger,runner=run)
+    manager.start('a',gpus=['A100','L4','H100'],high_mem=True,max_rounds=1)
+    row=_wait_watch(manager,'a','failed')
+    assert [cmd[-1] for cmd in calls]==['sessions','--high-mem','sessions','L4','sessions']
+    assert [attempt['result'] for attempt in row['attempts']]==[503,'colab_timeout']
+    assert row['last_result']=='colab_timeout' and not row['next_attempt_at']
+    assert not row['attempts'][-1]['high_mem']
+
+
+def test_dashboard_balance_refresh_notices_manually_acquired_session(tmp_path):
+    from colab_hub.watcher import GPUWatcherManager
+    from colab_hub.web_control import WebControl
+    ledger=Ledger(tmp_path)
+    ledger.add_account(Account('a','white'))
+    seen=threading.Event()
+    def run(cmd,**kw):
+        if 'sessions' in cmd:
+            return _result(SESSIONS if seen.is_set() else EMPTY_SESSIONS)
+        if 'usage' in cmd:
+            return _result(USAGE)
+        return _result(stderr='HTTP 503',rc=1)
+    manager=GPUWatcherManager(ledger,runner=run)
+    try:
+        manager.start('a', gpus=['L4'], max_rounds=20)
+        _wait_watch(manager,'a','waiting')
+        seen.set()
+        WebControl(ledger,manager).sync('a')
+        row=_wait_watch(manager,'a','allocated')
+        assert not row['next_attempt_at'] and row['allocation_source']=='existing'
+        assert row['current_gpu']=='H100' and row['attempts'][0]['result']==503
+    finally:
+        manager.close()
+
+
+def test_watcher_failed_recheck_stops_without_another_request(tmp_path):
+    from colab_hub.watcher import GPUWatcherManager
+    ledger = Ledger(tmp_path)
+    ledger.add_account(Account('a', 'white'))
+    calls = []
+    def run(cmd, **kw):
+        calls.append(cmd[-1])
+        if cmd[-1] == 'sessions':
+            return _result(EMPTY_SESSIONS if len(calls) == 1 else 'unrecognized response')
+        return _result(stderr='HTTP 503', rc=1)
+    manager = GPUWatcherManager(ledger, runner=run)
+    manager.start('a', gpus=['L4', 'A100'])
+    row = _wait_watch(manager, 'a', 'failed')
+    assert calls == ['sessions', 'L4', 'sessions']
+    assert row['last_result'] == 'invalid_sessions' and row['attempts'][0]['result'] == 503
+
+
+def test_cli_default_falls_back_once_and_verifies_real_hardware(tmp_path, monkeypatch, capsys):
+    from colab_hub import cli, watcher
+    ledger = Ledger(tmp_path)
+    ledger.add_account(Account('demo', 'white'))
+    calls = []
+    def run(cmd, **kw):
+        calls.append(cmd)
+        if 'sessions' in cmd:
+            # The server, not the request, is authoritative; unrelated sessions may appear first.
+            online = SESSIONS.replace('[?]', '[hub_demo]')
+            return _result(online if len(calls) == 5 else EMPTY_SESSIONS)
+        if 'A100' in cmd:
+            return _result(stderr='HTTP 503', rc=1)
+        return _result('[colab] Session READY.')
+    manager = watcher.GPUWatcherManager(ledger, runner=run)
+    monkeypatch.setattr(cli, 'watch_request', lambda verb, port, payload: manager.start(**payload))
+    assert cli.main(['--root', str(tmp_path), 'cli', 'watch', 'start', '--alias', 'demo', '--json']) == 0
+    opts = json.loads(capsys.readouterr().out)
+    assert opts['max_rounds'] == 1 and opts['gpus'] == ['A100', 'L4'] and opts['high_mem']
+    row = _wait_watch(manager, 'demo', 'allocated')
+    assert [cmd[-1] for cmd in calls] == ['sessions', '--high-mem', 'sessions', 'L4', 'sessions']
+    assert row['session_name'] == 'hub_demo' and row['current_gpu'] == 'L4'
+    assert row['allocation_source'] == 'created' and not row['next_attempt_at']
+    assert ledger.get_account('demo').cli_active_sessions[0]['endpoint'] == 'endpoint-2'
+
+
+def test_ready_downgrade_displays_actual_card_and_no_further_new(tmp_path):
+    from colab_hub.watcher import GPUWatcherManager
+    ledger = Ledger(tmp_path)
+    ledger.add_account(Account('a', 'white'))
+    calls = []
+    def run(cmd, **kw):
+        calls.append(cmd[-1])
+        if 'sessions' in cmd:
+            return _result(EMPTY_SESSIONS if len(calls) == 1 else SESSIONS.replace('[?]', '[hub_a]'))
+        return _result('[colab] Session READY.')
+    manager = GPUWatcherManager(ledger, runner=run)
+    manager.start('a', gpus=['A100', 'L4', 'T4'], high_mem=True)
+    row = _wait_watch(manager, 'a', 'allocated')
+    assert calls == ['sessions', '--high-mem', 'sessions']
+    assert row['attempts'][0]['gpu'] == 'A100' and row['current_gpu'] == 'L4'
+    assert row['current_shape'] == 'Standard' and row['session_name'] == 'hub_a'
+
+
+@pytest.mark.parametrize('answer', [EMPTY_SESSIONS, 'invalid output'])
+def test_ready_unverified_never_allocates_again(tmp_path, answer):
+    from colab_hub.watcher import GPUWatcherManager
+    ledger = Ledger(tmp_path)
+    ledger.add_account(Account('a', 'white'))
+    calls = []
+    def run(cmd, **kw):
+        calls.append(cmd[-1])
+        if 'sessions' in cmd:
+            return _result(EMPTY_SESSIONS if len(calls) == 1 else answer)
+        return _result('[colab] Session READY.')
+    manager = GPUWatcherManager(ledger, runner=run)
+    manager.start('a', gpus=['A100', 'L4', 'T4'], max_rounds=20)
+    row = _wait_watch(manager, 'a', 'unconfirmed')
+    assert calls == ['sessions', 'A100', 'sessions'] and not row['next_attempt_at']
+    assert row['current_gpu'] is None and not ledger.get_account('a').cli_active_sessions
+    manager.sessions_refreshed('a', [dict(name='hub_a', hardware='L4', shape='Standard', variant='GPU')])
+    assert _wait_watch(manager, 'a', 'allocated')['current_gpu'] == 'L4'
+
+
+def test_t4_is_opt_in_standard_memory_fallback(tmp_path):
+    from colab_hub.watcher import GPUWatcherManager
+    ledger = Ledger(tmp_path)
+    ledger.add_account(Account('a', 'white'))
+    calls = []
+    def run(cmd, **kw):
+        calls.append(cmd[-1])
+        if 'sessions' in cmd:
+            return _result('[hub_a] host | Hardware: T4 | Shape: Standard | Variant: GPU' if 'T4' in calls else EMPTY_SESSIONS)
+        return _result('[colab] Session READY.') if 'T4' in cmd else _result(stderr='HTTP 503', rc=1)
+    manager = GPUWatcherManager(ledger, runner=run)
+    manager.start('a', gpus=['A100', 'L4', 'T4'], high_mem=True, max_rounds=1)
+    row = _wait_watch(manager, 'a', 'allocated')
+    assert calls == ['sessions', '--high-mem', 'sessions', 'L4', 'sessions', 'T4', 'sessions']
+    assert row['current_gpu'] == 'T4' and row['attempts'][-1]['high_mem'] is False
+
+
+def test_repeated_503_stops_even_if_many_rounds_requested(tmp_path, monkeypatch):
+    from colab_hub import watcher
+    ledger = Ledger(tmp_path)
+    ledger.add_account(Account('a', 'white'))
+    calls, waits = [], []
+    class FastEvent(threading.Event):
+        def wait(self, seconds):
+            waits.append(seconds)
+            return False
+    monkeypatch.setattr(watcher, 'Event', FastEvent)
+    def run(cmd, **kw):
+        calls.append(cmd[-1])
+        return _result(EMPTY_SESSIONS) if 'sessions' in cmd else _result(stderr='HTTP 503', rc=1)
+    manager = watcher.GPUWatcherManager(ledger, runner=run)
+    manager.start('a', gpus=['A100', 'L4'], high_mem=True, max_rounds=20)
+    row = _wait_watch(manager, 'a', 'unavailable')
+    assert row['round'] == 2 and not row['next_attempt_at'] and waits == [720]
+    assert calls == ['sessions', '--high-mem', 'sessions', 'L4', 'sessions'] * 2
+
+
+def test_acquire_foreground_cli_returns_verified_session_without_server(tmp_path, monkeypatch, capsys):
+    from colab_hub import cli, colab_cli
+    ledger = Ledger(tmp_path)
+    ledger.add_account(Account('demo', 'white'))
+    calls = []
+    def run(cmd, **kw):
+        calls.append(cmd[-1])
+        if 'sessions' in cmd:
+            return _result('[hub_demo] host | Hardware: L4 | Shape: Standard | Variant: GPU' if 'L4' in calls else EMPTY_SESSIONS)
+        assert kw['env']['COLAB_CLI_ASSIGN_RETRIES'] == '0'
+        return _result('[colab] Session READY.') if 'L4' in cmd else _result(stderr='HTTP 503', rc=1)
+    monkeypatch.delenv('HF_REPO_ID', raising=False)
+    monkeypatch.setattr(colab_cli.subprocess, 'run', run)
+    args = ['--root', str(tmp_path), 'cli', 'acquire', '--alias', 'demo', '--json']
+    assert cli.main(args) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result['ok'] and result['current_gpu'] == 'L4' and result['status'] == 'allocated'
+    assert calls == ['sessions', '--high-mem', 'sessions', 'L4', 'sessions']
+    assert cli.main([*args, '--max-rounds', '2']) == 2
+    assert json.loads(capsys.readouterr().out)['error_code'] == 'invalid_input'
+    assert len(calls) == 5
+
+
+def test_watch_and_foreground_acquire_exclude_each_other_across_managers(tmp_path):
+    from colab_hub.watcher import GPUWatcherManager
+    ledger = Ledger(tmp_path)
+    ledger.add_account(Account('a', 'white'))
+    calls = []
+    def run(cmd, **kw):
+        calls.append(cmd[-1])
+        return _result(EMPTY_SESSIONS) if cmd[-1] == 'sessions' else _result(stderr='HTTP 503', rc=1)
+    manager = GPUWatcherManager(ledger, runner=run)
+    try:
+        manager.start('a', gpus=['A100'], max_rounds=2)
+        _wait_watch(manager, 'a', 'waiting')
+        row = GPUWatcherManager(Ledger(tmp_path), runner=run).acquire('a')
+        assert not row['ok'] and row['last_result'] == 'allocation_busy'
+        assert calls == ['sessions', 'A100', 'sessions']
+    finally:
+        manager.close()
+
+
+@pytest.mark.parametrize('session', ['[?] host | Hardware: L4 | Shape: Standard | Variant: GPU',
+                                    '[worker] host | Hardware: CPU | Shape: Standard | Variant: DEFAULT'])
+def test_non_cli_gpu_is_not_success_or_permission_to_duplicate(tmp_path, session):
+    from colab_hub.watcher import GPUWatcherManager
+    ledger = Ledger(tmp_path)
+    ledger.add_account(Account('a', 'white'))
+    calls = []
+    manager = GPUWatcherManager(ledger, runner=lambda cmd, **kw: calls.append(cmd[-1]) or _result(session))
+    result = manager.acquire('a')
+    assert not result['ok'] and result['status'] == 'online_only' and calls == ['sessions']

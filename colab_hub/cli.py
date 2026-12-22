@@ -10,7 +10,7 @@ import sys
 
 from . import colab_cli, local_config, profiles
 from .bootstrap import claim_task
-from .watcher import DEFAULT_GPUS, watch_request
+from .watcher import GPUWatcherManager, watch_request
 from .hf_store import HFStore, sha256_file
 from .ledger import Ledger, LedgerError, AuthorizationError, LeaseConflict
 from .models import Account, HardwareInfo, TaskSpec, from_jsonable, redact, timestamp, to_jsonable, utc_now
@@ -76,17 +76,17 @@ def _parser():
     command.add_argument("--account-alias", required=True)
     command.add_argument("--worker-id")
     group("hf", "sync-pull")
-    cli = group("cli", "sync usage sessions login provision launch stop watch")
+    cli = group("cli", "sync usage sessions login provision acquire launch stop watch")
     cli.add_argument("watch_action", nargs="?", choices=("start", "status", "stop"))
     cli.add_argument("--alias")
     cli.add_argument("--session", "--session-name", dest="session")
-    cli.add_argument("--gpu", choices=colab_cli.GPUS, default="H100")
-    cli.add_argument("--high-mem", action="store_true")
+    cli.add_argument("--gpu", choices=colab_cli.GPUS)
+    cli.add_argument("--high-mem", action="store_true", default=None)
     cli.add_argument("--repo-zip")
     cli.add_argument("--task-id")
-    cli.add_argument("--gpus", default=",".join(DEFAULT_GPUS))
+    cli.add_argument("--gpus", help="Ordered GPU list; omit for A100 High-RAM then L4. Include T4 only to opt in.")
     cli.add_argument("--interval-minutes", type=int, default=12)
-    cli.add_argument("--max-rounds", type=int, default=20)
+    cli.add_argument("--max-rounds", type=int, default=1)
     cli.add_argument("--port", type=int)
     return parser
 
@@ -112,16 +112,24 @@ def _verify_local(path):
 
 def _cli(args, ledger):
     action, alias = args.action, args.alias
+    if action in ("watch", "acquire"):
+        if args.gpus is not None and args.gpu:
+            raise ValueError("choose either --gpu or --gpus")
+        gpus = args.gpus.split(",") if args.gpus is not None else ([args.gpu] if args.gpu else None)
     if action == "watch":
         if not args.watch_action or (args.watch_action != "status" and not alias):
             raise ValueError("choose watch status or start/stop with --alias")
         payload = dict(alias=alias)
         if args.watch_action == "start":
-            payload.update(gpus=args.gpus.split(","), interval_minutes=args.interval_minutes,
-                           max_rounds=args.max_rounds, session_name=args.session)
+            payload.update(gpus=gpus, interval_minutes=args.interval_minutes,
+                           max_rounds=args.max_rounds, session_name=args.session, high_mem=args.high_mem)
         return watch_request(args.watch_action, args.port, payload)
     if args.watch_action:
         raise ValueError("unexpected CLI action")
+    if action == "acquire":
+        if not alias or args.max_rounds != 1:
+            raise ValueError("acquire requires --alias and one round")
+        return GPUWatcherManager(ledger).acquire(alias, gpus=gpus, session_name=args.session, high_mem=args.high_mem)
     if action == "sync":
         return colab_cli.sync(ledger, alias)
     account = ledger.get_account(alias) if alias else None
@@ -134,7 +142,7 @@ def _cli(args, ledger):
     if not args.session:
         raise ValueError("--session is required")
     if action == "provision":
-        return colab_cli.provision(args.session, gpu=args.gpu, high_mem=args.high_mem, account=account)
+        return colab_cli.provision(args.session, gpu=args.gpu or "H100", high_mem=bool(args.high_mem), account=account)
     if action == "stop":
         return colab_cli.stop(args.session, account=account)
     colab_cli.check_launch(ledger, alias, args.task_id)

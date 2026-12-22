@@ -78,7 +78,11 @@ class WebControl:
     def sync(self, alias=None):
         if alias is not None:
             validate_id(alias)
-        return colab_cli.sync(self.ledger, alias, runner=self.watcher.runner, include_default=True)
+        result = colab_cli.sync(self.ledger, alias, runner=self.watcher.runner, include_default=True)
+        for row in [result] if alias else result:
+            if row['ok']:
+                self.watcher.sessions_refreshed(row['alias'], row['sessions'])
+        return result
 
     def _login_account(self, alias):
         account = self.ledger.get_account(validate_id(alias))

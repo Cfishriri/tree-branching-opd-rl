@@ -6,6 +6,7 @@ import math
 import re
 from types import MappingProxyType
 import unicodedata
+import zlib
 
 from .spec import Protocol, fingerprint
 
@@ -83,17 +84,21 @@ class DuplicateIndex:
             raise ValueError('invalid Jaccard threshold')
         self.threshold = threshold
         self.exact = {}
+        self.grams = {}
         self.postings = defaultdict(list)
 
     def _prefix(self, grams):
-        # An intersection >= threshold * union must meet both sorted prefixes.
-        return sorted(grams)[:len(grams)-math.ceil(self.threshold*len(grams))+1]
+        # Any fixed total order satisfies the pigeonhole prefix bound; CRC32 breaks ASCII LaTeX clustering.
+        ordered = sorted(grams, key=lambda g: (zlib.crc32(g.encode('utf-8')), g))
+        return ordered[:len(ordered)-math.ceil(self.threshold*len(ordered))+1]
 
     def add(self, text, ref):
         key = normalized(text)
         if key not in self.exact:
             self.exact[key] = ref
-            for g in self._prefix(_grams(key)):
+            grams = _grams(key)
+            self.grams[key] = grams
+            for g in self._prefix(grams):
                 self.postings[g].append(key)
 
     def match(self, text):
@@ -101,10 +106,19 @@ class DuplicateIndex:
         if key in self.exact:
             return self.exact[key], 'exact', 1.0
         grams = _grams(key)
-        candidates = {k for g in self._prefix(grams) for k in self.postings.get(g, ())}
+        n = len(grams)
+        lo = math.ceil(self.threshold*n)
+        hi = math.floor(n/self.threshold)
+        candidates = set()
+        for g in self._prefix(grams):
+            for k in self.postings.get(g, ()):
+                m = len(self.grams[k])
+                if lo <= m <= hi:
+                    candidates.add(k)
         for other in sorted(candidates):
-            ref = _grams(other)
-            score = len(grams & ref)/len(grams | ref)
+            ref = self.grams[other]
+            inter = len(grams & ref)
+            score = inter/(n+len(ref)-inter)
             if score >= self.threshold:
                 return self.exact[other], 'near', score
         return None

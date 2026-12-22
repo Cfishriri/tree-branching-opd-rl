@@ -12,6 +12,10 @@ Python 3.11+ multi-account control plane for operator-connected Colab sessions. 
 4. **授权放行**只对选定任务生效。先确认预算和账号，再选择在线 CLI 会话并确认「一键派发到 CLI 卡」，或为网页版 Colab 复制引导代码。派发在后台运行：`launching` 表示已提交，取得有效租约后显示 `running`，失败显示错误码。暂停、取消和退役会请求安全交接，不会替你关闭在线卡。过期租约可手动回收。
 5. **等卡监控**只在你明确确认后申请算力。成功分配即可扣费，不会自动启动任务。停止蹲卡不等于停卡；不用的会话请确认「停掉在线卡」，再刷新余额。`[?]` 会话未绑定名称，不能从面板派发或停止，请在官方界面核对。
 
+**等卡监控默认只跑一轮**：先申请 A100 High-RAM；若返回 502、503 或 504，核对没有在线会话后再试 L4。每种卡只申请一次，分配成功后通过官方 `colab sessions` 核实实际卡型和内存配置。两次均失败时结束，不会后台继续刷。也可选「最多 2 轮」。如果只需要轻量任务，才选「A100 高内存 → L4 → T4」或单独选 T4；T4 的显存不满足宿主 Stage 1a 训练和评测要求。**看到「待核实」时先点「刷新余额」，不要重复申请**，此时可能已开始扣费。
+
+**不启动面板也可直接申请**：`colab-hub cli acquire --alias first --json` 使用相同策略，执行完一轮后返回实际卡型、会话名称、来源和各次耗时。它不启动任务，也不释放已有会话。若旧版面板仍在运行，请先停止旧版蹲卡；新版面板与 `acquire` 通过本地同账号文件锁互斥。
+
 ## Configuration and API
 
 ```text
@@ -78,18 +82,20 @@ colab-hub cli sync --json
 - Optional `--proxy-url http://127.0.0.1:30809` configures a single account's CLI process, not the parent shell or HF. Otherwise it inherits system routing. SOCKS requires support in the official CLI environment too. Do not put proxy credentials on the command line. For authenticated proxies, configure a masked URL with `<redacted>@` and inject the matching full URL only at runtime as `COLAB_HUB_PROXY_<alias>`. Keyring and shared network warnings are advisory.
 - `--no-drive` keeps a white account white, without a three-day warranty. The CLI always uses `/content/colab_hub_runs` and `hf-nvme`, never mounts Drive and never claims `drive_required` tasks. A notebook worker also falls back to NVMe if Drive is absent.
 
-**Billable operations require explicit confirmation in the dashboard or a CLI command.** Either provision once, or start a bounded watcher in the running local dashboard (default port 8765), not both:
+**Billable operations require explicit confirmation in the dashboard or a CLI command.** Use one of these allocation paths at a time. `acquire` is a single foreground round without a server. `watch` runs in the local dashboard (default port 8765). `provision` is the lower-level raw single-request command, not a verified acquisition.
 
 ```text
+colab-hub cli acquire --alias second --session worker --json
+colab-hub cli acquire --alias second --gpus A100,L4,T4 --high-mem --json
 colab-hub cli provision --alias second --session worker --gpu H100 --json
-colab-hub cli watch start --alias second --session worker --gpus H100,G4,A100 --interval-minutes 12 --max-rounds 20 --json
+colab-hub cli watch start --alias second --session worker --gpus A100,L4 --high-mem --interval-minutes 12 --max-rounds 2 --json
 colab-hub cli watch status --json
 colab-hub cli watch stop --alias second --json
 colab-hub cli launch --alias second --session worker --task-id approved-id --repo-zip worker-source.zip --json
 colab-hub cli stop --alias second --session worker --json
 ```
 
-The dashboard owns one in-memory watcher per alias. Every round checks existing sessions (including `[?]` orphans) first, then tries the listed GPU types in order on capacity errors. A 412 ends the round; unknown failures stop the watcher. Minimum interval is 3 minutes, default 12, default 20 rounds. An existing or newly allocated session stops watching and may incur charges immediately. Stopping a watcher cancels future attempts, **not** an in-flight request or allocated session. Check `cli sessions` and explicitly `cli stop` unused sessions. Stopping the local server stops its watchers, not the allocated sessions. Closing a browser tab alone does not stop the server. Browser consent writes a new user-only `authorized_user` file (POSIX 0600, Windows current-user ACL), never the OAuth2 Keyring. No ADC contents, profile paths or authorization codes are published to HF.
+The dashboard owns one in-memory watcher per alias. Every round checks existing sessions (including `[?]` orphans) first, then tries the listed GPU types in order. The hub sets `COLAB_CLI_ASSIGN_RETRIES=0` for `colab new` only; the watcher, not the CLI, controls retries. The `attempts` snapshot shows each GPU, requested High-RAM flag, result and wall time for the current round. A 502/503/504 triggers a fresh session check before changing GPU. A 412 ends the round; uncertain timeouts are reconciled, then stop rather than blindly retry. A failed session check stops allocation. A balance refresh that finds a session while waiting also ends the watch. The legacy CLI error codes `capacity_unavailable` and `session_limit` indicate 503 and 412 respectively, not confirmed inventory or quota diagnoses. Default: A100 High-RAM then L4, one round. Custom `--gpus` orders request standard memory unless `--high-mem` is present; T4 used as a fallback always requests standard memory. The interval between explicit extra rounds is at least 3 minutes (default 12). Two consecutive rounds consisting only of 502/503/504 responses stop even a longer watch. `unconfirmed` means the CLI reported ready but the server list could not verify it: check sessions before retrying. `online_only` means a CPU or unmanaged session was found, not a usable CLI GPU. An existing or newly allocated session stops watching and may incur charges immediately. Stopping a watcher cancels future attempts, **not** an in-flight request or allocated session. Check `cli sessions` and explicitly `cli stop` unused sessions. Stopping the local server stops its watchers, not the allocated sessions. Closing a browser tab alone does not stop the server. Browser consent writes a new user-only `authorized_user` file (POSIX 0600, Windows current-user ACL), never the OAuth2 Keyring. No ADC contents, profile paths or authorization codes are published to HF.
 
 `cli launch` requires an eligible authorized shared task and checks again during worker CAS. The CLI command remains synchronous; the web button is asynchronous and only accepts an existing named session, account and task ID. Web launch requires the host worker checkout; the browser cannot supply arbitrary code or paths. Without `--repo-zip`, run from a host checkout containing the worker scripts. Standalone installations need a trusted host source ZIP. Only allowlisted Python sources are repacked for upload. The Python bridge also accepts trusted, credential-free HTTPS source ZIPs or Git URLs. Only send credentials to a trusted runtime and trusted source. The official CLI records `exec` source, including `--env`, and output in local history. Consequently the bridge sends **only non-secret flags and a one-use sealed ciphertext**; a key in the same remote kernel decrypts the HF token into the worker subprocess environment. It fails closed on a missing key and suppresses raw worker output. Monitor progress via the ledger. No plaintext token is passed to `colab`, or included in the bundle, dashboard or ledger.
 
