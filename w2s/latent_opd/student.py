@@ -1,4 +1,5 @@
 """Qwen parameter contracts and a root forward that owns all trainable head access."""
+from contextlib import nullcontext
 from copy import deepcopy
 
 import torch
@@ -63,12 +64,13 @@ def clone_frozen_reference(model):
 
 class ControlledModel(nn.Module):
     """Preserve HF FQNs. project(hidden, residuals, weight) runs inside the FSDP root."""
-    def __init__(self, hf):
+    def __init__(self, hf, bf16_autocast: bool = False):
         super().__init__()
         verify_model_contract(hf, hf.config.tie_word_embeddings)
         if hf.config.attention_dropout:
             raise ValueError('scoring/replay requires dropout disabled')
         self.model, self.lm_head, self.config = hf.model, hf.lm_head, hf.config
+        self.bf16_autocast = bf16_autocast
         self.train(hf.training)
 
     def forward(self, ids, mask, layers, project):
@@ -86,11 +88,19 @@ class ControlledModel(nn.Module):
 
         handles = [blocks[i].register_forward_hook(hook(i)) for i in dict.fromkeys(layers)]
         try:
-            hidden = self.model(input_ids=ids, attention_mask=mask, use_cache=False,
-                                return_dict=True).last_hidden_state
+            with (torch.amp.autocast('cuda', dtype=torch.bfloat16, cache_enabled=False)
+                  if self.bf16_autocast and ids.is_cuda else nullcontext()):
+                hidden = self.model(input_ids=ids, attention_mask=mask, use_cache=False,
+                                    return_dict=True).last_hidden_state
         finally:
             # Non-reentrant checkpoint recomputation must not re-enter extraction.
             for handle in handles:
                 handle.remove()
         residuals = torch.stack([captured[i] for i in layers], 1) if layers else None
+        # Keep the controlled projection and Gram/logit path in FP32 even when
+        # the transformer body was evaluated under BF16 autocast.
+        if self.bf16_autocast and ids.is_cuda:
+            hidden = hidden.float()
+            if residuals is not None:
+                residuals = residuals.float()
         return project(hidden, residuals, self.lm_head.weight)
