@@ -1,5 +1,5 @@
 """Offline, label-free splits and the two overlapping evaluation panels."""
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 import hashlib
 import math
@@ -79,17 +79,21 @@ def _grams(s):
 
 class DuplicateIndex:
     """Exact keys + prefix-filtered 5-gram Jaccard. Recheck every proposed hit."""
-    def __init__(self, threshold=0.85):
+    def __init__(self, threshold=0.85, *, order=None):
         if not 0 < threshold <= 1:
             raise ValueError('invalid Jaccard threshold')
         self.threshold = threshold
+        self.order = order
         self.exact = {}
         self.grams = {}
         self.postings = defaultdict(list)
 
     def _prefix(self, grams):
-        # Any fixed total order satisfies the pigeonhole prefix bound; CRC32 breaks ASCII LaTeX clustering.
-        ordered = sorted(grams, key=lambda g: (zlib.crc32(g.encode('utf-8')), g))
+        # Any fixed total order satisfies the pigeonhole prefix bound; rarest-first eliminates giant buckets.
+        if self.order is not None:
+            ordered = sorted(grams, key=lambda g: (self.order.get(g, 0), g))
+        else:
+            ordered = sorted(grams, key=lambda g: (zlib.crc32(g.encode('utf-8')), g))
         return ordered[:len(ordered)-math.ceil(self.threshold*len(ordered))+1]
 
     def add(self, text, ref):
@@ -142,7 +146,15 @@ def split_manifest(*, train, calibration, evaluation, revisions, clean_train=Fal
     """
     if not revisions or not all(revisions.values()):
         raise ValueError('source revisions are required')
-    index = DuplicateIndex(threshold)
+    freq = Counter()
+    for rows in (evaluation, calibration, train):
+        for raw in rows:
+            if isinstance(raw, dict) and isinstance(raw.get('text'), str) and raw['text'].strip():
+                try:
+                    freq.update(_grams(normalized(raw['text'])))
+                except ValueError:
+                    pass
+    index = DuplicateIndex(threshold, order=freq)
     seen_ids, collisions, hashes = set(), [], {}
     manifest = {'revisions': dict(revisions), 'threshold': threshold, 'collisions': collisions,
                 'normalized_sha256': hashes}
