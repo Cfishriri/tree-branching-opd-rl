@@ -115,6 +115,13 @@ class Supervisor:
         self.mode = doc['cluster_mode']
         self.locks = self.project/'deployment/locks'
         self.protocol = Protocol(**doc['protocol'])
+        defer_s0 = self.cfg.get('defer_s0_eval', False)
+        if type(defer_s0) is not bool:
+            raise ValueError('invalid defer_s0_eval')
+        self.tasks = tuple(
+            replace(t, requires=(*t.requires, *rd.ARMS)) if defer_s0 and t.key == 'S0.4.eval' else t
+            for t in STAGE
+        )
         self.active, self.parked, self.waits, self.freeing = {}, {}, {}, None
         self.done, self.failed = set(rd.INPUTS), set()
         self.book = scheduler.ResourceBook(self.root/'capacity', self.cfg['disk_gib'], self.cfg['ram_gib'])
@@ -144,7 +151,7 @@ class Supervisor:
                 if (self.root/k/'checkpoints/latest.json').exists():
                     self._check_generation(k)
             if '.' in k:
-                version = next(t.requires[0] for t in STAGE if t.key == k)
+                version = next(t.requires[0] for t in self.tasks if t.key == k)
                 if version in self.done and rd.finish_eval(self.root, k, self.protocol):
                     self.done.add(k)
             elif rd.verified(self.root, k):
@@ -400,7 +407,7 @@ class Supervisor:
                 if obs.uuid != u or not obs.idle:
                     continue
             free.append(u)
-        decision = self.book.reserve(free, self.done, ram_by_task=RAM, tasks=STAGE, failed=self.failed,
+        decision = self.book.reserve(free, self.done, ram_by_task=RAM, tasks=self.tasks, failed=self.failed,
                                      waits=self.waits, tier=self.doc['tier'], stop=stop)
         self.reasons.update(decision['reasons'])
         for k, group in decision['assignments'].items():
@@ -428,8 +435,8 @@ class Supervisor:
             'STOPPED' if stop else 'DONE' if KEYS <= self.done else 'WAITING')
         if state == 'WAITING' and self.failed:
             blocked = set(self.failed)
-            for _ in STAGE:
-                blocked.update(t.key for t in STAGE if any(k.split('@')[0] in blocked and k not in self.done for k in t.requires))
+            for _ in self.tasks:
+                blocked.update(t.key for t in self.tasks if any(k.split('@')[0] in blocked and k not in self.done for k in t.requires))
             if KEYS <= self.done | blocked:
                 state = 'BLOCKED'
         record = dict(status=state, stop=stop, retry=False, pid=os.getpid(), observations=observations,

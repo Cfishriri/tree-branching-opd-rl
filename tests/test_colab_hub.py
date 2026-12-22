@@ -1124,6 +1124,50 @@ def test_server_open_only_after_bind(tmp_path, monkeypatch):
     assert len(opened)==1
 
 
+def test_server_reopens_only_same_dashboard_and_ledger(tmp_path, monkeypatch):
+    from colab_hub import server
+    opened = []
+    monkeypatch.setattr(server.webbrowser, 'open', opened.append)
+    with server._DashboardServer(('127.0.0.1', 0), make_handler(Ledger(tmp_path))) as first:
+        thread = threading.Thread(target=first.serve_forever, daemon=True)
+        thread.start()
+        try:
+            port = first.server_port
+            monkeypatch.setattr(server._DashboardServer, 'serve_forever', lambda self: pytest.fail('second listener'))
+            server.serve(Ledger(tmp_path), port=port, open_browser=True)
+            with pytest.raises(OSError):
+                server.serve(Ledger(tmp_path), port=port)
+            for ledger in (Ledger(tmp_path/'other'), Ledger(tmp_path, HFStore('datasets/ns/data', api=FakeHub()))):
+                with pytest.raises(ValueError, match=str(port)):
+                    server.serve(ledger, port=port, open_browser=True)
+            monkeypatch.setattr(server, 'HTML', server.HTML + '<!-- updated -->')
+            with pytest.raises(ValueError, match=str(port)):
+                server.serve(Ledger(tmp_path), port=port, open_browser=True)
+            assert opened == [f'http://127.0.0.1:{port}']
+            assert thread.is_alive()
+            with pytest.raises(OSError), server.ThreadingHTTPServer(first.server_address, make_handler(Ledger(tmp_path))):
+                pytest.fail('an old launcher could take over the port')
+        finally:
+            first.shutdown()
+            thread.join(timeout=2)
+
+
+def test_server_does_not_open_an_unidentified_listener(tmp_path, monkeypatch):
+    from colab_hub import server
+    monkeypatch.setattr(server.webbrowser, 'open', lambda url: pytest.fail('opened unrelated listener'))
+    with server.ThreadingHTTPServer(('127.0.0.1', 0), server.BaseHTTPRequestHandler) as other:
+        thread = threading.Thread(target=other.serve_forever, daemon=True)
+        thread.start()
+        try:
+            monkeypatch.setattr(server.ThreadingHTTPServer, 'serve_forever', lambda self: pytest.fail('second listener'))
+            with pytest.raises(ValueError, match=str(other.server_port)):
+                server.serve(Ledger(tmp_path), port=other.server_port, open_browser=True)
+            assert thread.is_alive()
+        finally:
+            other.shutdown()
+            thread.join(timeout=2)
+
+
 @pytest.fixture
 def dashboard_api(tmp_path):
     from types import SimpleNamespace

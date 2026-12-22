@@ -341,3 +341,44 @@ def test_co_resident_sampling_is_eager(task, tmp_path, monkeypatch):
     monkeypatch.setattr(entry, '_space', lambda *args: None)
     with pytest.raises(Captured):
         entry._inference(dict(task=task), tmp_path, {'models': {'qwen4': 'local'}}, Protocol())
+
+
+def test_defer_s0_eval_waits_for_arms(tmp_path):
+    root, doc = document(tmp_path)
+    doc['runtime']['defer_s0_eval'] = True
+    publish_file(root/'frozen.json', doc)
+    obs = Observer()
+    with leases.try_lock(root/'supervisor.lock') as lock:
+        q = sup.Supervisor(doc, CARDS, obs, lock, spawn=Process)
+        q.done.update({'cal4', 'plan4'})
+        state = q.tick()
+        assert state['active'] == {} and any('D0' in r and 'L0' in r for r in state['reasons']['S0.4.eval'])
+        obs.available = 2
+        q.tick()
+        q.tick()
+        assert set(q.active) == {'D0'}
+        complete(q, 'D0')
+        for _ in range(4):
+            q.tick()
+            if 'scale4' in q.active and (q.active['scale4'].attempt/'go').exists():
+                break
+        assert set(q.active) == {'scale4'}
+        complete(q, 'scale4')
+        for _ in range(4):
+            q.tick()
+            if 'L0' in q.active and (q.active['L0'].attempt/'go').exists():
+                break
+        assert set(q.active) == {'L0'}
+        complete(q, 'L0')
+        q.done.update({'D0.early', 'D0.end', 'L0.early', 'L0.end'})
+        for _ in range(4):
+            q.tick()
+            if 'S0.4.eval' in q.active and (q.active['S0.4.eval'].attempt/'go').exists():
+                break
+        assert 'S0.4.eval' in q.active
+        (root/'STOP').touch()
+        for k in list(q.active):
+            complete(q, k, stopped=True)
+        for _ in range(4):
+            q.tick()
+        assert not q.parked

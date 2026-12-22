@@ -1,6 +1,10 @@
 """Loopback-only browser console; all mutations require same-origin JSON requests."""
+import errno
+import hashlib
+from http.client import HTTPConnection, HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import socket
 import webbrowser
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -45,14 +49,58 @@ def _invalid_constant(value):
     raise ValueError("invalid JSON constant")
 
 
+class _DashboardServer(ThreadingHTTPServer):
+    # On Windows SO_REUSEADDR can create two listeners on the same address.
+    allow_reuse_address = not hasattr(socket, "SO_EXCLUSIVEADDRUSE")
+    allow_reuse_port = False
+
+    def server_bind(self):
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
+def _instance_id(ledger):
+    # Snapshot at startup: a running process does not reload edited files.
+    digest = hashlib.sha256(str(ledger.path).encode())
+    digest.update(HTML.encode())
+    root = Path(__file__).parent
+    for source in sorted([*root.glob("*.py"), *root.glob("adapters/*.py")]):
+        digest.update(source.name.encode())
+        digest.update(source.read_bytes())
+    return digest.hexdigest()
+
+
+def _same_dashboard(port, instance_id):
+    conn = HTTPConnection("127.0.0.1", port, timeout=2)
+    try:
+        conn.request("HEAD", "/")
+        with conn.getresponse() as response:
+            return response.status == 200 and response.getheader("X-Colab-Hub-Instance") == instance_id
+    except (HTTPException, OSError):
+        return False
+    finally:
+        conn.close()
+
+
 def make_handler(ledger, manager=None):
     manager = manager or GPUWatcherManager(ledger)
     control = WebControl(ledger, manager)
     routes = {"/api/v1/" + key: action for key, action in control.actions.items()}
 
     class Handler(BaseHTTPRequestHandler):
+        instance_id = _instance_id(ledger)
+
         def log_message(self, fmt, *args):
             pass
+
+        def do_HEAD(self):
+            if not self._loopback() or self.path != "/":
+                return self.send_error(403)
+            self.send_response(200)
+            self.send_header("X-Colab-Hub-Instance", self.instance_id)
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
 
         def reply(self, value, status=200, *, html=False):
             data = (value if html else json.dumps(to_jsonable(value), ensure_ascii=False, sort_keys=True, allow_nan=False)).encode()
@@ -146,7 +194,19 @@ def serve(ledger, host="127.0.0.1", port=8765, *, open_browser=False):
     if host != "127.0.0.1":
         raise ValueError("dashboard requires 127.0.0.1")
     manager = GPUWatcherManager(ledger)
-    with ThreadingHTTPServer((host, port), make_handler(ledger, manager)) as server:
+    handler = make_handler(ledger, manager)
+    try:
+        server = _DashboardServer((host, port), handler)
+    except OSError as exc:
+        busy = exc.errno == errno.EADDRINUSE or getattr(exc, "winerror", None) in (10048, 10013)
+        if not open_browser or not busy:
+            raise
+        if not _same_dashboard(port, handler.instance_id):
+            raise ValueError(f"端口 {port} 被旧版面板、其他账本或其他程序占用，未打开网页。"
+                             "若为旧版 Fishlab，请确认没有正在等卡或派发的任务，关闭旧启动窗口后再双击。") from None
+        webbrowser.open(f"http://127.0.0.1:{port}")
+        return
+    with server:
         try:
             if open_browser:
                 webbrowser.open(f"http://127.0.0.1:{server.server_port}")
