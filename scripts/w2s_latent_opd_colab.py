@@ -201,7 +201,8 @@ def sample(work, paths, model, snapshot, version, wanted):
         publish_file(job, dict(paths=paths, model=model, snapshot=str(snapshot) if snapshot else None,
                                version=identity, requests=wanted))
         subprocess.run([sys.executable, '-B', str(Path(__file__).resolve()), '_sample', str(job)],
-                       check=True, env=ev.build_worker_env(work, 'rollout'), start_new_session=True)
+                       check=True, env=ev.build_worker_env(work, 'rollout', base={k: v for k, v in os.environ.items()
+                           if k not in ('HF_TOKEN', 'GH_TOKEN', 'GITHUB_TOKEN')}), start_new_session=True)
         result = read_json(job.parent/'result.json')
         if result['version'] != identity:
             raise ValueError('wrong rollout identity')
@@ -224,7 +225,7 @@ def _models(model, paths):
     return workers.Models(load(model, True), load(model), load('justrl'), load('r1_15'), *spaces(model, paths))
 
 
-def wave0(root, work, paths, model):
+def wave0(root, work, paths, model, backend=None):
     import torch
     from w2s.latent_opd import workers
     from w2s.latent_opd.colab_train import copy_verified
@@ -239,12 +240,18 @@ def wave0(root, work, paths, model):
             publish_file(stage/'cal4.json', rows)
             copy_verified(stage/'cal4.json', root/'cal4.json')
             rd.receipt(root, 'cal4', [root/'cal4.json'])
+        if backend:
+            backend.publish(root/'cal4.json')
+            backend.publish(root/'receipts/cal4.json', kind='receipt')
         rows = read_json(root/'cal4.json')
         models = _models(model, paths)
         if not rd.verified(root, 'plan4'):
             workers.wave_plan(stage, models, rows)
             copy_verified(stage/'plan4.json', root/'plan4.json')
             rd.receipt(root, 'plan4', [root/'plan4.json'])
+        if backend:
+            backend.publish(root/'plan4.json')
+            backend.publish(root/'receipts/plan4.json', kind='receipt')
         doc = read_json(root/'plan4.json')
         if doc['calibration_id'] != fingerprint('calibration', rows):
             raise ValueError('wrong calibration identity')
@@ -253,15 +260,26 @@ def wave0(root, work, paths, model):
             workers.calibrate(stage, models, rows, plan)
             copy_verified(stage/'scale4.json', root/'scale4.json')
             rd.receipt(root, 'scale4', [root/'scale4.json'])
+        if backend:
+            backend.publish(root/'scale4.json')
+            backend.publish(root/'receipts/scale4.json', kind='receipt')
         if not rd.verified(root, 'fidelity'):
             fidelity(stage, models, rows, plan, doc, read_json(root/'scale4.json'))
             files = [root/('fidelity.'+suffix) for suffix in ('json', 'md')]
             for path in files:
                 copy_verified(stage/path.name, path)
             rd.receipt(root, 'fidelity', files)
+        if backend:
+            for path in [root/'fidelity.json', root/'fidelity.md']:
+                backend.publish(path)
+            backend.publish(root/'receipts/fidelity.json', kind='receipt')
 
 
-def evaluate(root, task, shard, session, engine):
+def evaluate(root, task, shard, session, engine, backend=None):
+    def sync(path):
+        if backend:
+            backend.publish(path, kind='evaluation')
+
     from w2s.latent_opd.grade import grade, SymbolicJudge
     full = rd.eval_manifest(root, task, Protocol())
     index, count = map(int, shard.split('/'))
@@ -275,6 +293,14 @@ def evaluate(root, task, shard, session, engine):
     panels = read_json(root/'inputs/panels.json')
     texts = {(k, r['id']): r for k, rows in panels.items() for r in rows}
     marks = ev.reconcile_marks(directory, manifest)
+    if backend:
+        # Repair a white Drive commit interrupted before its HF mirror completed.
+        for block in blocks:
+            for stage in ('generated', 'graded'):
+                path = ev._path(directory, manifest, block, stage)
+                if block.key in marks[stage] and path.relative_to(root).as_posix() not in backend.restored:
+                    sync(path)
+        backend.progress(completed_blocks=len(marks['graded']), total_blocks=len(blocks))
     sampler, seconds = None, 0.
     with SymbolicJudge() as judge:
         for block in blocks:
@@ -283,13 +309,17 @@ def evaluate(root, task, shard, session, engine):
             reason = session.reason(seconds, evaluation=True)
             if reason:
                 publish_file(logs/'marks.json', marks)
-                return session.handoff(logs, reason, len(marks['graded']), len(blocks))
+                sync(logs/'marks.json')
+                result = session.handoff(logs, reason, len(marks['graded']), len(blocks))
+                sync(logs/'session_handoff.json')
+                return result
             start = time.monotonic()
             if sampler is None:
                 sampler, space = engine(full)
             if block.key not in marks['generated']:
                 requests = [dict(**asdict(r), text=texts[r.panel, r.qid]['text']) for r in block.requests]
                 ev.write_block(directory, manifest, block, 'generated', sampler(requests))
+                sync(ev._path(directory, manifest, block, 'generated'))
                 marks['generated'].append(block.key)
             rows = read_json(ev._path(directory, manifest, block, 'generated'))['records']
             grades = []
@@ -304,12 +334,21 @@ def evaluate(root, task, shard, session, engine):
                 grades.append(dict(**asdict(r), correct=result.strict_score, format_error=result.format_error,
                                    truncated=cut, length=len(ids), reason=result.reason))
             ev.write_block(directory, manifest, block, 'graded', grades)
+            sync(ev._path(directory, manifest, block, 'graded'))
             marks['graded'].append(block.key)
             seconds = time.monotonic()-start
             publish_file(logs/'marks.json', marks)
+            sync(logs/'marks.json')
+            if backend:
+                backend.progress(completed_blocks=len(marks['graded']), total_blocks=len(blocks),
+                                 step_seconds=seconds, sync_state='verified')
             print(task, shard, len(marks['graded']), '/', len(blocks), 'seconds', seconds, flush=True)
     publish_file(logs/'marks.json', marks)
     publish_file(logs/'session_handoff.json', dict(resume_required=False, completed_step=len(blocks)))
+    sync(logs/'marks.json')
+    sync(logs/'session_handoff.json')
+    if backend:
+        backend.progress(completed_blocks=len(blocks), total_blocks=len(blocks), sync_state='verified')
     return True
 
 
@@ -365,6 +404,12 @@ def parser():
     p.add_argument('--steps', type=int, choices=[100, 300], default=300)
     p.add_argument('--save-every', type=int, default=10)
     p.add_argument('--save-every-minutes', type=float, default=90.)
+    p.add_argument('--storage-backend', choices=('drive', 'hf-mirror', 'hf-nvme'), default='drive')
+    p.add_argument('--hf-repo-id')
+    p.add_argument('--durable-every', type=int, default=50)
+    p.add_argument('--account-alias')
+    p.add_argument('--worker-id')
+    p.add_argument('--warranty-end')
     p.add_argument('--max-wall-hours', type=float, default=22.5)
     p.add_argument('--wall-reserve-minutes', type=float, default=30.)
     p.add_argument('--resume', action='store_true')
@@ -375,7 +420,7 @@ def parser():
     return p
 
 
-def main(argv=None):
+def main(argv=None, *, worker=None, store=None):
     args = parser().parse_args(argv)
     from functools import partial
     from w2s.latent_opd.colab_train import Session, train
@@ -387,7 +432,34 @@ def main(argv=None):
     root, work = args.drive_dir.resolve(), args.work.resolve()/args.model
     if work == root or work in root.parents or root in work.parents:
         raise ValueError('NVMe work and Drive publication must be separate')
+    if args.storage_backend == 'hf-nvme':
+        content = Path('/content').resolve()
+        os.environ.update(HF_HOME='/content/hf_cache', HF_XET_CACHE='/content/hf_cache/xet', TMPDIR='/content')
+        for path in (root, work, args.local_cache.resolve()):
+            if content not in path.parents or content/'drive' in (path, *path.parents):
+                raise ValueError('hf-nvme requires local /content paths, never Drive')
     work.mkdir(parents=True, exist_ok=True)
+    backend = None
+    if worker:
+        session.operator_reason = worker.reason
+        session.argv = ['python', 'scripts/w2s_colab_bootstrap.py']
+    if args.warranty_end:
+        from colab_hub.models import timestamp
+        session.warranty_end = timestamp(args.warranty_end).timestamp()
+    if args.storage_backend != 'drive':
+        from colab_hub.adapters.w2s_latent_opd import build_backend, hydrate
+        if not args.hf_repo_id:
+            raise ValueError('--hf-repo-id is required for HF persistence')
+        backend = build_backend(args.storage_backend, root=root, hf_repo_id=args.hf_repo_id,
+                                worker=worker, store=store, scratch=work)
+        if not worker:
+            backend.manual_worker_id = args.worker_id or backend.manual_worker_id
+            backend.manual_state.update(account_alias=args.account_alias, run_id=root.name, command=args.command,
+                                        arm=args.arm, task=args.task, shard=args.shard)
+            managed = backend.hf.state(backend.hf.head()) or {}
+            if any(t['run_id'] == root.name for t in managed.get('tasks', {}).values()):
+                raise ValueError('managed runs require the automatic queue bootstrap')
+        hydrate(backend, args)
     revisions = {k: MODEL_REVS[k] for k in (args.model, 'r1_15', 'justrl')}
     code = fingerprint('colab-source', {p.name: rd.sha(p) for p in [Path(__file__),
                        *(REPO/'w2s/latent_opd').glob('*.py')]})
@@ -399,20 +471,30 @@ def main(argv=None):
     if args.command != 'prepare' and not rd.verified(root, 'data'):
         raise ValueError('prepare shared inputs first')
     if args.command == 'report':
-        return report(root, args.extra_pair_dir, args.steps)
+        result = report(root, args.extra_pair_dir, args.steps)
+        if backend:
+            backend.publish(root/'reports'/str(args.steps), kind='report')
+        return result
     paths = _paths(args)
     if args.command == 'prepare':
-        return prepare(root, work, args, paths, identity)
-    os.environ.update(ev.build_worker_env(work, args.command))
+        result = prepare(root, work, args, paths, identity)
+        if backend:
+            for path in (root/'run.json', root/'inputs', root/'receipts/data.json'):
+                backend.publish(path, kind='inputs')
+        return result
+    env = ev.build_worker_env(work, args.command)
+    if backend:
+        env.pop('HF_HUB_OFFLINE', None)  # only rollout subprocesses are offline
+    os.environ.update(env)
     if args.command == 'wave0':
-        return wave0(root, work, paths, args.model)
+        return wave0(root, work, paths, args.model, backend)
     if args.command == 'eval':
         def engine(manifest):
             snap = None if args.task == 'S0.4.eval' else root/'exports'/manifest.weights
             version = read_json(snap/'manifest.json')['identity'] if snap else None
             return _engine(paths, args.model, evaluation=True, eager=args.enforce_eager,
                            snapshot=snap, identity=version)
-        return evaluate(root, args.task, args.shard, session, engine)
+        return evaluate(root, args.task, args.shard, session, engine, backend)
     smoke = args.command == 'smoke'
     if smoke:
         from w2s.latent_opd.colab_train import copy_verified
@@ -423,11 +505,19 @@ def main(argv=None):
     return train(root, work, 'L0' if smoke else args.arm, _models(args.model, paths),
                  partial(sample, work, paths, args.model), session, steps=2 if smoke else args.steps,
                  resume=args.resume, model_id=revisions, code_sha=code, save_every=args.save_every,
-                 save_minutes=args.save_every_minutes, smoke=smoke)
+                 save_minutes=args.save_every_minutes, smoke=smoke, storage_backend=backend,
+                 durable_every=args.durable_every, account_alias=args.account_alias, worker_id=args.worker_id,
+                 warranty_end=args.warranty_end)
 
 
 if __name__ == '__main__':
     if sys.argv[1:2] == ['_sample']:
         _sample_child(Path(sys.argv[2]))
     else:
-        main()
+        try:
+            main()
+        except Exception as exc:
+            if not (os.environ.get('HF_TOKEN') or os.environ.get('GH_TOKEN')):
+                raise
+            from colab_hub.models import redact
+            raise SystemExit(redact(f'{type(exc).__name__}: {exc}')) from None

@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "colab-hub"
+version = "0.1.0"
+description = "HF-only multi-account Colab experiment control plane"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+hf = ["huggingface_hub>=0.36,<1"]
+
+[project.scripts]
+colab-hub = "colab_hub.cli:main"
+
+[tool.setuptools]
+packages = ["colab_hub", "colab_hub.adapters"]
+package-dir = {colab_hub = "."}

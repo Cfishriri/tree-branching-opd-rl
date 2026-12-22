@@ -27,6 +27,7 @@ WHITELIST = (
     "colab",
     "reports",
     "monitor",
+    "colab_hub",
 )
 FORBIDDEN_SUFFIXES = (
     ".clixml",
@@ -45,6 +46,7 @@ FORBIDDEN_NAMES = ("servers.json", ".env", "id_rsa", "id_ed25519")
 SECRET_PATTERNS = (
     ("private_key", re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")),
     ("github_token", re.compile(r"\b(?:ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b")),
+    ("huggingface_token", re.compile(r"\bhf_[A-Za-z0-9]{20,}\b")),
     ("api_key", re.compile(r"\bsk-[A-Za-z0-9]{20,}\b")),
     ("inline_password", re.compile(r"""(?i)\bpassword\s*[:=]\s*['"][^'"\s]{8,}['"]""")),
     ("seetacloud_secret", re.compile(r"9vq8rWm1w6wV7m8")),
