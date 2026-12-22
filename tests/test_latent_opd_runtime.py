@@ -382,3 +382,52 @@ def test_defer_s0_eval_waits_for_arms(tmp_path):
         for _ in range(4):
             q.tick()
         assert not q.parked
+
+
+def test_single_gpu_4b_scheduling_and_cpu_adamw_train(tmp_path):
+    root, doc = document(tmp_path)
+    doc['runtime']['single_gpu_4b'] = True
+    doc['runtime']['disk_gib'] = 145
+    publish_file(root/'frozen.json', doc)
+    obs = Observer()
+    with leases.try_lock(root/'supervisor.lock') as lock:
+        q = sup.Supervisor(doc, CARDS, obs, lock, spawn=Process)
+        q.done.update({'cal4', 'plan4'})
+        q.tick()
+        q.tick()
+        assert set(q.active) == {'D0'} and len(q.active['D0'].cards) == 1
+        obs.available = 2
+        q.tick()
+        q.tick()
+        assert set(q.active) == {'D0', 'scale4'} and len(q.active['scale4'].cards) == 1
+        complete(q, 'scale4')
+        q.tick()
+        q.tick()
+        assert set(q.active) == {'D0', 'S0.4.eval'}
+        (root/'STOP').touch()
+        for k in list(q.active):
+            complete(q, k, stopped=True)
+        for _ in range(4):
+            q.tick()
+        assert not q.parked
+
+    r2, _ = inputs(tmp_path/'train_case')
+    with torch.random.fork_rng(devices=[]):
+        torch.random.default_generator.manual_seed(747)
+        actor = student.tiny_qwen('qwen3', vocab_size=260)
+        teacher = [fs.wrap_model(student.tiny_qwen('qwen2', vocab_size=260).eval().requires_grad_(False))
+                   for _ in range(2)]
+    models = workers.Models(fs.wrap_model(deepcopy(actor), checkpointing=True),
+                            fs.wrap_model(student.clone_frozen_reference(actor)), *teacher, tiny(), tiny(True))
+    fixed = fake_answer(workers.requests(read_json(r2/'inputs/calibration.json'), 0, P, calibration=True))
+    publish_file(r2/'cal4.json', fixed)
+    rd.receipt(r2, 'cal4', [r2/'cal4.json'])
+    workers.wave_plan(r2, models, fixed, P)
+    def sample(snapshot, version, wanted, group):
+        pe.load_fused(actor.config, pe.read_snapshot(snapshot, actor.config, version))
+        return fake_answer(wanted)
+    assert workers.train(r2, 'D0', models, sample, protocol=P, steps=2, exports=(2,), save_every=1,
+                         code_sha='fixture', scratch=r2/'scratch',
+                         model_id={'qwen4': 'rev', 'justrl': 'rev', 'r1_15': 'rev'}, cpu_adamw=True)
+    assert rd.verified(r2, 'D0') and rd.verified(r2, 'D0@2')
+    assert not torch.equal(actor.lm_head.weight, models.actor.lm_head.weight)

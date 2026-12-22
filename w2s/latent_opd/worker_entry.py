@@ -113,11 +113,14 @@ def _inference(job, root, cfg, protocol):
     model = cfg['models']['qwen4']
     cap = protocol.eval_cap if evaluation else protocol.response_cap
     context = 36864 if evaluation else 3072
-    params = {} if evaluation else dict(kv_cache_memory_bytes=14*2**30, enforce_eager=True)
+    offloaded_rollout = (task == 'rollout' and bool(cfg.get('single_gpu_4b', False)))
+    params = ({} if evaluation else dict(enforce_eager=True) if offloaded_rollout
+              else dict(kv_cache_memory_bytes=14*2**30, enforce_eager=True))
     llm = vllm.LLM(model=model, dtype='bfloat16', tensor_parallel_size=1, generation_config='vllm',
-                   enable_prefix_caching=False, max_model_len=context, max_num_seqs=128 if evaluation else 32,
+                   enable_prefix_caching=False, max_model_len=context,
+                   max_num_seqs=128 if evaluation else (64 if offloaded_rollout else 32),
                    max_num_batched_tokens=4096, enable_chunked_prefill=True, trust_remote_code=False,
-                   gpu_memory_utilization=.88 if evaluation else .40, **params)
+                   gpu_memory_utilization=.88 if evaluation else (.75 if offloaded_rollout else .40), **params)
     if task != 'rollout':
         _loaded(job)
     if task == 'rollout' or evaluation and task != 'S0.4.eval':
@@ -208,9 +211,12 @@ def _rollout(job, cfg, snapshot, version, wanted, group):
 def _training(job, root, cfg, protocol):
     import torch
     from transformers import AutoModelForCausalLM
-    from . import workers, fsdp_step as fs
+    from . import workers, fsdp_step as fs, student
     group = workers.Group(job['rank'], job['world'])
     task = job['task']
+    single_gpu = bool(cfg.get('single_gpu_4b', False))
+    if single_gpu and group.world != 1:
+        raise ValueError('single_gpu_4b requires single-rank execution')
     torch.cuda.set_device(0)
 
     def load(key, trainable=False):
@@ -228,7 +234,14 @@ def _training(job, root, cfg, protocol):
             init_method=(Path(job['attempt'])/'rendezvous').as_uri(), timeout=timedelta(minutes=40))
         mesh = torch.distributed.device_mesh.init_device_mesh('cuda', (group.world,))
     try:
-        actor = reference if task == 'plan4' else fs.wrap_model(load('qwen4', True), mesh=mesh, checkpointing=True)
+        if task == 'plan4':
+            actor = reference
+        elif single_gpu:
+            hf = load('qwen4', True)
+            hf.gradient_checkpointing_enable(gradient_checkpointing_kwargs={'use_reentrant': False})
+            actor = student.ControlledModel(hf, bf16_autocast=True).to('cuda:0')
+        else:
+            actor = fs.wrap_model(load('qwen4', True), mesh=mesh, checkpointing=True)
         models = workers.Models(actor, reference, fs.wrap_model(load('justrl')), fs.wrap_model(load('r1_15')),
                                 *_spaces(cfg))
         if task == 'plan4':
@@ -239,7 +252,8 @@ def _training(job, root, cfg, protocol):
         else:
             from functools import partial
             workers.train(root, task, models, partial(_rollout, job, cfg), protocol=protocol, group=group,
-                          scratch=job['scratch'], code_sha=cfg['code_sha'], model_id=cfg['model_revisions'])
+                          scratch=job['scratch'], code_sha=cfg['code_sha'], model_id=cfg['model_revisions'],
+                          cpu_adamw=single_gpu)
         group.sync()
         return models
     finally:

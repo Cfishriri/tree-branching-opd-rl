@@ -215,11 +215,14 @@ def _save(root, arm, models, optimizer, controller, progress, group):
     group.sync()
 
 
-def _export(root, arm, model, version, group):
+def _export(root, arm, model, version, group, optimizer=None):
     key = f'{arm}@{version.step}'
     out = root/'exports'/key
     if not group.agreed(out.exists(), next(model.parameters()).device):
-        pe.publish(out, model, version, writer=not group.rank)
+        if optimizer is not None:
+            optimizer.publish_snapshot(out, model, version)
+        else:
+            pe.publish(out, model, version, writer=not group.rank)
     group.sync()
     if not group.rank:
         for _ in pe.checked_stream(model.config, pe.read_snapshot(out, model.config, version)):
@@ -229,7 +232,8 @@ def _export(root, arm, model, version, group):
 
 
 def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=Group(),
-          exports=EXPORTS, save_every=10, code_sha, model_id, scratch, after_commit=None):
+          exports=EXPORTS, save_every=10, code_sha, model_id, scratch, after_commit=None,
+          cpu_adamw=False):
     """All ranks participate in exports and audits; rollout returns this arm's global ordered rows."""
     if arm not in ARMS or not verified(root, 'plan4'):
         raise ValueError('unknown arm or missing frozen plan')
@@ -249,7 +253,14 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
     arm_id = fingerprint('train', [science, arm, PAIR_SEEDS[0], steps, plan_doc['plan'], scale, order])
     path = root/arm/'checkpoints'
     device = next(models.actor.parameters()).device
-    opt, controller = fs.optimizer_for(models.actor, lr=protocol.lr), objective.KLController()
+    if cpu_adamw:
+        if group.world != 1:
+            raise ValueError('cpu_adamw requires single-rank execution')
+        from .cpu_adamw import CPUAdamW, offload_to_cpu, reload_to_device
+        opt = CPUAdamW(models.actor.parameters(), lr=protocol.lr)
+    else:
+        opt = fs.optimizer_for(models.actor, lr=protocol.lr)
+    controller = objective.KLController()
     progress = cp.Progress(0, 0, 0., 0, dict(seed=PAIR_SEEDS[0]), plan, scale, science, arm_id,
                            fingerprint('env', [str(torch.__version__), group.world, device.type]), code_sha,
                            None, (group.world,), data_id, fingerprint('models', model_id), {'first': []})
@@ -263,7 +274,7 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
         return pe.Version(arm, PAIR_SEEDS[0], step, arm_id)
 
     if progress.step in exports and not verified(root, f'{arm}@{progress.step}'):
-        _export(root, arm, models.actor, version(progress.step), group)
+        _export(root, arm, models.actor, version(progress.step), group, opt if cpu_adamw else None)
     committed = progress.step
     for i in range(progress.step, steps):
         if group.agreed((root/'STOP').exists(), device):
@@ -277,7 +288,11 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
         wanted = requests(order[progress.cursor:progress.cursor+protocol.prompts], i, protocol)
         # Shared tmpfs, unique per attempt. Never keep a per-step disk copy.
         snap = Path(scratch)/f'policy-{i}'
-        pe.publish(snap, models.actor, version(i), writer=not group.rank)
+        if cpu_adamw:
+            opt.publish_snapshot(snap, models.actor, version(i))
+            offload_to_cpu(*models.args[:4])
+        else:
+            pe.publish(snap, models.actor, version(i), writer=not group.rank)
         group.sync()
         exported = time.monotonic()
         online = rollout(snap, version(i), wanted, group)
@@ -286,6 +301,8 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
         if not group.rank:
             pe.retire_transient(snap, version(i))
         group.sync()
+        if cpu_adamw:
+            reload_to_device(*models.args[:4], device=device)
         sampled = time.monotonic()
         if i == 0 and i in protocol.dynamic_ot_steps:
             _audit(root, models, arm, i, fixed, online, plan, protocol, group)
@@ -310,7 +327,7 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
             _save(root, arm, models, opt, controller, progress, group)
             committed = step
         if step in exports:
-            _export(root, arm, models.actor, version(step), group)
+            _export(root, arm, models.actor, version(step), group, opt if cpu_adamw else None)
         if not group.rank:
             eta = estimate(first, steps_left=steps-step, train_gpus=group.world, eval_tokens=0,
                            eval_tokens_per_second=1) if len(first) == 5 else None
