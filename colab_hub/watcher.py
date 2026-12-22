@@ -12,6 +12,9 @@ from .ledger import _lock as file_lock
 from .models import utc_now, validate_id
 
 DEFAULT_GPUS = ("A100", "L4")
+# Two attempts per round, with the A100 RAM choice alternating on each visit.
+GPU_ROTATION = ((DEFAULT_GPUS, False), (("H100", "G4"), False),
+                (DEFAULT_GPUS, True), (("H100", "G4"), False))
 TEMPORARY = (502, 503, 504)
 
 
@@ -35,15 +38,20 @@ class GPUWatcherManager:
         with self._lock:
             self._states[alias].update(changes, updated_at=utc_now())
 
-    def start(self, alias, gpus=None, interval_minutes=12, max_rounds=1, session_name=None, high_mem=None):
-        return self._start(alias, gpus, interval_minutes, max_rounds, session_name, high_mem, background=True)
+    def start(self, alias, gpus=None, interval_minutes=12, max_rounds=1, session_name=None, high_mem=None, rotate_gpus=False):
+        if type(rotate_gpus) is not bool or (rotate_gpus and (gpus is not None or high_mem is not None)):
+            raise ValueError("GPU rotation has its own models and memory settings")
+        if rotate_gpus:
+            gpus, high_mem = GPU_ROTATION[0]
+        return self._start(alias, gpus, interval_minutes, max_rounds, session_name, high_mem,
+                           background=True, rotate_gpus=rotate_gpus)
 
     def acquire(self, alias, *, gpus=None, session_name=None, high_mem=None):
         """One foreground round. Never return success based only on `colab new` stdout."""
         row = self._start(alias, gpus, 12, 1, session_name, high_mem, background=False)
         return dict(row, ok=row["status"] == "allocated")
 
-    def _start(self, alias, gpus, interval_minutes, max_rounds, session_name, high_mem, *, background):
+    def _start(self, alias, gpus, interval_minutes, max_rounds, session_name, high_mem, *, background, rotate_gpus=False):
         validate_id(alias, "account alias")
         session_name = validate_id(session_name or f"hub_{alias}", "session")
         if high_mem is None:
@@ -60,7 +68,7 @@ class GPUWatcherManager:
         row = dict(alias=alias, status="starting", round=0, max_rounds=max_rounds, gpus=tuple(gpus),
                    interval_minutes=interval_minutes, session_name=session_name, current_gpu=None, current_shape=None,
                    last_result=None, next_attempt_at=None, updated_at=utc_now(), high_mem=high_mem,
-                   attempts=[], allocation_source=None)
+                   attempts=[], allocation_source=None, rotate_gpus=rotate_gpus)
         with self._lock:
             if alias in self._running:
                 raise ValueError("watcher already running")
@@ -178,8 +186,10 @@ class GPUWatcherManager:
             account = self.ledger.get_account(alias)
             if account.status != "active":
                 break
+            if opts["rotate_gpus"]:
+                opts["gpus"], opts["high_mem"] = GPU_ROTATION[(n-1) % len(GPU_ROTATION)]
             self._update(alias, status="checking", round=n, current_gpu=None, next_attempt_at=None,
-                         last_result=None, attempts=[])
+                         last_result=None, attempts=[], gpus=opts["gpus"], high_mem=opts["high_mem"])
             online = colab_cli.sessions(account=account, runner=self.runner)
             if online:
                 return self._allocated(alias, online, "existing", opts["session_name"])

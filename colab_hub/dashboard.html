@@ -34,7 +34,7 @@ table{width:100%;text-align:left;border-spacing:0;table-layout:fixed}th,td{paddi
 <section id="capacity"><div class="row"><h2>等卡监控</h2><span class="dim" id="cadenceHint" aria-live="polite">默认只试一轮</span></div>
 <div class="panel"><div class="tools pad">
 <label>等卡账号<select id="watchAlias"></select></label><label>申请顺序<select id="gpuOrder">
-<option value="A100-high,L4">A100 高内存 → L4</option><option value="A100-high,L4,T4">A100 高内存 → L4 → T4</option>
+<option value="A100-high,L4">A100 高内存 → L4</option><option value="rotate">四卡轮换 · 每轮两种</option><option value="A100-high,L4,T4">A100 高内存 → L4 → T4</option>
 <option value="H100,G4,A100">H100 → G4 → A100</option><option>H100</option><option>G4</option><option value="A100">A100 · 标准</option><option value="A100-high">A100 · High-RAM</option><option>L4</option><option>T4</option></select></label>
 <label>轮数（0 不限）<input id="roundLimit" type="number" min="0" value="1" required></label>
 <label>间隔（分钟）<input id="minutes" type="number" min="3" max="1440" value="12" required disabled></label>
@@ -152,7 +152,7 @@ async function watchStatus(){
   const hints=Object.values(watches).map(w=>{
    if(w.status==='online_only')return `${w.alias}：只发现未绑定的会话或非 GPU 会话。为避免重复扣费，未再申请。`;
    if(w.status==='unconfirmed')return `${w.alias}：CLI 已返回就绪，但暂时无法核实卡型。可能已在扣费，请先点「刷新余额」，不要重复申请。`;
-   if(['exhausted','unavailable'].includes(w.status)&&w.attempts?.some(a=>a.result===503))return `${w.alias}：分配服务返回 503，已停止申请。`+(w.gpus.includes('T4')?'':'如果任务能用 16 GB 显存，可明确选择带 T4 的顺序。');
+   if(['exhausted','unavailable'].includes(w.status)&&w.attempts?.some(a=>a.result===503))return `${w.alias}：分配服务返回 503，已停止申请。`+(w.rotate_gpus||w.gpus.includes('T4')?'':'如果任务能用 16 GB 显存，可明确选择带 T4 的顺序。');
   }).filter(Boolean);
   $('allocationHint').textContent=hints.join('\n');$('allocationHint').hidden=!hints.length;
   $('watch').innerHTML=table(['账号 / 会话','等卡状态','轮次','当前卡型','本轮请求与耗时','下次尝试'],Object.values(watches).map(w=>[
@@ -273,11 +273,12 @@ document.addEventListener('click',e=>{
  if(action==='sync')return perform('cli/sync',{alias},'余额与在线会话已刷新。');
  if(action==='watch/start'){
   if(!$('roundLimit').reportValidity()||!$('minutes').reportValidity())return;
-  const choice=$('gpuOrder').value,high_mem=choice.startsWith('A100-high'),gpus=choice.replace('A100-high','A100').split(',');
+  const choice=$('gpuOrder').value;
+  const plan=choice==='rotate'?{rotate_gpus:true}:{high_mem:choice.startsWith('A100-high'),gpus:choice.replace('A100-high','A100').split(',')};
   const max_rounds=Number($('roundLimit').value),interval_minutes=max_rounds===1?12:Number($('minutes').value);
   const cadence=cadenceText();
-  const warning=gpus.includes('T4')?'T4 只有 16 GB 显存，请先确认任务能在这张卡上运行。':'';
-  if(confirm(`${alias}：按 ${$('gpuOrder').selectedOptions[0].textContent} 顺序申请，${cadence}。${warning}分配后可能立即扣费，确认开始？`))perform('cli/watch/start',{alias,gpus,high_mem,interval_minutes,max_rounds},'已开始蹲卡。');
+  const warning=plan.rotate_gpus?rotationHint:choice.includes('T4')?'T4 只有 16 GB 显存，请先确认任务能在这张卡上运行。':'';
+  if(confirm(`${alias}：按 ${$('gpuOrder').selectedOptions[0].textContent} 顺序申请，${cadence}。${warning}分配后可能立即扣费，确认开始？`))perform('cli/watch/start',{alias,...plan,interval_minutes,max_rounds},'已开始蹲卡。');
  }else if(action==='watch/stop')perform('cli/watch/stop',{alias},'已请求停止。正在处理的申请仍可能成功。');
  else if(action==='stop'){
   const session=group.querySelector('select').value;
@@ -302,8 +303,10 @@ $('roundLimit').oninput=$('minutes').oninput=()=>{
  $('minutes').disabled=$('roundLimit').valueAsNumber===1;
  $('cadenceHint').textContent=cadenceText();
 };
+const rotationHint='奇数轮 A100 → L4，偶数轮 H100 → G4。A100 从标准内存开始，之后交替使用高内存和标准内存。不申请 T4。';
 $('gpuOrder').onchange=()=>{
  const order=$('gpuOrder').value;
+ if(order==='rotate'){$('orderHint').textContent=rotationHint+'至少设 2 轮才能覆盖四种卡。';return}
  $('orderHint').textContent=order.includes('T4')?'已允许 T4（16 GB 显存），仅适合轻量任务。':order==='A100-high,L4'?'先申请 A100 High-RAM。若返回 503 且未发现在线会话，再试 L4。不申请 T4。':'';
 };
 $('gpuOrder').onchange();$('roundLimit').oninput();

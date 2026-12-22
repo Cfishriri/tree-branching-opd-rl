@@ -85,6 +85,7 @@ def _parser():
     cli.add_argument("--repo-zip")
     cli.add_argument("--task-id")
     cli.add_argument("--gpus", help="Ordered GPU list; omit for A100 High-RAM then L4. Include T4 only to opt in.")
+    cli.add_argument("--rotate-gpus", action="store_true", help="watch start: alternate A100/L4 and H100/G4 pairs; no T4")
     cli.add_argument("--interval-minutes", type=int, default=12, help="watch: 3–1440 minutes, randomized by ±5 minutes per wait")
     cli.add_argument("--max-rounds", type=int, default=1, help="watch: requested rounds (default 1; 0 = unlimited)")
     cli.add_argument("--port", type=int)
@@ -112,6 +113,8 @@ def _verify_local(path):
 
 def _cli(args, ledger):
     action, alias = args.action, args.alias
+    if args.rotate_gpus and (action != "watch" or args.watch_action != "start" or args.gpus or args.gpu or args.high_mem):
+        raise ValueError("--rotate-gpus is only for watch start without explicit GPUs or memory settings")
     if action in ("watch", "acquire"):
         if args.gpus is not None and args.gpu:
             raise ValueError("choose either --gpu or --gpus")
@@ -121,6 +124,8 @@ def _cli(args, ledger):
             raise ValueError("choose watch status or start/stop with --alias")
         payload = dict(alias=alias)
         if args.watch_action == "start":
+            if args.rotate_gpus:
+                payload["rotate_gpus"] = True
             payload.update(gpus=gpus, interval_minutes=args.interval_minutes,
                            max_rounds=args.max_rounds, session_name=args.session, high_mem=args.high_mem)
         return watch_request(args.watch_action, args.port, payload)
