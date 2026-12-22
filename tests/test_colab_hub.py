@@ -892,12 +892,12 @@ def test_watcher_cadence_retries_quota_and_allocation(tmp_path, monkeypatch):
         return {2:_result(stderr="HTTP 503",rc=1),4:_result(stderr="HTTP 412",rc=1),
                 7:_result("[colab] Session READY.")}[len(calls)]
     manager = watcher.GPUWatcherManager(ledger, runner=run)
-    for options in (dict(interval_minutes=2),dict(max_rounds=0),dict(gpus=["H100","H100"]),dict(gpus=["bad"])):
+    for options in (dict(interval_minutes=2),dict(max_rounds=-1),dict(max_rounds=False),dict(gpus=["H100","H100"]),dict(gpus=["bad"])):
         with pytest.raises(ValueError):
             manager.start("a", **options)
-    manager.start("a", gpus=["H100", "G4", "A100"], max_rounds=20, interval_minutes=3)
+    manager.start("a", gpus=["H100", "G4", "A100"], max_rounds=2000, interval_minutes=3)
     row = _wait_watch(manager,"a","allocated")
-    assert row["round"] == 2 and row["session_name"] == "hub_a" and waits == [180]
+    assert row["round"] == 2 and row["session_name"] == "hub_a" and len(waits) == 1 and 180 <= waits[0] <= 480
     assert [cmd[-1] for cmd in calls] == ["sessions","H100","sessions","G4","sessions","sessions","H100","sessions"]
     assert not any("--high-mem" in cmd for cmd in calls)
     assert ledger.get_account("a").cli_active_sessions[0]["hardware"] == "H100"
@@ -908,17 +908,18 @@ def test_watcher_cadence_retries_quota_and_allocation(tmp_path, monkeypatch):
     assert len(calls) == 1 and calls[0][-1] == "sessions"
 
 
-def test_watcher_stop_is_prompt_exclusive_and_bounded(tmp_path):
+def test_watcher_stop_is_prompt_exclusive_and_unlimited(tmp_path):
     from colab_hub.watcher import GPUWatcherManager
     ledger = Ledger(tmp_path)
     ledger.add_account(Account("a","white"))
     def capacity(cmd, **kwargs):
         return _result(EMPTY_SESSIONS) if "sessions" in cmd else _result(stderr="HTTP 503",rc=1)
     manager = GPUWatcherManager(ledger, runner=capacity)
-    manager.start("a", gpus=["L4"], max_rounds=20)
+    manager.start("a", gpus=["L4"], max_rounds=0)
     row = _wait_watch(manager,"a","waiting")
     assert row["last_result"] == 503 and row["current_gpu"] == "L4"
-    assert datetime.fromisoformat(row["next_attempt_at"]) > datetime.now(timezone.utc)+timedelta(minutes=11)
+    remaining = (datetime.fromisoformat(row["next_attempt_at"]) - datetime.now(timezone.utc)).total_seconds()
+    assert row['max_rounds'] == 0 and 418 <= remaining <= 1020
     with pytest.raises(ValueError,match="already"):
         manager.start("a")
     manager.stop("a")
@@ -978,6 +979,7 @@ def test_cli_sync_and_watch_api_security_and_ui(tmp_path, monkeypatch, capsys):
         status = request("/api/v1/status")
         assert status["accounts"][0]["cli_balance_cu"] == 2465 and len(status["warnings"]) == 2
         html = request("/")
+        assert 'id="roundLimit" type="number" min="0"' in html and '±5 分钟' in html
         assert all(x in html for x in ("等卡监控","开始蹲卡","停止蹲卡","刷新余额","CLI 余额","CU/h","在线会话","同步时间","503 分配服务暂不可用","412 分配条件受限","只试一轮","High-RAM"))
         base = "/api/v1/cli/"
         data = {"alias":"a"}
@@ -990,7 +992,8 @@ def test_cli_sync_and_watch_api_security_and_ui(tmp_path, monkeypatch, capsys):
         request(base+"launch",data,400)
         assert not manager.snapshot() and len(calls)==4
         assert request(base+"sync", data, Origin="http://"+host)["ok"]
-        assert request(base+"watch/start",data,Origin="http://"+host)["status"] == "starting"
+        started = request(base+"watch/start", {**data,"max_rounds":0,"interval_minutes":17}, Origin="http://"+host)
+        assert started["status"] == "starting" and started["max_rounds"] == 0 and started["interval_minutes"] == 17
         assert _wait_watch(manager,"a","allocated")["current_gpu"] == "H100"
         snapshot = request(base+"watch")
         assert snapshot["watchers"]["a"]["status"]=="allocated" and snapshot["warnings"]
@@ -1569,7 +1572,37 @@ def test_t4_is_opt_in_standard_memory_fallback(tmp_path):
     assert row['current_gpu'] == 'T4' and row['attempts'][-1]['high_mem'] is False
 
 
-def test_repeated_503_stops_even_if_many_rounds_requested(tmp_path, monkeypatch):
+def test_watch_rotation_covers_all_shapes_without_t4_or_extra_requests(tmp_path, monkeypatch, capsys):
+    from colab_hub import cli, watcher
+    ledger = Ledger(tmp_path)
+    ledger.add_account(Account('demo', 'white'))
+    requests, waits = [], []
+    class FastEvent(threading.Event):
+        def wait(self, seconds):
+            waits.append(seconds)
+            return self.is_set()
+    monkeypatch.setattr(watcher, 'Event', FastEvent)
+    def run(cmd, **kw):
+        if 'sessions' in cmd:
+            return _result(EMPTY_SESSIONS)
+        assert kw['env']['COLAB_CLI_ASSIGN_RETRIES'] == '0'
+        requests.append((cmd[cmd.index('--gpu')+1], '--high-mem' in cmd))
+        return _result(stderr='HTTP 503', rc=1)
+    manager = watcher.GPUWatcherManager(ledger, runner=run)
+    for bad in ({'gpus':['T4']}, {'high_mem':True}, {'rotate_gpus':1}):
+        with pytest.raises(ValueError):
+            manager.start('demo', **{'rotate_gpus':True, **bad})
+    monkeypatch.setattr(cli, 'watch_request', lambda verb, port, payload: manager.start(**payload))
+    args = ['--root',str(tmp_path),'cli','watch','start','--alias','demo','--rotate-gpus','--max-rounds','5','--json']
+    assert cli.main(args) == 0
+    assert json.loads(capsys.readouterr().out)['rotate_gpus'] is True
+    row = _wait_watch(manager, 'demo', 'exhausted')
+    assert row['round'] == 5 and len(waits) == 4
+    assert requests == [('A100',False),('L4',False), ('H100',False),('G4',False),
+                        ('A100',True),('L4',False), ('H100',False),('G4',False), ('A100',False),('L4',False)]
+
+
+def test_repeated_503_respects_requested_rounds_and_jitters_each_wait(tmp_path, monkeypatch):
     from colab_hub import watcher
     ledger = Ledger(tmp_path)
     ledger.add_account(Account('a', 'white'))
@@ -1579,14 +1612,19 @@ def test_repeated_503_stops_even_if_many_rounds_requested(tmp_path, monkeypatch)
             waits.append(seconds)
             return False
     monkeypatch.setattr(watcher, 'Event', FastEvent)
+    samples = iter([420, 1020, 729])
+    def sample(low, high):
+        assert (low, high) == (420, 1020)
+        return next(samples)
+    monkeypatch.setattr(watcher, 'randint', sample)
     def run(cmd, **kw):
         calls.append(cmd[-1])
         return _result(EMPTY_SESSIONS) if 'sessions' in cmd else _result(stderr='HTTP 503', rc=1)
     manager = watcher.GPUWatcherManager(ledger, runner=run)
-    manager.start('a', gpus=['A100', 'L4'], high_mem=True, max_rounds=20)
-    row = _wait_watch(manager, 'a', 'unavailable')
-    assert row['round'] == 2 and not row['next_attempt_at'] and waits == [720]
-    assert calls == ['sessions', '--high-mem', 'sessions', 'L4', 'sessions'] * 2
+    manager.start('a', gpus=['A100', 'L4'], high_mem=True, max_rounds=4)
+    row = _wait_watch(manager, 'a', 'exhausted')
+    assert row['round'] == 4 and not row['next_attempt_at'] and waits == [420, 1020, 729]
+    assert calls == ['sessions', '--high-mem', 'sessions', 'L4', 'sessions'] * 4
 
 
 def test_acquire_foreground_cli_returns_verified_session_without_server(tmp_path, monkeypatch, capsys):

@@ -85,8 +85,8 @@ def _parser():
     cli.add_argument("--repo-zip")
     cli.add_argument("--task-id")
     cli.add_argument("--gpus", help="Ordered GPU list; omit for A100 High-RAM then L4. Include T4 only to opt in.")
-    cli.add_argument("--interval-minutes", type=int, default=12)
-    cli.add_argument("--max-rounds", type=int, default=1)
+    cli.add_argument("--interval-minutes", type=int, default=12, help="watch: 3–1440 minutes, randomized by ±5 minutes per wait")
+    cli.add_argument("--max-rounds", type=int, default=1, help="watch: requested rounds (default 1; 0 = unlimited)")
     cli.add_argument("--port", type=int)
     return parser
 

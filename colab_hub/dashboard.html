@@ -31,18 +31,18 @@ table{width:100%;text-align:left;border-spacing:0;table-layout:fixed}th,td{paddi
 <label>余额备注（选填）<input name="balance_note" maxlength="300" placeholder="仅填写非敏感备注"></label>
 <button class="primary">保存账号</button><span class="wide help">新号保存后点「授权登录」。代理只填地址和端口，不要填写密码。黑号始终使用临时磁盘。</span>
 </form></details><div id="accounts" class="panel"><div class="empty">正在读取账号…</div></div></section>
-<section id="capacity"><div class="row"><h2>等卡监控</h2><span class="dim">默认只试一轮，核实卡型后停止</span></div>
+<section id="capacity"><div class="row"><h2>等卡监控</h2><span class="dim" id="cadenceHint" aria-live="polite">默认只试一轮</span></div>
 <div class="panel"><div class="tools pad">
 <label>等卡账号<select id="watchAlias"></select></label><label>申请顺序<select id="gpuOrder">
 <option value="A100-high,L4">A100 高内存 → L4</option><option value="A100-high,L4,T4">A100 高内存 → L4 → T4</option>
 <option value="H100,G4,A100">H100 → G4 → A100</option><option>H100</option><option>G4</option><option value="A100">A100 · 标准</option><option value="A100-high">A100 · High-RAM</option><option>L4</option><option>T4</option></select></label>
-<label>轮数<select id="roundLimit"><option value="1">只试一轮</option><option value="2">最多 2 轮</option></select></label>
+<label>轮数（0 不限）<input id="roundLimit" type="number" min="0" value="1" required></label>
 <label>间隔（分钟）<input id="minutes" type="number" min="3" max="1440" value="12" required disabled></label>
 <button data-action="watch/start" class="primary">开始蹲卡</button><button data-action="watch/stop">停止蹲卡</button><button data-action="sync">刷新余额</button></div>
 <div id="watch"></div></div>
 <div id="allocationHint" class="notice" hidden></div>
 <p id="orderHint" class="help"></p>
-<p class="help">每轮每种卡只申请一次，换卡前核对在线会话。分配成功可能立即扣费，不会自动跑任务。停止蹲卡不会释放会话。</p></section>
+<p class="help">每轮每种卡只申请一次，换卡前核对在线会话。轮间等待随机浮动 ±5 分钟，最短 3 分钟。分配成功可能立即扣费，不会自动跑任务。停止蹲卡不会释放会话。</p></section>
 <section id="queue"><div class="row"><h2>任务队列</h2><span class="dim" id="taskSummary">新增任务默认未授权</span></div>
 <div class="panel"><div class="preset"><h3>Stage 1a</h3><p class="help">准备数据 → Wave 0 → D0 100 步 → L0 100 步 → S0 分片评测。只创建计划，不会启动实验。</p></div>
 <form class="tools" id="presetForm">
@@ -156,7 +156,7 @@ async function watchStatus(){
   }).filter(Boolean);
   $('allocationHint').textContent=hints.join('\n');$('allocationHint').hidden=!hints.length;
   $('watch').innerHTML=table(['账号 / 会话','等卡状态','轮次','当前卡型','本轮请求与耗时','下次尝试'],Object.values(watches).map(w=>[
-   `${esc(w.alias)}<small>${esc(w.session_name)}</small>`, badge(w.status),`${w.round} / ${w.max_rounds}`,`${esc(w.current_gpu)}${w.current_shape?`<small>${esc(w.current_shape)}</small>`:''}`,watchResult(w),w.next_attempt_at?`${bj(w.next_attempt_at)}<small>${timer(w.next_attempt_at)}</small>`:'—']),'尚未开始蹲卡。选好账号和卡型后，点击「开始蹲卡」。');
+   `${esc(w.alias)}<small>${esc(w.session_name)}</small>`, badge(w.status),`${w.round} / ${w.max_rounds===0?'不限':w.max_rounds}`,`${esc(w.current_gpu)}${w.current_shape?`<small>${esc(w.current_shape)}</small>`:''}`,watchResult(w),w.next_attempt_at?`${bj(w.next_attempt_at)}<small>${timer(w.next_attempt_at)}</small>`:'—']),'尚未开始蹲卡。选好账号和卡型后，点击「开始蹲卡」。');
   watchButtons();tick();if(allocated)load();
  }catch{$('watch').textContent='暂时读不到等卡状态，请检查本地服务。'}
 }
@@ -272,10 +272,10 @@ document.addEventListener('click',e=>{
  });
  if(action==='sync')return perform('cli/sync',{alias},'余额与在线会话已刷新。');
  if(action==='watch/start'){
-  if(!$('minutes').reportValidity())return;
+  if(!$('roundLimit').reportValidity()||!$('minutes').reportValidity())return;
   const choice=$('gpuOrder').value,high_mem=choice.startsWith('A100-high'),gpus=choice.replace('A100-high','A100').split(',');
   const max_rounds=Number($('roundLimit').value),interval_minutes=max_rounds===1?12:Number($('minutes').value);
-  const cadence=max_rounds===1?'只试一轮':`每轮结束后等待 ${interval_minutes} 分钟，最多 ${max_rounds} 轮`;
+  const cadence=cadenceText();
   const warning=gpus.includes('T4')?'T4 只有 16 GB 显存，请先确认任务能在这张卡上运行。':'';
   if(confirm(`${alias}：按 ${$('gpuOrder').selectedOptions[0].textContent} 顺序申请，${cadence}。${warning}分配后可能立即扣费，确认开始？`))perform('cli/watch/start',{alias,gpus,high_mem,interval_minutes,max_rounds},'已开始蹲卡。');
  }else if(action==='watch/stop')perform('cli/watch/stop',{alias},'已请求停止。正在处理的申请仍可能成功。');
@@ -292,12 +292,21 @@ document.addEventListener('click',e=>{
  }
 });
 $('alias').onchange=renderTasks;$('watchAlias').onchange=watchButtons;
-$('roundLimit').onchange=()=>{$('minutes').disabled=$('roundLimit').value==='1'};
+function cadenceText(){
+ const rounds=$('roundLimit').valueAsNumber,minutes=$('minutes').valueAsNumber;
+ if(rounds===1)return '只试一轮';
+ if(!$('roundLimit').validity.valid||!$('minutes').validity.valid)return '轮数填非负整数，间隔填 3–1440 分钟';
+ return `${rounds===0?'不限轮数':`最多 ${rounds} 轮`}，每轮结束后随机等待 ${Math.max(3,minutes-5)}–${Math.min(1440,minutes+5)} 分钟`;
+}
+$('roundLimit').oninput=$('minutes').oninput=()=>{
+ $('minutes').disabled=$('roundLimit').valueAsNumber===1;
+ $('cadenceHint').textContent=cadenceText();
+};
 $('gpuOrder').onchange=()=>{
  const order=$('gpuOrder').value;
  $('orderHint').textContent=order.includes('T4')?'已允许 T4（16 GB 显存），仅适合轻量任务。':order==='A100-high,L4'?'先申请 A100 High-RAM。若返回 503 且未发现在线会话，再试 L4。不申请 T4。':'';
 };
-$('gpuOrder').onchange();$('roundLimit').onchange();
+$('gpuOrder').onchange();$('roundLimit').oninput();
 $('refresh').onclick=()=>{load();watchStatus()};accountForm.onchange();taskForm.onchange();
 load();watchStatus();tick();setInterval(tick,1000);setInterval(watchStatus,5000);setInterval(load,30000);
 setInterval(()=>{if(Object.values(state?.launches||{}).some(x=>x.status==='launching'))load()},6000);

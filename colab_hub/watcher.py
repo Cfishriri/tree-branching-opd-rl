@@ -1,7 +1,9 @@
-"""A bounded GPU request shared by the local dashboard and standalone CLI."""
+"""GPU requests shared by the local dashboard and standalone CLI."""
 from datetime import datetime, timedelta, timezone
 from http.client import HTTPConnection
+from itertools import count
 import json
+from random import randint
 from threading import Event, Lock, Thread
 from time import monotonic
 
@@ -50,8 +52,8 @@ class GPUWatcherManager:
             gpus = DEFAULT_GPUS
         if (type(high_mem) is not bool or not isinstance(gpus, (list, tuple)) or not gpus or any(g not in colab_cli.GPUS for g in gpus)
                 or len(set(gpus)) != len(gpus) or type(interval_minutes) is not int or not 3 <= interval_minutes <= 1440
-                or type(max_rounds) is not int or not 1 <= max_rounds <= 1000):
-            raise ValueError("invalid GPU order, interval (3–1440 minutes) or round limit (1–1000)")
+                or type(max_rounds) is not int or max_rounds < 0):
+            raise ValueError("invalid GPU order, interval (3–1440 minutes) or round count (0 = unlimited)")
         if self.ledger.get_account(alias).status != "active":
             raise ValueError("inactive account")
         stop = Event()
@@ -170,8 +172,7 @@ class GPUWatcherManager:
                 del self._running[alias]
 
     def _watch(self, alias, stop, opts):
-        failed_rounds = 0
-        for n in range(1, opts["max_rounds"] + 1):
+        for n in count(1):
             if stop.is_set():
                 break
             account = self.ledger.get_account(alias)
@@ -193,12 +194,10 @@ class GPUWatcherManager:
                     break
             if stop.is_set():
                 break
-            failed_rounds = failed_rounds + 1 if all(a["result"] in TEMPORARY for a in attempts) else 0
-            if failed_rounds >= 2:
-                return self._update(alias, status="unavailable", current_gpu=None, next_attempt_at=None)
-            if n == opts["max_rounds"]:
+            if opts["max_rounds"] and n >= opts["max_rounds"]:
                 return self._update(alias, status="exhausted", current_gpu=None)
-            delay = timedelta(minutes=opts["interval_minutes"])
+            minutes = opts["interval_minutes"]
+            delay = timedelta(seconds=randint(max(3, minutes-5)*60, min(1440, minutes+5)*60))
             self._update(alias, status="waiting", next_attempt_at=(datetime.now(timezone.utc)+delay).isoformat())
             if stop.wait(delay.total_seconds()):
                 break
