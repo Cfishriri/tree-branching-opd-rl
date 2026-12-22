@@ -116,7 +116,14 @@ def check_staged(repo: Path, max_bytes: int) -> list[str]:
         if line.strip()
     ]
     diff_text = run_git(repo, "diff", "--cached", "--unified=0").stdout
-    return scan_paths_and_diff(repo, names, diff_text, max_bytes)
+    issues = scan_paths_and_diff(repo, names, diff_text, max_bytes)
+    guard_path = repo / "scripts" / "repo_guard.py"
+    if names and guard_path.is_file():
+        if str(guard_path.parent) not in sys.path:
+            sys.path.insert(0, str(guard_path.parent))
+        import repo_guard
+        issues.extend(repo_guard.check_files(repo, names))
+    return issues
 
 
 def check_unpushed_commits(repo: Path, remote: str, branch: str, max_bytes: int) -> list[str]:
