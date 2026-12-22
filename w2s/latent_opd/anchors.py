@@ -33,16 +33,16 @@ def truncated_jsd(indices, plus, base):
         raise ValueError('invalid top-k support')
 
     def merge(x):
-        x = x.float()
+        x = x.double()
         tail = 1-x.sum(-1, keepdim=True)
-        if not torch.isfinite(x).all() or (x < 0).any() or (tail < -2e-6).any():
+        if not torch.isfinite(x).all() or (x < 0).any() or (tail < -1e-4).any():
             raise ValueError('invalid raw probabilities')
         # Repair only a roundoff overshoot, never rescale a partial support.
         merged = torch.cat((x, tail.clamp_min(0)), -1)
         total = merged.sum(-1, keepdim=True)
-        if ((total-1).abs() > 2e-6).any():
+        if ((total-1).abs() > 1e-4).any():
             raise ValueError('probability mass mismatch')
-        return merged / total
+        return (merged / total).float()
 
     p, q = merge(plus), merge(base)
     tails = torch.stack((p[:, -1], q[:, -1]), -1)

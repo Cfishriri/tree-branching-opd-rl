@@ -22,7 +22,7 @@ class _ChunkedLogP(torch.autograd.Function):
     @staticmethod
     def forward(ctx, hidden, weight, actions, ranks, k, chunk):
         h = hidden if hidden.dtype == torch.float64 else hidden.float()
-        z = h.new_full((len(h), 1), -math.inf)
+        z = h.new_full((len(h), 1), -math.inf, dtype=torch.float64)
         best = h.new_empty((len(h), 0))
         ids = actions.new_empty(best.shape)
         if ranks is not None:
@@ -31,7 +31,7 @@ class _ChunkedLogP(torch.autograd.Function):
         for start in range(0, len(actions), chunk):
             rows = actions[start:start+chunk]
             logits = h @ weight.index_select(0, rows).to(h.dtype).T
-            z = torch.logaddexp(z, logits.logsumexp(1, keepdim=True))
+            z = torch.logaddexp(z, logits.double().logsumexp(1, keepdim=True))
             if ranks is None:
                 values, local = logits.topk(min(k, len(rows)), dim=1)
                 candidates = torch.cat((best, values), 1)
@@ -42,10 +42,11 @@ class _ChunkedLogP(torch.autograd.Function):
                 local = ranks-start
                 hit = (local >= 0) & (local < len(rows))
                 best = torch.where(hit, logits.gather(1, local.clamp(0, len(rows)-1)), best)
-        ctx.save_for_backward(hidden, weight, actions, ids, z)
+        z_out = z.to(h.dtype)
+        ctx.save_for_backward(hidden, weight, actions, ids, z_out)
         ctx.chunk = chunk
         ctx.mark_non_differentiable(ids)
-        return best-z, ids
+        return (best.double()-z).to(h.dtype), ids
 
     @staticmethod
     def backward(ctx, grad, _):
