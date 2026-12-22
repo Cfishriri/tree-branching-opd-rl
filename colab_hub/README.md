@@ -1,12 +1,32 @@
-# Colab Hub
+# Fishlab — Colab Fleet Hub
 
 Python 3.11+ multi-account control plane for operator-connected Colab sessions. The core has no training-framework dependency. The optional Stage 1a adapter lives in `adapters/w2s_latent_opd.py`; its training implementation remains in the host repository. To export, copy this directory (including `pyproject.toml`) and run `python -m pip install ".[hf]"` inside it. The installed command is `colab-hub`. Local-only ledger, API and dashboard also work without the HF extra.
 
-## Start here
+## Windows：双击启动
 
-1. Create a **private dataset or model repository** with an initialized `main` branch. Set `HF_REPO_ID=namespace/name` and `HF_REPO_TYPE=dataset` for a dataset, or `HF_REPO_TYPE=model` for a model. The `datasets/namespace/name` and `models/namespace/name` prefixes override the global `--hf-repo-type` option, which overrides the environment. An unqualified ID defaults to `model` for compatibility; the notebook selector defaults to `dataset`. The type changes only the experiment store, not model downloads. Inject a fine-grained write credential scoped to this repo as the runtime environment variable `HF_TOKEN` using your secret manager. Never enter its value in commands, task specs, notebook cells or source. Each worker needs the same repo ID and a runtime credential. Use only workers and operator identities you trust with repo write access: CAS handles cooperating clients, not malicious writers.
-2. Start the dashboard from the host repository: `python scripts/colab_hub.py server start`. Open `http://127.0.0.1:8765`. There is no tunnel or frontend build. The read-only GET routes expose `/api/v1/status`, `/accounts`, `/tasks`, `/leases`, `/workers`, `/progress`, `/events` (all under `/api/v1`), and `/api/v1/bootstrap/<task-id>?account=<alias>`. Refresh interval: 30 seconds; times shown in Beijing time.
-3. Use a second terminal with the same environment for mutations. `HF_REPO_ID` selects an authoritative shared ledger; without it the CLI is local-only, **not** a staging queue that will later be pushed. `--root` or `COLAB_HUB_ROOT` selects the local atomic JSON cache (default: `.colab_hub` in the user home). Credentials are neither arguments nor cached. An HF read failure never silently falls back to local claims.
+首次使用需要 Python 3.11+、本地 `hf,cli` 依赖和官方 `google-colab-cli`。从宿主仓库运行时，启动器优先使用项目的 `.venv`，否则使用 PATH 中的 Python。需要一个已初始化 `main` 的 **HF 私有 Dataset 或 Model 仓库**，以及仅对该仓库有写权限的凭据。
+
+1. 双击 `scripts/start_colab_hub.bat`。首次确认你自己的 `namespace/name` 和仓库类型，按隐藏提示输入 HF Token。后续双击自动打开 `http://127.0.0.1:8765`，保留启动窗口即可。若已通过环境注入凭据，不再弹出保存提示。旧版服务占用端口时，先关闭旧窗口。
+2. **账号台账 → 添加账号**。新号选 ADC，保存后点「授权登录」，在无痕窗口打开 Google 授权页，确认账号，把一次性授权码粘回本机面板并完成授权。10 分钟内有效，仅可交换一次。成功后自动刷新余额。已有官方 CLI 登录的首号可选 OAuth2；不挂载 Drive 的白号保留「纯 CLI 无 Drive」。
+3. **任务队列 → 一键生成 Stage 1a 实验队列**。默认新建 8 个待授权任务：准备数据 → Wave 0 → D0 100 步 → L0 100 步 → S0 四个并列评测分片。任务 ID 带实验 ID 前缀。再次生成会跳过已有项，不重置授权和进度；改变模型或分片布局请换实验 ID。单个任务可填前置任务 ID；未拆分的计划评测可拆 4 片。
+4. **授权放行**只对选定任务生效。先确认预算和账号，再选择在线 CLI 会话并确认「一键派发到 CLI 卡」，或为网页版 Colab 复制引导代码。派发在后台运行：`launching` 表示已提交，取得有效租约后显示 `running`，失败显示错误码。暂停、取消和退役会请求安全交接，不会替你关闭在线卡。过期租约可手动回收。
+5. **等卡监控**只在你明确确认后申请算力。成功分配即可扣费，不会自动启动任务。停止蹲卡不等于停卡；不用的会话请确认「停掉在线卡」，再刷新余额。`[?]` 会话未绑定名称，不能从面板派发或停止，请在官方界面核对。
+
+## Configuration and API
+
+```text
+colab-hub config set --hf-repo-id namespace/name --hf-repo-type dataset --save-token
+colab-hub config show --json
+colab-hub server start --open
+```
+
+`config set` stores only repository ID, type, loopback host and port in `~/.colab_hub/hub.local.json`. `--save-token` requires a human terminal and a supported OS Keyring. Credentials are read from `HF_TOKEN` first, then the OS vault (`colab-fleet-hub` / `hf_token`). `config show` reports only `token_configured` for the credential. Never include credentials in command arguments, notebook cells, forms, notes, task specs or source. Use only trusted workers and operator identities: CAS coordinates cooperating clients, not malicious writers.
+
+Explicit `--hf-repo-id` and `--hf-repo-type` override `HF_REPO_ID` and `HF_REPO_TYPE`. `datasets/namespace/name` and `models/namespace/name` select the type directly. An unqualified ID defaults to `model` for compatibility; the launcher and notebook suggest `dataset`. Only the default root reads saved connection preferences automatically or accesses the HF Keyring. An isolated `--root` or `COLAB_HUB_ROOT` still honors explicit arguments and environment variables. A missing repo means **local only**, not a queue that will later be pushed. Failed HF reads never fall back to local claims.
+
+The UI is one packaged HTML file, no tunnel or build step. All dates are shown in Beijing time. GET `/api/v1/status` includes the connection, accounts, tasks, leases, progress and asynchronous launches. Additional GETs under `/api/v1/`: `accounts`, `tasks`, `leases`, `workers`, `progress`, `events`, `bootstrap/<task-id>?account=<alias>`, `cli/watch`, `cli/launch`. Mutating routes require loopback Host, matching Origin, `Sec-Fetch-Site: same-origin` and JSON. Use the Agent CLI for automation. Do not proxy or expose this local operator API: browser origin checks do not authenticate other processes on this computer.
+
+## Agent CLI examples
 
 ```text
 colab-hub accounts add --alias white-01 --type white --json
@@ -41,7 +61,7 @@ Example files, one JSON object per file in the order above. Use a distinct run I
 
 ## Optional official Colab CLI bridge
 
-Install the official `google-colab-cli` executable separately (the bridge targets the 0.8.1 command/output format). Install the local extras with `python -m pip install ".[hf,cli]"` from the package directory. `colab` must be on PATH. Use only your authorized accounts, within Colab terms and quotas. No command solves challenges, simulates activity, rotates identities on failure, or starts training just because capacity appeared.
+Install the official `google-colab-cli` executable separately (the bridge targets the 0.8.1 command/output format). Install the local extras with `python -m pip install ".[hf,cli]"` from the package directory. The bridge uses `COLAB_CLI_BIN`, PATH or the local user bin directory. Use only your authorized accounts, within Colab terms and quotas. No command solves challenges, simulates activity, rotates identities on failure, or starts training just because capacity appeared.
 
 ```text
 colab-hub accounts add --alias first --type white --no-drive --json
@@ -58,7 +78,7 @@ colab-hub cli sync --json
 - Optional `--proxy-url http://127.0.0.1:30809` configures a single account's CLI process, not the parent shell or HF. Otherwise it inherits system routing. SOCKS requires support in the official CLI environment too. Do not put proxy credentials on the command line. For authenticated proxies, configure a masked URL with `<redacted>@` and inject the matching full URL only at runtime as `COLAB_HUB_PROXY_<alias>`. Keyring and shared network warnings are advisory.
 - `--no-drive` keeps a white account white, without a three-day warranty. The CLI always uses `/content/colab_hub_runs` and `hf-nvme`, never mounts Drive and never claims `drive_required` tasks. A notebook worker also falls back to NVMe if Drive is absent.
 
-**Billable operations require explicit commands.** Either provision once, or start a bounded watcher in the running local dashboard (default port 8765), not both:
+**Billable operations require explicit confirmation in the dashboard or a CLI command.** Either provision once, or start a bounded watcher in the running local dashboard (default port 8765), not both:
 
 ```text
 colab-hub cli provision --alias second --session worker --gpu H100 --json
@@ -69,9 +89,9 @@ colab-hub cli launch --alias second --session worker --task-id approved-id --rep
 colab-hub cli stop --alias second --session worker --json
 ```
 
-The dashboard owns one in-memory watcher per alias. Every round checks existing sessions (including `[?]` orphans) first, then tries the listed GPU types in order on capacity errors. A 412 ends the round; unknown failures stop the watcher. Minimum interval is 3 minutes, default 12, default 20 rounds. An existing or newly allocated session stops watching and may incur charges immediately. Stopping a watcher cancels future attempts, **not** an in-flight request or allocated session. Check `cli sessions` and explicitly `cli stop` unused sessions. Closing the dashboard stops its watchers. The only POST routes are same-origin loopback JSON `/api/v1/cli/watch/start`, `/api/v1/cli/watch/stop` and `/api/v1/cli/sync`; `GET /api/v1/cli/watch` returns status. There is no HTTP login, task authorization or launch endpoint.
+The dashboard owns one in-memory watcher per alias. Every round checks existing sessions (including `[?]` orphans) first, then tries the listed GPU types in order on capacity errors. A 412 ends the round; unknown failures stop the watcher. Minimum interval is 3 minutes, default 12, default 20 rounds. An existing or newly allocated session stops watching and may incur charges immediately. Stopping a watcher cancels future attempts, **not** an in-flight request or allocated session. Check `cli sessions` and explicitly `cli stop` unused sessions. Stopping the local server stops its watchers, not the allocated sessions. Closing a browser tab alone does not stop the server. Browser consent writes a new user-only `authorized_user` file (POSIX 0600, Windows current-user ACL), never the OAuth2 Keyring. No ADC contents, profile paths or authorization codes are published to HF.
 
-`cli launch` requires an eligible authorized shared task and checks again during worker CAS. It runs synchronously; use a separate terminal for status. Without `--repo-zip`, run from a host checkout containing the worker scripts. Standalone installations need a trusted host source ZIP. Only allowlisted Python sources are repacked for upload. The Python bridge also accepts trusted, credential-free HTTPS source ZIPs or Git URLs. Only send credentials to a trusted runtime and trusted source. The official CLI records `exec` source, including `--env`, and output in local history. Consequently the bridge sends **only non-secret flags and a one-use sealed ciphertext**; a key in the same remote kernel decrypts the HF token into the worker subprocess environment. It fails closed on a missing key and suppresses raw worker output. Monitor progress via the ledger. No plaintext token is passed to `colab`, or included in the bundle, dashboard or ledger.
+`cli launch` requires an eligible authorized shared task and checks again during worker CAS. The CLI command remains synchronous; the web button is asynchronous and only accepts an existing named session, account and task ID. Web launch requires the host worker checkout; the browser cannot supply arbitrary code or paths. Without `--repo-zip`, run from a host checkout containing the worker scripts. Standalone installations need a trusted host source ZIP. Only allowlisted Python sources are repacked for upload. The Python bridge also accepts trusted, credential-free HTTPS source ZIPs or Git URLs. Only send credentials to a trusted runtime and trusted source. The official CLI records `exec` source, including `--env`, and output in local history. Consequently the bridge sends **only non-secret flags and a one-use sealed ciphertext**; a key in the same remote kernel decrypts the HF token into the worker subprocess environment. It fails closed on a missing key and suppresses raw worker output. Monitor progress via the ledger. No plaintext token is passed to `colab`, or included in the bundle, dashboard or ledger.
 
 ## Durability and concurrency
 
