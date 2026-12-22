@@ -74,13 +74,24 @@ def make_handler(ledger, manager=None):
             return (self.client_address[0] == "127.0.0.1" and len(hosts) == 1 and
                     hosts[0].lower() in {h + suffix for h in ("127.0.0.1", "localhost")})
 
+        def _drain(self):
+            try:
+                length = int(self.headers.get("Content-Length", 0))
+                if 0 < length <= 8192:
+                    self.rfile.read(length)
+            except Exception:
+                pass
+
         def do_POST(self):
             if (not self._loopback() or self.headers.get_all("Origin", []) != ["http://" + self.headers["Host"]]
                     or self.headers.get_all("Sec-Fetch-Site", []) != ["same-origin"]):
+                self._drain()
                 return self.reply({"error_code": "forbidden_origin"}, 403)
             if len(self.headers.get_all("Content-Type", [])) != 1 or self.headers.get_content_type() != "application/json":
+                self._drain()
                 return self.reply({"error_code": "json_required"}, 415)
             if self.path not in routes:
+                self._drain()
                 return self.reply({"error_code": "not_found"}, 404)
             try:
                 length = int(self.headers.get("Content-Length", 0))
