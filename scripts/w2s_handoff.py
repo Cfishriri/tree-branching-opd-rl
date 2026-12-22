@@ -16,7 +16,7 @@ import time
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT))
+    sys.path.append(str(REPO_ROOT))
 
 from w2s.latent_opd import launch
 from w2s.latent_opd.eval_runner import publish_file, read_json
