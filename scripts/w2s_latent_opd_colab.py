@@ -405,7 +405,8 @@ def parser():
     p.add_argument('--save-every', type=int, default=10)
     p.add_argument('--save-every-minutes', type=float, default=90.)
     p.add_argument('--storage-backend', choices=('drive', 'hf-mirror', 'hf-nvme'), default='drive')
-    p.add_argument('--hf-repo-id')
+    p.add_argument('--hf-repo-id', default=os.getenv('HF_REPO_ID'))
+    p.add_argument('--hf-repo-type', choices=['dataset', 'model'], default=os.getenv('HF_REPO_TYPE'))
     p.add_argument('--durable-every', type=int, default=50)
     p.add_argument('--account-alias')
     p.add_argument('--worker-id')
@@ -450,7 +451,7 @@ def main(argv=None, *, worker=None, store=None):
         from colab_hub.adapters.w2s_latent_opd import build_backend, hydrate
         if not args.hf_repo_id:
             raise ValueError('--hf-repo-id is required for HF persistence')
-        backend = build_backend(args.storage_backend, root=root, hf_repo_id=args.hf_repo_id,
+        backend = build_backend(args.storage_backend, root=root, hf_repo_id=args.hf_repo_id, hf_repo_type=args.hf_repo_type,
                                 worker=worker, store=store, scratch=work)
         if not worker:
             backend.manual_worker_id = args.worker_id or backend.manual_worker_id

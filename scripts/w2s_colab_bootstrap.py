@@ -1,5 +1,6 @@
 """Run once after the operator connects a Colab runtime. No browser or platform automation."""
 import argparse
+from dataclasses import replace
 from datetime import datetime, timezone
 import os
 from pathlib import Path
@@ -22,21 +23,23 @@ def main(argv=None):
     p.add_argument("--worker-id", default="colab-"+uuid4().hex[:12])
     p.add_argument("--account-alias", default=os.environ.get("COLAB_ACCOUNT_ALIAS"))
     p.add_argument("--task-id", default=os.environ.get("COLAB_TASK_ID"))
+    p.add_argument("--hf-repo-id", default=os.getenv("HF_REPO_ID"))
+    p.add_argument("--hf-repo-type", choices=("model", "dataset"), default=os.getenv("HF_REPO_TYPE"))
     p.add_argument("--dry-run", action="store_true")
     args = p.parse_args(argv)
     start = float(os.environ.get("COLAB_SESSION_START", time.time()))
-    if not args.account_alias or not os.environ.get("HF_REPO_ID"):
+    if not args.account_alias or not args.hf_repo_id:
         raise ValueError("set HF_REPO_ID and COLAB_ACCOUNT_ALIAS first")
     os.environ.update(HF_HOME="/content/hf_cache", HF_XET_CACHE="/content/hf_cache/xet", TMPDIR="/content")
-    store = HFStore(os.environ["HF_REPO_ID"], scratch="/content")
+    store = HFStore(args.hf_repo_id, repo_type=args.hf_repo_type, scratch="/content")
     ledger = Ledger("/content/colab_hub_state", store)
     account = ledger.get_account(args.account_alias)
     if os.environ.get("COLAB_ACCOUNT_TYPE", account.type) != account.type:
         raise ValueError("account type differs from ledger")
     hw = detect_hardware()
     print(f"{hw.gpu_name}: VRAM {hw.vram_bytes/2**30:.1f}, RAM {hw.ram_bytes/2**30:.1f}, NVMe {hw.local_free_bytes/2**30:.1f} GiB")
-    if account.type == "white" and not Path("/content/drive/MyDrive").is_dir():
-        raise ValueError("mount your trusted Drive before claiming a white account task")
+    if os.getenv("COLAB_NO_DRIVE") == "1" or not Path("/content/drive/MyDrive").is_dir():
+        account = replace(account, drive_trusted=False)
     if (time.time()-start) >= 22*3600:
         print(NO_MATCH_RELEASE, "Session safety window reached. Release the runtime.")
         return 3
@@ -54,7 +57,7 @@ def main(argv=None):
     def execute():
         from scripts import w2s_latent_opd_colab as runner
         hours = 22.5 - max(0, time.time()-start)/3600
-        return runner.main(runner_args(task, account, lease, store.repo_id, hours=hours), worker=worker, store=store)
+        return runner.main(runner_args(task, account, lease, store.repo_id, repo_type=store.repo_type, hours=hours), worker=worker, store=store)
     print(f"Claimed {task.task_id}, fence {lease.fencing_token}", flush=True)
     worker.run(execute)
     return 0
