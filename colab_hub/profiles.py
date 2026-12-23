@@ -77,14 +77,14 @@ def _client_config():
 
 def begin_consent(account):
     from google_auth_oauthlib.flow import InstalledAppFlow
-    scopes = ["openid", "https://www.googleapis.com/auth/userinfo.email",
-              "https://www.googleapis.com/auth/cloud-platform", "https://www.googleapis.com/auth/colaboratory"]
+    scopes = ["openid", "https://www.googleapis.com/auth/userinfo.profile",
+              "https://www.googleapis.com/auth/userinfo.email", "https://www.googleapis.com/auth/colaboratory"]
     flow = InstalledAppFlow.from_client_config(_client_config(), scopes=scopes, autogenerate_code_verifier=True)
     flow.redirect_uri = "https://sdk.cloud.google.com/applicationdefaultauthcode.html"
     if routes := proxy_env(account):
         flow.oauth2session.trust_env = False
         flow.oauth2session.proxies.update(http=routes["HTTP_PROXY"], https=routes["HTTPS_PROXY"])
-    url, _ = flow.authorization_url(prompt="consent", token_usage="remote")
+    url, _ = flow.authorization_url(prompt="consent", token_usage="remote", access_type="offline")
     return flow, url
 
 
