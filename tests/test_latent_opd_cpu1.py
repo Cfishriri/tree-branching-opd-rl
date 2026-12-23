@@ -211,7 +211,11 @@ def test_aime_strict_errors_and_true_conflicts():
         return grade(s, '003', contest='aime', protocol=NT, **opts)
     assert score('Final Answer:\n\\[\n003\n\\]\nThis follows from the computation.').strict_score
     assert score('Answer: 3\nAnswer: 003').strict_score
+    boxed = replace(NT, answer='boxed')
+    assert grade('$$\n1 + 2 = \\boxed{3}\n$$\n\n---\n\n### Final Answer\n\n$$\n\\boxed{3}\n$$',
+                 '003', contest='aime', protocol=boxed).strict_score
     for bad in ('3', 'Answer: 3 or 4', 'Answer: 4\nAnswer: 3', 'Answer: 3.0', 'Answer: 3\n4',
+                'Answer: 3\n-4', 'Answer: 3\n---\n4', 'Answer: 3 - 4',
                 'Answer: 3/1', 'Answer: 3 and 4', r'\boxed{4} Answer: 3', 'Answer: 3\nAnswer:'):
         assert score(bad).format_error, bad
     assert score('Answer: 7').reason == 'wrong'

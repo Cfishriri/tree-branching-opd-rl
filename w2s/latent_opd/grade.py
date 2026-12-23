@@ -100,8 +100,8 @@ def extract(text, *, protocol, model):
         value = _unframe(value)
         if not value or len(value) > 2048:
             raise ValueError('empty_or_oversized_final')
-        # A delimiter-only line or a prose explanation is not another answer.
-        tail = re.sub(r'^(?:\s|[.$*]|\\[\])])+', '', tail)
+        # A delimiter-only line (including standalone Markdown rules like ---) or prose is not another answer.
+        tail = re.sub(r'^(?:\s|[.$*]|\\[\])]|(?<=\n)[ \t]*(?:-{3,}|_{3,})[ \t]*(?=\n|$))+', '', tail)
         trailing = tail.splitlines()[0].strip().rstrip('.') if tail else ''
         if trailing and _UNIT.fullmatch(trailing):
             value += ' '+trailing
