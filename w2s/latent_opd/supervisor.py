@@ -125,7 +125,7 @@ class Supervisor:
         if type(save_ckpts) is not bool:
             raise ValueError('invalid save_checkpoints')
         self.disk_charge_fn = (scheduler.disk_charge if save_ckpts
-                               else (lambda t: 32 if t.steps4 else scheduler.disk_charge(t)))
+                               else (lambda t: 10 if t.steps4 else scheduler.disk_charge(t)))
         self.tasks = tuple(
             replace(
                 t,
