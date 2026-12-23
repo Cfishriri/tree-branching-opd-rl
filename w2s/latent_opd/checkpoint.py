@@ -111,7 +111,7 @@ def write_rank(root, run, generation, model, optimizer, controller, progress, *,
             value = x.to_local() if hasattr(x, 'to_local') else x[lo:hi]
             if value.dtype != torch.float32 or value.shape != (hi-lo, *p.shape[1:]):
                 raise ValueError('expected FP32 dim-0 parameter and AdamW shards')
-            values[key] = value.detach().to('cpu', copy=True)
+            values[key] = value.detach() if value.device.type == 'cpu' else value.detach().to('cpu', copy=True)
         params[name] = dict(shape=tuple(p.shape), step=state['step'].detach().cpu(), **values)
     meta = asdict(progress)
     meta['plan'] = progress.plan.detach().cpu().double().tolist()
@@ -126,8 +126,9 @@ def _files(world):
     return {f'rank-{i}.{ext}' for i in range(world) for ext in ('pt', 'json')}
 
 
-def _read_shards(path, manifest, *, rank=0, world=1):
+def _read_shards(path, manifest, *, rank=0, world=1, verify_only=False):
     """Read one source shard at a time and retain only the requested destination slices."""
+    import gc
     result, shared, rng = {}, None, None
     old = manifest['world']
     if old < 1 or len(manifest['shards']) != old or any(path.glob('*.part')):
@@ -137,35 +138,45 @@ def _read_shards(path, manifest, *, rank=0, world=1):
         if (receipt != read_json(path/f'rank-{i}.json') or file.stat().st_size != receipt['bytes']
                 or digest(file) != receipt['sha256']):
             raise ValueError('checkpoint shard hash/size mismatch')
-        shard = torch.load(file, map_location='cpu', weights_only=True)
-        if i == 0:
-            shared = shard['shared']
-            if any(shared[k] != manifest[k] for k in ('generation', 'run', 'world')):
-                raise ValueError('wrong generation or run')
-        if shard['rank'] != i or shared != shard['shared']:
-            raise ValueError('inconsistent rank metadata')
-        if i == rank % old:
-            rng = shard['rng']
-        if i and shard['params'].keys() != result.keys():
-            raise ValueError('inconsistent parameter keys')
-        for name, src in shard['params'].items():
-            shape = src['shape']
-            a, b = _span(shape[0], i, old)
-            lo, hi = _span(shape[0], rank, world)
-            if not i:
-                result[name] = dict(shape=shape, step=src['step'])
-            dst = result[name]
-            if dst['shape'] != shape or not torch.equal(dst['step'], src['step']):
-                raise ValueError('inconsistent parameter metadata')
-            for key in ('weight', 'exp_avg', 'exp_avg_sq'):
-                part = src[key]
-                if part.dtype != torch.float32 or part.shape != (b-a, *shape[1:]):
-                    raise ValueError('invalid shard shape or dtype')
+        shard = torch.load(file, map_location='cpu', weights_only=True, mmap=(verify_only and os.name == 'posix'))
+        try:
+            if i == 0:
+                shared = shard['shared']
+                if any(shared[k] != manifest[k] for k in ('generation', 'run', 'world')):
+                    raise ValueError('wrong generation or run')
+            if shard['rank'] != i or shared != shard['shared']:
+                raise ValueError('inconsistent rank metadata')
+            if i == rank % old:
+                rng = shard['rng']
+            if i and shard['params'].keys() != result.keys():
+                raise ValueError('inconsistent parameter keys')
+            for name, src in shard['params'].items():
+                shape = src['shape']
+                a, b = _span(shape[0], i, old)
+                lo, hi = _span(shape[0], rank, world)
                 if not i:
-                    dst[key] = part.new_empty((hi-lo, *shape[1:]))
-                start, stop = max(lo, a), min(hi, b)
-                if start < stop:
-                    dst[key][start-lo:stop-lo].copy_(part[start-a:stop-a])
+                    result[name] = dict(shape=shape, step=src['step'].clone())
+                dst = result[name]
+                if dst['shape'] != shape or not torch.equal(dst['step'], src['step']):
+                    raise ValueError('inconsistent parameter metadata')
+                for key in ('weight', 'exp_avg', 'exp_avg_sq'):
+                    part = src[key]
+                    if part.dtype != torch.float32 or part.shape != (b-a, *shape[1:]):
+                        raise ValueError('invalid shard shape or dtype')
+                    if verify_only:
+                        continue
+                    if old == 1 and world == 1 and lo == a and hi == b:
+                        dst[key] = part
+                        continue
+                    if not i:
+                        dst[key] = part.new_empty((hi-lo, *shape[1:]))
+                    start, stop = max(lo, a), min(hi, b)
+                    if start < stop:
+                        dst[key][start-lo:stop-lo].copy_(part[start-a:stop-a])
+        finally:
+            del shard
+            if verify_only:
+                gc.collect()
     return dict(shared=shared, params=result, rng=rng, rank=rank, world=world)
 
 
@@ -243,7 +254,7 @@ def commit(root, run, generation, *, world=1, rotatable=False):
         raise ValueError('incomplete or duplicate generation')
     receipts = [read_json(stage/f'rank-{r}.json') for r in range(world)]
     info = dict(run=run, generation=generation, world=world, rotatable=rotatable, shards=receipts)
-    _read_shards(stage, info, world=world)
+    _read_shards(stage, info, world=world, verify_only=True)
     with _lock(root):
         previous = _latest(root, run) if (Path(root)/'latest.json').exists() else None
         if previous is not None and generation <= previous:
@@ -272,7 +283,7 @@ def retire(root, run, generation):
             return False
         current = _generation(root, latest)
         new = _manifest(current, run)
-        _read_shards(current, new, world=new['world'])  # recovery probe before removing old state
+        _read_shards(current, new, world=new['world'], verify_only=True)  # recovery probe before removing old state
         for name in allowed:
             (path/name).unlink()
         path.rmdir()
