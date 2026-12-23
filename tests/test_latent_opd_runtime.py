@@ -431,3 +431,40 @@ def test_single_gpu_4b_scheduling_and_cpu_adamw_train(tmp_path):
                          model_id={'qwen4': 'rev', 'justrl': 'rev', 'r1_15': 'rev'}, cpu_adamw=True)
     assert rd.verified(r2, 'D0') and rd.verified(r2, 'D0@2')
     assert not torch.equal(actor.lm_head.weight, models.actor.lm_head.weight)
+
+
+def test_save_checkpoints_false_uses_milestone_disk_budget(tmp_path):
+    root, doc = document(tmp_path)
+    doc['runtime'].update(single_gpu_4b=True, save_checkpoints=False, disk_gib=65)
+    publish_file(root/'frozen.json', doc)
+    obs = Observer()
+    with leases.try_lock(root/'supervisor.lock') as lock:
+        q = sup.Supervisor(doc, CARDS, obs, lock, spawn=Process)
+        q.done.update({'cal4', 'plan4', 'scale4', 'D0'})
+        q.tick()
+        q.tick()
+        assert set(q.active) == {'L0'}
+        (root/'STOP').touch()
+        complete(q, 'L0', stopped=True)
+        for _ in range(4):
+            q.tick()
+        assert not q.parked
+    r2, _ = inputs(tmp_path/'nockpt')
+    with torch.random.fork_rng(devices=[]):
+        torch.random.default_generator.manual_seed(747)
+        actor = student.tiny_qwen('qwen3', vocab_size=260)
+        teacher = [fs.wrap_model(student.tiny_qwen('qwen2', vocab_size=260).eval().requires_grad_(False))
+                   for _ in range(2)]
+    models = workers.Models(fs.wrap_model(deepcopy(actor), checkpointing=True),
+                            fs.wrap_model(student.clone_frozen_reference(actor)), *teacher, tiny(), tiny(True))
+    fixed = fake_answer(workers.requests(read_json(r2/'inputs/calibration.json'), 0, P, calibration=True))
+    publish_file(r2/'cal4.json', fixed)
+    rd.receipt(r2, 'cal4', [r2/'cal4.json'])
+    plan = workers.wave_plan(r2, models, fixed, P)
+    workers.calibrate(r2, models, fixed, plan, P)
+    assert workers.train(r2, 'L0', models, lambda s, v, w, g: fake_answer(w), protocol=P, steps=2, exports=(2,),
+                         save_every=1, code_sha='fixture', scratch=r2/'scratch',
+                         model_id={'qwen4': 'rev', 'justrl': 'rev', 'r1_15': 'rev'},
+                         cpu_adamw=True, save_checkpoints=False)
+    assert rd.verified(r2, 'L0') and rd.verified(r2, 'L0@2')
+    assert not (r2/'L0/checkpoints/latest.json').exists()

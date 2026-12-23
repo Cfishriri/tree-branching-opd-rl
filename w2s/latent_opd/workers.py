@@ -233,7 +233,7 @@ def _export(root, arm, model, version, group, optimizer=None):
 
 def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=Group(),
           exports=EXPORTS, save_every=10, code_sha, model_id, scratch, after_commit=None,
-          cpu_adamw=False):
+          cpu_adamw=False, save_checkpoints=True):
     """All ranks participate in exports and audits; rollout returns this arm's global ordered rows."""
     if arm not in ARMS or not verified(root, 'plan4'):
         raise ValueError('unknown arm or missing frozen plan')
@@ -278,7 +278,7 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
     committed = progress.step
     for i in range(progress.step, steps):
         if group.agreed((root/'STOP').exists(), device):
-            if i > committed:
+            if save_checkpoints and i > committed:
                 _save(root, arm, models, opt, controller, progress, group)
             return False
         start = time.monotonic()
@@ -322,7 +322,7 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
         progress = replace(progress, step=step, tokens=progress.tokens+metrics['global_tokens'],
                            seconds=progress.seconds+elapsed, cursor=progress.cursor+protocol.prompts,
                            parent_version=f'{arm}@{i}', marks=dict(first=first))
-        save = step in (*exports, 5, steps) or step % save_every == 0 or group.agreed((root/'STOP').exists(), device)
+        save = save_checkpoints and (step in (*exports, 5, steps) or step % save_every == 0 or group.agreed((root/'STOP').exists(), device))
         if save:
             _save(root, arm, models, opt, controller, progress, group)
             committed = step
@@ -342,5 +342,6 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
     if not group.rank:
         audits = [root/arm/'audit'/f'{source}-{step}.json' for source in ('fixed_cal', 'on_policy')
                   for step in protocol.dynamic_ot_steps if step <= steps]
-        receipt(root, arm, [path/'latest.json', *audits])
+        marker = path/'latest.json' if save_checkpoints else root/arm/'progress.json'
+        receipt(root, arm, [marker, *audits])
     return True

@@ -88,7 +88,7 @@ class ResourceBook:
 
 def schedule(uuids, receipts, *, stage='1a', tier='A', t=80, failed=(), running=(), stop=False,
              blocked=(), waits=None, disk_gib=math.inf, ram_gib=math.inf, ram_by_task=None,
-             tasks=TASKS):
+             tasks=TASKS, disk_charge_fn=disk_charge):
     """Homogeneous devices: UUID permutations are equivalent, enumerate every task subset."""
     cards = sorted(uuids)
     if len(cards) > 4 or len(set(cards)) != len(cards):
@@ -119,7 +119,7 @@ def schedule(uuids, receipts, *, stage='1a', tier='A', t=80, failed=(), running=
             why.append('PREREQUISITES:'+','.join(sorted(missing)))
         if x.min_gpus > len(cards):
             why.append('GPU_COUNT')
-        charges[k] = disk_charge(x)
+        charges[k] = disk_charge_fn(x)
         if 20+charges[k] > disk_gib:
             why.append('DISK')
         if ram_by_task is None and math.isinf(ram_gib):

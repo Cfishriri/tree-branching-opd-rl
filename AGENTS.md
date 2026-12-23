@@ -12,6 +12,7 @@
 - **GPT `6.3 Astra`（优先 `gpt-6.3-astra`，方案研讨用最高思考强度 `ultra`/`xhigh`，常驻 `--keep-open` 复用）**：负责设计研讨、分析、编码、静态审计、定向单测、`sync_git.py` 推仓、远端纯磁盘 staging 与只读 dry-run（严禁占卡或擅自起训）；协作保持进攻性，死守高价值创新假设。
 - **Claude 第三方视角**：一律通过 `devin` 调用 `fable 5.2`（禁用 `swe` 与本地 `claude` CLI）。
 - **一命令唤醒铁律**：上卡前须完成代码、真实对象定向单测、静态审计、GitHub 同步、staging、单一唤醒脚本与远端只读 dry-run，验收后交付可直接复制的 `launch / health / logs / stop` 命令（禁明文密码）与北京时间 ETA。
+- **跨 Agent 进度同步（[PROGRESS_SYNC.md](file:///C:/Users/23008/orca/workspaces/orca-workspace/实验/PROGRESS_SYNC.md)）**：规划、派发、启动或复盘任何实验前**必先读取 `PROGRESS_SYNC.md`**（核对 `:34591` 与 Fishlab / Colab Hub 两端任务，严禁重复排产）；任务发生启动/完成/失败/取消/修复推仓/换卡时，执行方须立即原位更新。
 
 ## 3. 科研设计与拍板底线
 - **创新不可稀释、初期防过窄**：首轮锚定主流问题与真实基准，与强基线拉齐对比；默认直推实验与代码，除非明确要求，不写“给导师的讨论提纲”。

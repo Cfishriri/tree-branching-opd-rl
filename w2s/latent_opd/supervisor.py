@@ -117,10 +117,15 @@ class Supervisor:
         self.protocol = Protocol(**doc['protocol'])
         defer_s0 = self.cfg.get('defer_s0_eval', False)
         single_gpu = self.cfg.get('single_gpu_4b', False)
+        save_ckpts = self.cfg.get('save_checkpoints', True)
         if type(defer_s0) is not bool:
             raise ValueError('invalid defer_s0_eval')
         if type(single_gpu) is not bool:
             raise ValueError('invalid single_gpu_4b')
+        if type(save_ckpts) is not bool:
+            raise ValueError('invalid save_checkpoints')
+        self.disk_charge_fn = (scheduler.disk_charge if save_ckpts
+                               else (lambda t: 32 if t.steps4 else scheduler.disk_charge(t)))
         self.tasks = tuple(
             replace(
                 t,
@@ -416,7 +421,8 @@ class Supervisor:
                     continue
             free.append(u)
         decision = self.book.reserve(free, self.done, ram_by_task=self.ram, tasks=self.tasks, failed=self.failed,
-                                     waits=self.waits, tier=self.doc['tier'], stop=stop)
+                                     waits=self.waits, tier=self.doc['tier'], stop=stop,
+                                     disk_charge_fn=self.disk_charge_fn)
         self.reasons.update(decision['reasons'])
         for k, group in decision['assignments'].items():
             if (self.root/'STOP').exists():
