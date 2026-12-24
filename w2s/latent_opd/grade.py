@@ -83,6 +83,47 @@ def extract(text, *, protocol, model):
     labels, boxes = list(_LABEL.finditer(text)), list(_BOX.finditer(text))
     if not (labels if protocol.answer == 'dapo_answer' else boxes):
         raise ValueError('missing_required_format')
+    if protocol.answer == 'boxed':
+        # In boxed mode, prose phrases like "the final answer is:\n$$\n\boxed{721}\n$$"
+        # introduce the boxed container and must not be parsed as separate answers.
+        answers = []
+        cursor = 0
+        for mark in boxes:
+            if mark.start() < cursor:
+                continue  # already consumed inside an outer \boxed{...}
+            raw_part = text[mark.end():]
+            lead = len(raw_part) - len(raw_part.lstrip())
+            value, tail = _box(raw_part[lead:])
+            cursor = mark.end() + lead + len(value) + 2
+            # Unwrap nested \boxed{... = \boxed{ans}} to the innermost boxed value.
+            while '\\boxed' in value:
+                inner = list(_BOX.finditer(value))
+                if not inner:
+                    break
+                value, _ = _box(value[inner[-1].end():].strip())
+            value = _unframe(value)
+            if not value or len(value) > 2048:
+                raise ValueError('empty_or_oversized_final')
+            # Strip closing math delimiters, Markdown rules, and trailing \text{unit} wrappers.
+            tail = re.sub(r'^(?:\s|[.$*]|\\[\])]|(?<=\n)[ \t]*(?:-{3,}|_{3,})[ \t]*(?=\n|$))+', '', tail)
+            unit_tex = re.match(r'^\\(?:text|mathrm)\s*\{\s*([a-zA-Z ]+)\s*\}', tail)
+            if unit_tex and _UNIT.fullmatch(unit_tex.group(1).strip()):
+                value += ' ' + unit_tex.group(1).strip()
+                tail = re.sub(r'^(?:\s|[.$*]|\\[\])]|(?<=\n)[ \t]*(?:-{3,}|_{3,})[ \t]*(?=\n|$))+', '', tail[unit_tex.end():])
+            trailing = tail.splitlines()[0].strip().rstrip('.') if tail else ''
+            if trailing and _UNIT.fullmatch(trailing):
+                value += ' ' + trailing
+            elif re.match(r'(?i)(?:or|and)\b', tail):
+                raise ValueError('ambiguous_final')
+            if re.search(r'(?i)\b(?:or|and)\b|;', value):
+                raise ValueError('ambiguous_final')
+            answers.append((value, tail))
+        # Enforce strict trailing-token rejection on the final \boxed{...} only
+        # (intermediate boxes may be followed by continuation prose or a restated final box).
+        final_value, final_tail = answers[-1]
+        if re.match(r'(?i)(?:or\b|and\b|[,;/=+\-{}^]|[0-9]|\\|\$)', final_tail):
+            raise ValueError('ambiguous_final')
+        return (final_value,)
     # Alternate markers cannot satisfy the format requirement, but may contradict it.
     marks = sorted(labels+boxes+list(_OTHER_FINAL.finditer(text)), key=lambda m: m.start())
     if len(marks) > 8:
@@ -142,7 +183,7 @@ class _RealParser(Parser):
 
 
 _UNIT = re.compile(r'(?i)(?:\^?\{?\\circ\}?|°|degrees?|(?:square\s+|cubic\s+)?'
-                   r'(?:mm|cm|km|m|units?|meters?|metres?|dollars?|seconds?|kg|inches|feet)(?:\^?\{?[23]\}?)?)$')
+                   r'(?:mm|cm|km|m|units?|meters?|metres?|dollars?|seconds?|minutes?|hours?|days?|kg|inches|feet)(?:\^?\{?[23]\}?)?)$')
 
 
 def _normalize(value):

@@ -214,6 +214,19 @@ def test_aime_strict_errors_and_true_conflicts():
     boxed = replace(NT, answer='boxed')
     assert grade('$$\n1 + 2 = \\boxed{3}\n$$\n\n---\n\n### Final Answer\n\n$$\n\\boxed{3}\n$$',
                  '003', contest='aime', protocol=boxed).strict_score
+    assert grade('Therefore, the final answer is:\n\n$$\nm + n = 1 + 2 = \\boxed{3}\n$$',
+                 '003', contest='aime', protocol=boxed).strict_score
+    assert grade('$$\n\\boxed{204}\\text{ minutes}\n$$\n\n---\n\n### Final Answer\n\n$$\n\\boxed{204}\n$$',
+                 '204', contest='aime', protocol=boxed).strict_score
+    assert grade('First $p = \\boxed{17}$.\n\nTherefore, the final answer is:\n\n$$\n\\boxed{110}\n$$',
+                 '110', contest='aime', protocol=boxed).strict_score
+    assert grade('Thus $\\boxed{m + n = 192 + 5 = \\boxed{197}}$.',
+                 '197', contest='aime', protocol=boxed).strict_score
+    assert grade('So $657 + 64 = \\boxed{721}$\n\n---\n\n$$\n\\boxed{721}\n$$',
+                 '721', contest='aime', protocol=boxed).strict_score
+    assert grade('First $p = \\boxed{17}$, so $m = \\boxed{110}$.',
+                 '110', contest='aime', protocol=boxed).strict_score
+    assert grade('\\boxed{3} or \\boxed{4}', '3', contest='aime', protocol=boxed).format_error
     for bad in ('3', 'Answer: 3 or 4', 'Answer: 4\nAnswer: 3', 'Answer: 3.0', 'Answer: 3\n4',
                 'Answer: 3\n-4', 'Answer: 3\n---\n4', 'Answer: 3 - 4',
                 'Answer: 3/1', 'Answer: 3 and 4', r'\boxed{4} Answer: 3', 'Answer: 3\nAnswer:'):
