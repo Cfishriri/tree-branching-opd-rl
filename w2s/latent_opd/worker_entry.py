@@ -253,7 +253,8 @@ def _training(job, root, cfg, protocol):
             from functools import partial
             workers.train(root, task, models, partial(_rollout, job, cfg), protocol=protocol, group=group,
                           steps=int(cfg.get('train_steps', 300)),
-                          scratch=job['scratch'], code_sha=cfg['code_sha'], model_id=cfg['model_revisions'],
+                          scratch=job['scratch'], code_sha=cfg.get('resume_code_sha', cfg['code_sha']),
+                          model_id=cfg['model_revisions'],
                           cpu_adamw=single_gpu, save_checkpoints=bool(cfg.get('save_checkpoints', True)))
         group.sync()
         return models

@@ -468,3 +468,38 @@ def test_save_checkpoints_false_uses_milestone_disk_budget(tmp_path):
                          cpu_adamw=True, save_checkpoints=False)
     assert rd.verified(r2, 'L0') and rd.verified(r2, 'L0@2')
     assert not (r2/'L0/checkpoints/latest.json').exists()
+
+
+def test_resume_from_checkpoint_into_milestone_only_mode(tmp_path):
+    r2, _ = inputs(tmp_path/'resume_nockpt')
+    with torch.random.fork_rng(devices=[]):
+        torch.random.default_generator.manual_seed(747)
+        actor = student.tiny_qwen('qwen3', vocab_size=260)
+        teacher = [fs.wrap_model(student.tiny_qwen('qwen2', vocab_size=260).eval().requires_grad_(False))
+                   for _ in range(2)]
+    models1 = workers.Models(fs.wrap_model(deepcopy(actor), checkpointing=True),
+                             fs.wrap_model(student.clone_frozen_reference(actor)), *teacher, tiny(), tiny(True))
+    fixed = fake_answer(workers.requests(read_json(r2/'inputs/calibration.json'), 0, P, calibration=True))
+    publish_file(r2/'cal4.json', fixed)
+    rd.receipt(r2, 'cal4', [r2/'cal4.json'])
+    workers.wave_plan(r2, models1, fixed, P)
+    # Phase 1: train with steps=2, stop cleanly after step 1 (saving gen-1 under prior code_sha)
+    def stop_after_step1(step):
+        if step == 1:
+            (r2/'STOP').touch()
+    assert not workers.train(r2, 'D0', models1, lambda s, v, w, g: fake_answer(w), protocol=P, steps=2, exports=(2,),
+                             save_every=1, code_sha='sha_r05', scratch=r2/'scratch1', after_commit=stop_after_step1,
+                             model_id={'qwen4': 'rev', 'justrl': 'rev', 'r1_15': 'rev'},
+                             cpu_adamw=True, save_checkpoints=True)
+    assert (r2/'D0/checkpoints/gen-1/COMMITTED').is_file()
+    (r2/'STOP').unlink()
+    # Phase 2: resume from gen-1 to step 2 with save_checkpoints=False using resume_code_sha='sha_r05'
+    models2 = workers.Models(fs.wrap_model(deepcopy(actor), checkpointing=True),
+                             fs.wrap_model(student.clone_frozen_reference(actor)), *teacher, tiny(), tiny(True))
+    assert workers.train(r2, 'D0', models2, lambda s, v, w, g: fake_answer(w), protocol=P, steps=2, exports=(2,),
+                         save_every=1, code_sha='sha_r05', scratch=r2/'scratch2',
+                         model_id={'qwen4': 'rev', 'justrl': 'rev', 'r1_15': 'rev'},
+                         cpu_adamw=True, save_checkpoints=False)
+    assert rd.verified(r2, 'D0') and rd.verified(r2, 'D0@2')
+    assert not (r2/'D0/checkpoints/gen-2').exists()
+    assert read_json(r2/'D0/progress.json')['step'] == 2
