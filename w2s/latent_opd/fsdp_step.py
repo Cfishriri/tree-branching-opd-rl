@@ -1,6 +1,7 @@
 """One on-policy update. All ranks use identical physical microstep boundaries."""
 from dataclasses import dataclass, replace
 import math
+import time
 
 import torch
 from torch.nn.utils.rnn import pad_sequence
@@ -160,7 +161,10 @@ def replay(actor, batch, *, alpha, global_tokens, global_responses, world_size=1
                                     global_responses=global_responses)
             losses.append(loss)
         relation = torch.stack(losses).sum()
-        return relation if term == 'relation' else (dense, relation)
+        if term == 'relation':
+            # All ranks must traverse the same FSDP blocks even for different sampled depths.
+            return relation + 0 * hidden.reshape(-1)[0].float() if world_size > 1 else relation
+        return dense, relation
     return actor(batch.ids, batch.mask, () if term == 'direct' else batch.layers, project)
 
 
@@ -221,8 +225,125 @@ def calibrate_lambda(actor, batches, *, alpha, world_size=1, reduce_sum=None):
     return dict(lambda_1to1=math.sqrt(a/b), c=c, alignment=math.sqrt((1+c)/2))
 
 
+def _swap_grads(params, saved=None):
+    # Keep the actual DTensor wrappers. No cloned full gradient or unsharded storage.
+    old = [p.grad for p in params]
+    for i, p in enumerate(params):
+        p.grad = None if saved is None else saved[i]
+    return old
+
+
+@torch.no_grad()
+def _gradient_abc(params, direct, reduce_sum):
+    """Both branches have already been averaged by FSDP. Sum disjoint local shards."""
+    abc = torch.zeros(3, device=params[0].device, dtype=torch.float64)
+    for p, saved in zip(params, direct, strict=True):
+        d = None if saved is None else _local(saved).flatten()
+        r = None if p.grad is None else _local(p.grad).flatten()
+        if d is None and r is None:
+            continue
+        size = d.numel() if d is not None else r.numel()
+        for start in range(0, size, 1 << 20):
+            tile = slice(start, start+(1 << 20))
+            if d is not None:
+                x = d[tile].double()
+                abc[0] += torch.dot(x, x)
+            if r is not None:
+                y = r[tile].double()
+                abc[1] += torch.dot(y, y)
+            if d is not None and r is not None:
+                abc[2] += torch.dot(x, y)
+    result = (reduce_sum(abc) if reduce_sum else abc).tolist()
+    if not all(map(math.isfinite, result)):
+        raise FloatingPointError('nonfinite alignment gradient')
+    return result
+
+
+def _alignment(abc, scale, rho):
+    a, b, cross = abc
+    if not all(map(math.isfinite, (*abc, scale, rho))):
+        raise FloatingPointError('nonfinite gradient alignment')
+    if min(a, b, scale, rho) < 0:
+        raise ValueError('negative gradient norm or alignment scale')
+    d, r = math.sqrt(a), math.sqrt(b)
+    lam, gamma, cos, ratio, projected = 0., 1., None, 0., 1.
+    if a and b:
+        cos = max(-1., min(1., cross/d/r))
+        lam = min(scale, rho*d/r)
+        gamma += lam*max(0., -cross/a)
+        # Ratio is the added component after removing only its negative projection.
+        ratio = lam*r/d * (math.sqrt(max(0., 1-cos*cos)) if cos < 0 else 1.)
+        parallel = max(0., cos)*lam*r/d
+        projected = (1+parallel)/math.sqrt(1+2*parallel+ratio*ratio)
+    result = dict(grad_norm_opd=d, grad_norm_rel=r, grad_cos=cos, eff_lambda=lam, gamma=gamma,
+                  raw_ratio=scale*r/d if d else None, proj_ratio=ratio if d else None,
+                  proj_cos=projected if d else None)
+    if not all(math.isfinite(v) for v in result.values() if v is not None):
+        raise FloatingPointError('nonfinite alignment coefficients')
+    return result
+
+
+@torch.no_grad()
+def _blend_grads(params, direct, gamma, lam):
+    for p, saved in zip(params, direct, strict=True):
+        if saved is None:
+            if p.grad is not None:
+                _local(p.grad).mul_(lam)
+        else:
+            d = _local(saved).mul_(gamma)
+            if p.grad is not None:
+                d.add_(_local(p.grad), alpha=lam)
+            p.grad = saved
+
+
+def _aligned_replay(actor, scored, alpha, counts, reduce_sum, scale, rho, probe_q, anchor, protocol):
+    world = counts['world_size']
+    # _batches shards order0 by whole questions, two responses per physical microbatch.
+    if (type(probe_q) is not int or not 0 < probe_q <= protocol.prompts or probe_q % world
+            or protocol.prompts % world or counts['global_responses'] != protocol.prompts*protocol.repeats):
+        raise ValueError('invalid alignment probe question count')
+    per_q = (protocol.repeats+1)//2
+    if (len(scored) != protocol.prompts//world*per_q or any(
+            len(batch.layouts) != min(2, protocol.repeats-2*(i % per_q)) for i, batch in enumerate(scored))):
+        raise ValueError('expected complete question groups for alignment')
+    end = probe_q//world*per_q
+    probe, rest = scored[:end], scored[end:]
+    params = list(actor.parameters())
+
+    def branch(part, term):
+        for batch in part:
+            _backward(replay(actor, batch, alpha=alpha, term=term, **counts))
+
+    branch(probe, 'direct')
+    direct = _swap_grads(params)
+    branch(probe, 'relation')
+    probe_abc = abc = _gradient_abc(params, direct, reduce_sum)
+    if anchor and rest:
+        # Continue each prefix in its own accumulator. No third copy and no repeated prefix.
+        relation = _swap_grads(params, direct)
+        del direct
+        branch(rest, 'direct')
+        direct = _swap_grads(params, relation)
+        del relation
+        branch(rest, 'relation')
+        abc = _gradient_abc(params, direct, reduce_sum)
+    info = _alignment(abc, scale, rho)
+    gamma, lam = info['gamma'], info['eff_lambda']
+    _blend_grads(params, direct, gamma, lam)
+    del direct
+    if not anchor:
+        for batch in rest:
+            dense, relation = replay(actor, batch, alpha=alpha, **counts)
+            _backward(gamma*dense+lam*relation)
+    if anchor:
+        info.update(probe_abc=probe_abc, full_abc=abc)
+    return dict(info, grad_scope='full' if anchor or not rest else 'probe', n_probe_q=probe_q)
+
+
 def train_step(actor, reference, plus, base, student_space, teacher_space, batches, optimizer,
-               controller, *, scale, world_size=1, reduce_sum=None, broadcast=None, **scoring):
+               controller, *, scale, world_size=1, reduce_sum=None, broadcast=None,
+               dynamic_align_rho=None, dynamic_align_probe_q=8, dynamic_align_anchor_steps=(1, 50, 100),
+               step=1, **scoring):
     """Collectives return their tensor. Gradients are averaged by FSDP, not by microstep."""
     if world_size > 1 and (reduce_sum is None or broadcast is None):
         raise ValueError('missing distributed collectives')
@@ -237,15 +358,25 @@ def train_step(actor, reference, plus, base, student_space, teacher_space, batch
     alpha = controller.before_step([b.direct.coefficients for b in scored],
                                    reduce_sum=reduce_sum, broadcast=broadcast)
     optimizer.zero_grad(set_to_none=True)
-    for batch in scored:
-        dense, relation = replay(actor, batch, alpha=alpha, **counts)
-        _backward(dense+scale*relation)
+    info = {}
+    if dynamic_align_rho is None:
+        for batch in scored:
+            dense, relation = replay(actor, batch, alpha=alpha, **counts)
+            _backward(dense+scale*relation)
+    else:
+        start = time.monotonic()
+        info = _aligned_replay(actor, scored, alpha, counts, reduce_sum, scale, dynamic_align_rho,
+                               dynamic_align_probe_q, step in dynamic_align_anchor_steps,
+                               scoring.get('protocol', Protocol()))
     grads = [_local(p.grad) for p in actor.parameters() if p.grad is not None]
     norm2 = torch.stack([g.norm(dtype=torch.float64).square() for g in grads]).sum()
     norm = (reduce_sum(norm2) if reduce_sum else norm2).sqrt().item()
     if not math.isfinite(norm):
         raise FloatingPointError('nonfinite global gradient norm')
+    clip = min(1., 1/(norm+1e-6))
+    if dynamic_align_rho is not None:
+        info.update(clip_factor=clip, replay_s=time.monotonic()-start)
     for g in grads:
-        g.mul_(min(1., 1/(norm+1e-6)))
+        g.mul_(clip)
     optimizer.step()
-    return dict(**counts, alpha=alpha, grad_norm=norm)
+    return dict(**counts, alpha=alpha, grad_norm=norm, **info)

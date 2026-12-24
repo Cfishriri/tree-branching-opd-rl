@@ -560,3 +560,293 @@ def test_eval_teachers_schedules_and_binds_teacher_models(tmp_path, monkeypatch)
         assert seen_keys[-1] == key and seen[-1] == path
         m = rd.eval_manifest(r_in, task, Protocol())
         assert m.weights == key and len(m.blocks) > 0
+
+
+@pytest.fixture
+def tiny_alignment():
+    from test_latent_opd_cpu3 import models, SP, TP
+    threads = torch.get_num_threads()
+    torch.set_num_threads(1)
+    try:
+        with torch.random.fork_rng(devices=[]):
+            torch.random.default_generator.manual_seed(774)
+            args = models('qwen3', checkpointing=True)
+            batches = []
+            for i, depth in enumerate((0, 2)):
+                routes = [fs.Route(replace(SP, question=str(i)), replace(TP, question=str(i)),
+                                   (20, 2, j+3, *([8, 9] if i else []), 21, 22)) for j in range(4)]
+                for k in (0, 2):
+                    batches.append(fs.Microbatch(tuple(routes[k:k+2]), ((0, depth), (1, depth), (1, depth))))
+            yield args, batches, replace(P, repeats=4, stride=1)
+    finally:
+        torch.set_num_threads(threads)
+
+
+def _vector(loss, params):
+    grad = torch.autograd.grad(loss, params, allow_unused=True, retain_graph=True)
+    return torch.cat([(g if g is not None else torch.zeros_like(p)).flatten() for p, g in zip(params, grad)])
+
+
+def _abc(d, r):
+    return torch.stack([d @ d, r @ r, d @ r])
+
+
+@pytest.mark.parametrize('rho, anchor', [(.7, False), (.7, True), (0., False)])
+def test_dynamic_align_qwen_reference_and_replay_count(tiny_alignment, monkeypatch, rho, anchor):
+    from w2s.latent_opd.objective import KLController
+    args, batches, protocol = tiny_alignment
+    actor = args[0]
+    assert actor.model.embed_tokens.weight is actor.lm_head.weight
+    params = list(actor.parameters())
+    assert len(params) == len(set(params))
+    scored = [fs.score_batch(*args, batch, protocol=protocol) for batch in batches]
+    alpha = KLController().before_step([b.direct.coefficients for b in scored])
+    losses = [fs.replay(actor, b, alpha=alpha, global_tokens=48, global_responses=8) for b in scored]
+    d, r = (sum(x) for x in zip(*losses))
+    pd, pr = (sum(x) for x in zip(*losses[:2]))
+    probe = _abc(_vector(pd, params), _vector(pr, params))
+    full = _abc(_vector(d, params), _vector(r, params))
+    a, b, c = (full if anchor else probe).tolist()
+    lam = min(86.91, rho*(a/b)**.5)
+    gamma = 1 + lam*max(0., -c/a)
+    expected = _vector(gamma*d+lam*r, params)
+    norm = expected.norm().item()
+    clip = min(1., 1/(norm+1e-6))
+    calls = []
+    replay = fs.replay
+    def record(model, batch, **kw):
+        calls.append((batch.layouts[0].question, kw.get('term', 'both')))
+        return replay(model, batch, **kw)
+    monkeypatch.setattr(fs, 'replay', record)
+    info = fs.train_step(*args, batches, torch.optim.SGD(params, lr=0.), KLController(),
+                         protocol=protocol, scale=86.91, step=1 if anchor else 2,
+                         dynamic_align_rho=rho, dynamic_align_probe_q=1)
+    terms = [('0', 'direct')]*2+[('0', 'relation')]*2
+    assert calls == terms+([('1', 'direct')]*2+[('1', 'relation')]*2 if anchor else [('1', 'both')]*2)
+    assert info['grad_scope'] == ('full' if anchor else 'probe') and info['n_probe_q'] == 1
+    assert info['global_tokens'] == 48 and info['global_responses'] == 8
+    assert info['alpha'] == alpha and info['replay_s'] >= 0
+    for key, value in dict(grad_norm_opd=a**.5, grad_norm_rel=b**.5, grad_cos=c/(a*b)**.5,
+                           eff_lambda=lam, gamma=gamma, clip_factor=clip, grad_norm=norm,
+                           raw_ratio=86.91*(b/a)**.5).items():
+        assert info[key] == pytest.approx(value, rel=1e-7, abs=1e-10)
+    assert info['proj_ratio'] <= rho+1e-9 and info['proj_cos'] >= 1/(1+rho*rho)**.5-1e-9
+    if anchor:
+        assert info['probe_abc'] == pytest.approx(probe.tolist())
+        assert info['full_abc'] == pytest.approx(full.tolist())
+    else:
+        assert 'full_abc' not in info and 'probe_abc' not in info
+    actual = torch.cat([p.grad.flatten() for p in params])
+    torch.testing.assert_close(actual, expected*clip, rtol=2e-6, atol=2e-9)
+
+
+@pytest.mark.parametrize('d,r', [([1., 0.], [0., 4.]), ([1., 0.], [4., 0.]), ([1., 0.], [-4., 0.]),
+                                ([1., 0.], [-2., 2.]), ([0., 0.], [1., 2.]), ([2., 0.], [0., 0.])])
+def test_alignment_directions_and_degenerate(d, r):
+    d, r = torch.tensor(d), torch.tensor(r)
+    info = fs._alignment(_abc(d, r).tolist(), 86.91, .7)
+    p = torch.nn.Parameter(torch.zeros_like(d))
+    p.grad = r.clone()
+    fs._blend_grads([p], [d.clone()], info['gamma'], info['eff_lambda'])
+    if not d.norm() or not r.norm():
+        assert info['gamma'] == 1 and info['eff_lambda'] == 0 and info['grad_cos'] is None
+        torch.testing.assert_close(p.grad, d)
+    else:
+        correction = r - min(0., float(d @ r/(d @ d)))*d
+        torch.testing.assert_close(p.grad, d+.7*d.norm()/r.norm()*correction)
+        assert info['proj_ratio'] == pytest.approx(float((p.grad-d).norm()/d.norm()), abs=1e-6)
+        assert info['proj_cos'] == pytest.approx(float(d @ p.grad/(d.norm()*p.grad.norm())))
+    with pytest.raises(FloatingPointError):
+        fs._alignment([1., float('inf'), 0.], 1., .7)
+    assert fs._alignment([4., 1., -1.], .01, .7)['eff_lambda'] == .01
+
+
+def test_two_rank_alignment_varying_depth_and_token_counts(tiny_alignment):
+    # CPU oracle of FSDP's AVG reduce-scatter followed by a single SUM of shard ABC.
+    args, batches, protocol = tiny_alignment
+    actor = args[0]
+    params = list(actor.parameters())
+    local = []
+    for rank in range(2):
+        group = batches[2*rank:2*rank+2]
+        def total(x):
+            assert x.tolist() == [20+8*rank, 4, 2, 4]
+            return x.new_tensor([48, 8, 4, 8])
+        counts = fs._global_counts(group, 2, total, params[0].device)
+        scored = [fs.score_batch(*args, batch, protocol=protocol) for batch in group]
+        pair = []
+        for term in ('direct', 'relation'):
+            actor.zero_grad(set_to_none=True)
+            for b in scored:
+                fs.replay(actor, b, alpha=2., term=term, **counts).backward()
+            assert all(p.grad is not None for p in params)  # includes the unsampled tail and final norm
+            if not rank and term == 'relation':
+                assert not actor.model.layers[-1].mlp.up_proj.weight.grad.any()
+            pair.append(torch.cat([p.grad.flatten() for p in params]))
+        local.append(torch.stack(pair))
+    d, r = torch.stack(local).mean(0)
+    shards = list(zip(d.chunk(2), r.chunk(2)))
+    for rank, (gd, gr) in enumerate(shards):
+        p = torch.nn.Parameter(torch.zeros_like(gd))
+        p.grad = gr.clone()
+        calls = []
+        def reduce(x):
+            calls.append(x)
+            torch.testing.assert_close(x, _abc(gd, gr))
+            return x+_abc(*shards[1-rank])
+        abc = fs._gradient_abc([p], [gd], reduce)
+        assert len(calls) == 1 and calls[0].dtype == torch.float64 and calls[0].shape == (3,)
+        assert abc == pytest.approx(_abc(d, r).tolist())
+        info = fs._alignment(abc, 86.91, .7)
+        fs._blend_grads([p], [gd.clone()], info['gamma'], info['eff_lambda'])
+        torch.testing.assert_close(p.grad, (info['gamma']*d+info['eff_lambda']*r).chunk(2)[rank])
+
+
+def test_sharded_manifest_independent_receipts_and_recovery(tmp_path):
+    root, doc = inputs(tmp_path)
+    doc['runtime']['sharded_early_eval'] = True
+    publish_file(root/'frozen.json', doc)
+    export = root/'exports/L0@100/manifest.json'
+    publish_file(export, dict(identity=dict(arm='L0', step=100), tensors=[]))
+    rd.receipt(root, 'L0@100', [export])
+    full = rd.eval_manifest(root, 'L0.early', P)
+    shards = [rd.eval_manifest(root, key, P) for key in rd.EARLY_SHARDS]
+    assert len(full.blocks) == 36 and all(m.weights == 'L0@100' for m in shards)
+    records = [{r for b in m.blocks for r in b.requests} for m in shards]
+    assert not records[0] & records[1] and all(len(x) == 720 for x in records)
+    assert set.union(*records) == {r for b in full.blocks for r in b.requests}
+    for i, manifest in enumerate(shards):
+        assert manifest.blocks == tuple(b for n, b in enumerate(full.blocks) if (n//3)%2 == i)
+        assert len(manifest.blocks) == 18
+        assert all((r.rep < 8) == (j < 9) for j, b in enumerate(manifest.blocks) for r in b.requests)
+        for half in (0, 9):
+            for year in ('aime24', 'aime25', 'aime26'):
+                assert sum(b.requests[0].panel == year for b in manifest.blocks[half:half+9]) == 3
+    def generate(rows):
+        return [dict(panel=r['panel'], qid=r['qid'], rep=r['rep'], seed=r['seed'], token_ids=[42],
+                     finish_reason='stop', seconds=.01) for r in rows]
+    for key in rd.EARLY_SHARDS:
+        assert rd.evaluate(root, key, P, generate, lambda ids: r'</think>\boxed{42}')
+        assert len(read_json(root/'evaluation'/key/'marks.json')['graded']) == 18
+        assert rd.verified(root, key)
+    assert not (root/'evaluation/L0.early').exists()
+    with leases.try_lock(root/'supervisor.lock') as lock:
+        q = sup.Supervisor(doc, CARDS[:2], Observer(), lock, spawn=Process, resume=True)
+        assert 'L0.early' not in q.keys and set(rd.EARLY_SHARDS) <= q.done
+
+
+def _staged_supervisor(doc, obs, lock, spawn=Process):
+    doc['runtime'].update(staged_multi_gpu_acquire=True, sharded_early_eval=True)
+    q = sup.Supervisor(doc, CARDS[:2], obs, lock, spawn=spawn)
+    q.done.update({'cal4', 'plan4', 'scale4', 'D0', 'S0.4.eval'})
+    return q
+
+
+def test_staged_join_and_two_parked_shards_one_gate(tmp_path, monkeypatch):
+    # Physical device order need not match the UUID collation order.
+    monkeypatch.setattr(sys.modules[__name__], 'CARDS', tuple(reversed(CARDS)))
+    root, doc = document(tmp_path)
+    obs = Observer()
+    delayed = {}
+    def spawn(spec, env, directory):
+        proc = Process(spec, env, directory)
+        if spec['task'] == 'L0' or spec['task'] == rd.EARLY_SHARDS[0]:
+            file = proc.slot/'loaded.json'
+            delayed[spec['task'], spec['rank']] = file, read_json(file)
+            file.unlink()
+        return proc
+    with leases.try_lock(root/'supervisor.lock') as lock:
+        q = _staged_supervisor(doc, obs, lock, spawn)
+        assert q.tick()['active_loaded'] == {'L0': []}
+        job = q.active['L0']
+        first, second = CARDS[:2]
+        assert job.cards == (first,) and job.ranks[first].process.job['world'] == 2
+        assert read_json(q.book.path)['L0'] == dict(uuids=[first], disk=121, ram=64)
+        assert not (job.attempt/'go').exists()
+        publish_file(*delayed['L0', 0])
+        assert q.tick()['active_loaded'] == {'L0': [first]}
+        assert not (job.attempt/'go').exists()
+        obs.available = 2
+        assert q.tick()['active_loaded'] == {'L0': [first]}
+        assert job.cards == (first, second) and job.ranks[second].process.job['rank'] == 1
+        assert job.ranks[second].process.job['world'] == 2 and not (job.attempt/'go').exists()
+        assert read_json(q.book.path)['L0'] == dict(uuids=[first, second], disk=121, ram=64)
+        publish_file(*delayed['L0', 1])
+        assert q.tick()['active_loaded'] == {'L0': [first, second]}
+        assert (job.attempt/'go').is_file()
+        artifact = root/'exports/L0@100/ok'
+        publish_file(artifact, True)
+        rd.receipt(root, 'L0@100', [artifact])
+        complete(q, 'L0')
+        assert set(q.tick()['active']) == set(rd.EARLY_SHARDS)
+        a, b = [q.active[key] for key in rd.EARLY_SHARDS]
+        assert a.cards == (first,) and b.cards == (second,)
+        assert all(shard.lease.handles[u] is job.lease.handles[u] for u, shard in ((first, a), (second, b)))
+        assert (job.ranks[first].slot/'release').is_file() and not (job.ranks[second].slot/'release').exists()
+        assert q.transfer == a.key and not (a.attempt/'go').exists()
+        q.tick()
+        assert not (job.ranks[second].slot/'release').exists() and not b.ranks
+        publish_file(*delayed[a.key, 0])
+        q.tick()
+        assert (a.attempt/'go').is_file() and (job.ranks[second].slot/'release').is_file()
+        assert (b.attempt/'go').is_file() and q.transfer is None
+        events = [json.loads(line) for line in (root/'events.jsonl').read_text().splitlines()]
+        assert [(e['event'], e['uuid']) for e in events if e['event'] in ('release_grant', 'model_shard_loaded')] == [
+            ('release_grant', first), ('model_shard_loaded', first),
+            ('release_grant', second), ('model_shard_loaded', second)]
+        for key in rd.EARLY_SHARDS:
+            complete(q, key)
+        for _ in range(4):
+            q.tick()
+        assert not q.parked and not q.active and read_json(q.book.path) == {}
+        assert all(h.closed for h in job.lease.handles.values())
+
+
+@pytest.mark.parametrize('stop', [False, True])
+def test_staged_partial_abort_releases_uuid(tmp_path, stop):
+    root, doc = document(tmp_path)
+    obs = Observer()
+    with leases.try_lock(root/'supervisor.lock') as lock:
+        q = _staged_supervisor(doc, obs, lock)
+        q.tick()
+        job = q.active['L0']
+        if stop:
+            (root/'STOP').touch()
+        else:
+            job.ranks[CARDS[0]].process.rc = 1
+        state = q.tick()
+        assert not q.active and not state['active_loaded'] and not (job.attempt/'go').exists()
+        assert (job.attempt/'abort').exists() and read_json(q.book.path) == {}
+        assert job.lease.handles[CARDS[0]].closed and ('L0' in q.failed) != stop
+
+
+def test_dynamic_align_cpu_adamw_metrics_and_resume_identity(tmp_path):
+    root, _ = inputs(tmp_path)
+    with torch.random.fork_rng(devices=[]):
+        torch.random.default_generator.manual_seed(747)
+        actor = student.tiny_qwen('qwen3', vocab_size=260)
+        teachers = [fs.wrap_model(student.tiny_qwen('qwen2', vocab_size=260).eval().requires_grad_(False))
+                    for _ in range(2)]
+    models = workers.Models(fs.wrap_model(deepcopy(actor), checkpointing=True),
+                            fs.wrap_model(student.clone_frozen_reference(actor)), *teachers, tiny(), tiny(True))
+    fixed = fake_answer(workers.requests(read_json(root/'inputs/calibration.json'), 0, P, calibration=True))
+    publish_file(root/'cal4.json', fixed)
+    plan = workers.wave_plan(root, models, fixed, P)
+    workers.calibrate(root, models, fixed, plan, P)
+    def sample(snapshot, version, wanted, group):
+        return fake_answer(wanted)
+    kw = dict(protocol=P, steps=2, exports=(2,), save_every=1, code_sha='fixture', scratch=root/'scratch',
+              model_id={'qwen4': 'rev', 'justrl': 'rev', 'r1_15': 'rev'}, cpu_adamw=True,
+              dynamic_align_rho=.7, dynamic_align_probe_q=1, dynamic_align_anchor_steps=[1])
+    assert workers.train(root, 'L0', models, sample, **kw)
+    v2 = read_json(root/'L0/steps/1.json')
+    assert v2['grad_scope'] == 'full' and v2['n_probe_q'] == 1
+    assert set(('grad_norm_opd', 'grad_norm_rel', 'grad_cos', 'eff_lambda', 'gamma', 'raw_ratio',
+                'proj_ratio', 'proj_cos', 'clip_factor', 'replay_s', 'probe_abc', 'full_abc')) <= v2.keys()
+    last = read_json(root/'L0/steps/2.json')
+    assert last == read_json(root/'L0/progress.json') and last['grad_scope'] == 'probe'
+    assert workers.train(root, 'L0', models, sample, **kw)
+    for change in (dict(dynamic_align_rho=None), dict(dynamic_align_rho=.5),
+                   dict(dynamic_align_probe_q=2), dict(dynamic_align_anchor_steps=[])):
+        with pytest.raises(ValueError):
+            workers.train(root, 'L0', models, sample, **(kw | change))

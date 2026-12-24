@@ -10,6 +10,7 @@ from .spec import PAIR_SEEDS, Protocol, fingerprint
 
 
 ARMS = ('D0', 'L0')
+EARLY_SHARDS = ('L0.early.0', 'L0.early.1')
 EXPORTS = (100, 160, 200, 300)
 INPUTS = {'base4', 'cal_questions', 'pair4', 'bases4', 'w0', 'order0', 'panels', 'aime', 'aime24_25'}
 BASE_EVAL_MODELS = {'S0.4.eval': 'qwen4', 'justrl.eval': 'justrl', 'r1_15.eval': 'r1_15'}
@@ -86,8 +87,13 @@ def prepare(root, cfg, *, protocol=Protocol(), steps=300, validate=None):
 def eval_manifest(root, task, protocol):
     ids = read_json(root/'inputs/ids.json')
     blocks = ev.split_blocks(ids, protocol=protocol)
-    if task.endswith('.early'):
+    if task.endswith('.early') or task in EARLY_SHARDS:
         blocks = tuple(b for b in blocks if b.requests[0].panel.startswith('aime') and b.requests[0].rep < 16)
+        if task in EARLY_SHARDS:
+            # split_blocks is ordered by repetition half, panel, then six seeded question blocks.
+            shard = EARLY_SHARDS.index(task)
+            blocks = tuple(b for i, b in enumerate(blocks) if i % 6 // 3 == shard)
+            task = 'L0.early'  # Only the parent determines the weight version, not the output directory.
     if '.curve' in task:
         blocks = tuple(b for b in blocks if b.requests[0].panel in ('aime24', 'aime25') and b.requests[0].rep < 8)
     if task in BASE_EVAL_MODELS:

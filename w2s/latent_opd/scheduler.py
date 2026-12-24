@@ -6,6 +6,7 @@ from pathlib import Path
 
 from .eval_runner import publish_file, read_json
 from .leases import resource_lock
+from .runtime_data import EARLY_SHARDS
 from .spec import STAGES, TASKS
 
 
@@ -77,6 +78,15 @@ class ResourceBook:
             del active[key]
             publish_file(self.path, active)
 
+    def extend(self, key, uuid):
+        """A staged job reserved its full RAM and disk budget on the first rank."""
+        with resource_lock(self.root):
+            active = read_json(self.path)
+            if any(uuid in item['uuids'] for item in active.values()):
+                raise ValueError('device already reserved')
+            active[key]['uuids'].append(uuid)
+            publish_file(self.path, active)
+
     def rematch(self, key, old, new):
         with resource_lock(self.root):
             active = read_json(self.path)
@@ -88,9 +98,9 @@ class ResourceBook:
 
 def schedule(uuids, receipts, *, stage='1a', tier='A', t=80, failed=(), running=(), stop=False,
              blocked=(), waits=None, disk_gib=math.inf, ram_gib=math.inf, ram_by_task=None,
-             tasks=TASKS, disk_charge_fn=disk_charge):
+             tasks=TASKS, disk_charge_fn=disk_charge, card_order=None):
     """Homogeneous devices: UUID permutations are equivalent, enumerate every task subset."""
-    cards = sorted(uuids)
+    cards = sorted(uuids, key=card_order.index if card_order is not None else None)
     if len(cards) > 4 or len(set(cards)) != len(cards):
         raise ValueError('expected at most four distinct UUIDs')
     done, waits = set(receipts), waits or {}
@@ -108,7 +118,7 @@ def schedule(uuids, receipts, *, stage='1a', tier='A', t=80, failed=(), running=
             why.append('FAILED:retry=false')
         if k in blocked or (stage == '3' and 'questa_contract' in blocked):
             why.append('BLOCKED_CONTRACT')
-        if k not in eligible:
+        if ('L0.early' if k in EARLY_SHARDS else k) not in eligible:
             why.append('DISABLED_BY_BUDGET')
         if gates:
             why.append('WAITING_STAGE:'+','.join(sorted(gates)))

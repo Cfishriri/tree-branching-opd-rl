@@ -103,6 +103,7 @@ class Job:
     attempt: Path
     lease: object
     ranks: dict
+    world: int
     handoff: object = None
 
 
@@ -119,6 +120,12 @@ class Supervisor:
         single_gpu = self.cfg.get('single_gpu_4b', False)
         save_ckpts = self.cfg.get('save_checkpoints', True)
         eval_teachers = self.cfg.get('eval_teachers', False)
+        self.staged = self.cfg.get('staged_multi_gpu_acquire', False)
+        if type(self.staged) is not bool:
+            raise ValueError('invalid staged_multi_gpu_acquire')
+        self.sharded_early = self.cfg.get('sharded_early_eval', False)
+        if type(self.sharded_early) is not bool:
+            raise ValueError('invalid sharded_early_eval')
         if type(defer_s0) is not bool:
             raise ValueError('invalid defer_s0_eval')
         if type(single_gpu) is not bool:
@@ -141,6 +148,10 @@ class Supervisor:
             )
             for t in STAGE
         ) + extra
+        if self.sharded_early:
+            early = next(t for t in self.tasks if t.key == 'L0.early')
+            self.tasks = tuple(t for t in self.tasks if t != early) + tuple(
+                replace(early, key=key, hours=early.hours/2) for key in rd.EARLY_SHARDS)
         self.keys = {t.key for t in self.tasks}
         self.ram = {t.key: (96 if single_gpu and t.key in rd.ARMS else 32*t.min_gpus) for t in self.tasks}
         self.active, self.parked, self.waits, self.freeing = {}, {}, {}, None
@@ -250,7 +261,7 @@ class Supervisor:
         fds = [(h.fileno(), str(self.locks/(uuid+'.lock'))), (self.lock.fileno(), str(self.root/'supervisor.lock'))]
         spec = dict(task=job.key, owner=job.key, doc=str(self.root/'frozen.json'), parent=os.getpid(),
                     leases=fds, index=idx, uuid=uuid, slot=str(slot), attempt=str(job.attempt), worker=worker,
-                    rank=rank, world=len(job.cards), scratch=str(Path(self.cfg['shared_root'])/job.attempt.name))
+                    rank=rank, world=job.world, scratch=str(Path(self.cfg['shared_root'])/job.attempt.name))
         proc = self.spawn(spec, env, self.root)
         watcher = leases.ExternalPidWatcher(job.lease)
         watcher.warned = self.warned
@@ -291,18 +302,47 @@ class Supervisor:
             return
         attempt = self.root/'attempts'/uuid4().hex
         attempt.mkdir(parents=True)
-        job = Job(key, cards, attempt, lease, {})
+        world = next(t.min_gpus for t in self.tasks if t.key == key)
+        job = Job(key, cards, attempt, lease, {}, world)
         self.active[key] = job
         old = [u for u in cards if u in self.parked]
-        for uuid in old:
-            lease.handles[uuid] = self.parked[uuid].handle
         if old:
-            retiring = leases.LeaseGroup(self.mode, self.observer, self._mapped, set(self.cards), self.locks)
-            retiring.handles = {u: lease.handles[u] for u in old}
-            job.handoff = leases.StaggeredHandoff(retiring, sources_done=True, pg_destroyed=True,
-                                                   controllable=old, preload_before_pg=True)
+            self._handoff(job, old)
         for uuid in fresh:
             self._start_rank(job, uuid)
+
+    def _handoff(self, job, old):
+        retiring = leases.LeaseGroup(self.mode, self.observer, self._mapped, set(self.cards), self.locks)
+        retiring.handles = {u: self.parked[u].handle for u in old}
+        job.lease.handles.update(retiring.handles)
+        job.handoff = leases.StaggeredHandoff(retiring, sources_done=True, pg_destroyed=True,
+                                               controllable=old, preload_before_pg=True)
+
+    def _join_next(self, job, free):
+        # A staged rank has loaded its real reference but cannot initialize a partial PG.
+        if (len(job.ranks) < len(job.cards) or not all(self._loaded(u, r) for u, r in job.ranks.items())
+                or (job.attempt/'abort').exists() or (self.root/'STOP').exists()):
+            return
+        for u in free:
+            parked = u in self.parked
+            lease = None if parked else self._acquire((u,))
+            if not parked and lease is None:
+                continue
+            try:
+                self.book.extend(job.key, u)
+            except Exception:
+                if lease is not None:
+                    lease.close()
+                raise
+            job.cards += (u,)
+            free.remove(u)
+            if parked:
+                self._handoff(job, (u,))
+            else:
+                job.lease.handles[u] = lease.handles.pop(u)
+                self._start_rank(job, u)
+            self._advance(job)
+            return
 
     def _advance(self, job):
         gate = job.handoff
@@ -345,7 +385,7 @@ class Supervisor:
                 self.event(event='model_shard_loaded', task=job.key, uuid=u)
                 if gate.can_init_pg:
                     self.transfer = None
-        if len(job.ranks) == len(job.cards) and not (job.attempt/'go').exists() and all(
+        if len(job.ranks) == job.world and not (job.attempt/'go').exists() and all(
                 self._loaded(u, r) for u, r in job.ranks.items()):
             publish_file(job.attempt/'go', True)
 
@@ -402,7 +442,7 @@ class Supervisor:
                 continue
             for u, rank in job.ranks.items():
                 self._monitor(u, rank)
-            if stop and len(job.ranks) != len(job.cards):
+            if stop and (len(job.ranks) != job.world or self.staged and not (job.attempt/'go').exists()):
                 self._finish(job, failed=True)
                 continue
             try:
@@ -411,7 +451,7 @@ class Supervisor:
                 self.event(event='handoff_error', task=job.key, error=str(exc), retry=False)
                 self._finish(job, failed=True)
                 continue
-            if len(job.ranks) == len(job.cards) and all((r.slot/'parked.json').is_file() for r in job.ranks.values()):
+            if len(job.ranks) == job.world and all((r.slot/'parked.json').is_file() for r in job.ranks.values()):
                 for u, rank in job.ranks.items():
                     ack = read_json(rank.slot/'parked.json')
                     if ack != dict(pg_destroyed=True, pid=rank.process.pid, uuid=u):
@@ -428,9 +468,32 @@ class Supervisor:
                 if obs.uuid != u or not obs.idle:
                     continue
             free.append(u)
-        decision = self.book.reserve(free, self.done, ram_by_task=self.ram, tasks=self.tasks, failed=self.failed,
-                                     waits=self.waits, tier=self.doc['tier'], stop=stop,
-                                     disk_charge_fn=self.disk_charge_fn)
+        pending = next((j for j in self.active.values() if len(j.cards) < j.world), None)
+        if pending and free and not stop:
+            try:
+                self._join_next(pending, free)
+            except (OSError, ValueError, RuntimeError) as exc:
+                self.event(event='launch_error', task=pending.key, error=str(exc), retry=False)
+                self._finish(pending, failed=True)
+            # Do not give away the next rank while its predecessor is preloading.
+            if len(pending.cards) < pending.world:
+                free = []
+        options = dict(ram_by_task=self.ram, failed=self.failed, waits=self.waits,
+                       tier=self.doc['tier'], stop=stop, disk_charge_fn=self.disk_charge_fn)
+        if self.sharded_early:
+            # Use the requested device order, not lexicographic UUID order, for the release gates.
+            options['card_order'] = self.cards
+        decision = self.book.reserve(free, self.done, tasks=self.tasks, **options)
+        if self.staged and not pending and free and not decision['assignments'] and not stop:
+            # Only relax GPU_COUNT. Keep prerequisites, budget, full RAM and disk charges.
+            candidates = [replace(t, min_gpus=1) for t in self.tasks
+                          if len(free) < t.min_gpus <= len(self.cards)
+                          and decision['reasons'].get(t.key) == ['GPU_COUNT']]
+            if candidates:
+                staged = self.book.reserve(free[:1], self.done, tasks=candidates, **options)
+                decision['assignments'].update(staged['assignments'])
+                for k in staged['assignments']:
+                    del decision['reasons'][k]
         self.reasons.update(decision['reasons'])
         for k, group in decision['assignments'].items():
             if (self.root/'STOP').exists():
@@ -438,6 +501,8 @@ class Supervisor:
                 continue
             try:
                 self._dispatch(k, group)
+                if k in rd.EARLY_SHARDS and k in self.active:
+                    self._advance(self.active[k])
             except (OSError, ValueError, RuntimeError) as exc:
                 self.event(event='launch_error', task=k, error=str(exc), retry=False)
                 if k in self.active:
@@ -464,6 +529,10 @@ class Supervisor:
         record = dict(status=state, stop=stop, retry=False, pid=os.getpid(), observations=observations,
                       active={k: j.cards for k, j in self.active.items()}, parked=list(self.parked),
                       reasons=self.reasons, failed=sorted(self.failed), receipts=sorted(self.done), progress=progress)
+        if self.staged:
+            record['active_loaded'] = {
+                k: [u for u, r in j.ranks.items() if self._loaded(u, r) and r.process.poll() is None]
+                for k, j in self.active.items() if not (j.attempt/'abort').exists()}
         publish_file(self.root/'status.json', record)
         self.event(event='tick', **record)
         return record

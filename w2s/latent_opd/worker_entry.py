@@ -109,6 +109,8 @@ def _inference(job, root, cfg, protocol):
         raise ValueError('unapproved vLLM runtime')
     task = job['task']
     evaluation = task not in ('cal4', 'rollout')
+    if task in rd.EARLY_SHARDS and not cfg.get('sharded_early_eval', False):
+        raise ValueError('unexpected early evaluation shard')
     model_key = rd.BASE_EVAL_MODELS.get(task, 'qwen4')
     space = _space(model_key, cfg)
     model = cfg['models'][model_key]
@@ -256,6 +258,9 @@ def _training(job, root, cfg, protocol):
                           steps=int(cfg.get('train_steps', 300)),
                           scratch=job['scratch'], code_sha=cfg.get('resume_code_sha', cfg['code_sha']),
                           model_id=cfg['model_revisions'],
+                          dynamic_align_rho=cfg.get('dynamic_align_rho'),
+                          dynamic_align_probe_q=cfg.get('dynamic_align_probe_q', 8),
+                          dynamic_align_anchor_steps=cfg.get('dynamic_align_anchor_steps', (1, 50, 100)),
                           cpu_adamw=single_gpu, save_checkpoints=bool(cfg.get('save_checkpoints', True)))
         group.sync()
         return models

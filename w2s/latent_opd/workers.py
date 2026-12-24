@@ -1,6 +1,7 @@
 """Stage 1a model operations, shared by live ranks and CPU replay. No vLLM imports."""
 from dataclasses import dataclass, replace
 from pathlib import Path
+import math
 import time
 
 import torch
@@ -233,7 +234,8 @@ def _export(root, arm, model, version, group, optimizer=None):
 
 def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=Group(),
           exports=EXPORTS, save_every=10, code_sha, model_id, scratch, after_commit=None,
-          cpu_adamw=False, save_checkpoints=True):
+          cpu_adamw=False, save_checkpoints=True, dynamic_align_rho=None,
+          dynamic_align_probe_q=8, dynamic_align_anchor_steps=(1, 50, 100)):
     """All ranks participate in exports and audits; rollout returns this arm's global ordered rows."""
     if arm not in ARMS or not verified(root, 'plan4'):
         raise ValueError('unknown arm or missing frozen plan')
@@ -250,7 +252,19 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
         if not verified(root, 'scale4'):
             raise ValueError('missing calibrated lambda')
         scale = read_json(root/'scale4.json')['lambda_1to1']
-    arm_id = fingerprint('train', [science, arm, PAIR_SEEDS[0], steps, plan_doc['plan'], scale, order])
+    identity = [science, arm, PAIR_SEEDS[0], steps, plan_doc['plan'], scale, order]
+    alignment = {}
+    if arm == 'L0' and dynamic_align_rho is not None:
+        if (type(dynamic_align_rho) not in (int, float) or not math.isfinite(dynamic_align_rho)
+                or dynamic_align_rho < 0 or type(dynamic_align_probe_q) is not int
+                or not 0 < dynamic_align_probe_q <= protocol.prompts or dynamic_align_probe_q % group.world
+                or not isinstance(dynamic_align_anchor_steps, (list, tuple))
+                or any(type(t) is not int or t < 1 for t in dynamic_align_anchor_steps)):
+            raise ValueError('invalid dynamic alignment configuration')
+        alignment = dict(dynamic_align_rho=dynamic_align_rho, dynamic_align_probe_q=dynamic_align_probe_q,
+                         dynamic_align_anchor_steps=tuple(dynamic_align_anchor_steps))
+        identity.append(alignment)
+    arm_id = fingerprint('train', identity)
     path = root/arm/'checkpoints'
     device = next(models.actor.parameters()).device
     if cpu_adamw:
@@ -308,7 +322,8 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
             _audit(root, models, arm, i, fixed, online, plan, protocol, group)
         batches = _batches(models, online, plan, i, protocol, group)
         metrics = fs.train_step(*models.args, batches, opt, controller, scale=scale, protocol=protocol,
-                                world_size=group.world, reduce_sum=group.total, broadcast=group.broadcast)
+                                world_size=group.world, reduce_sum=group.total, broadcast=group.broadcast,
+                                step=i+1, **alignment)
         opt.zero_grad(set_to_none=True)
         if device.type == 'cuda':
             torch.cuda.synchronize()
