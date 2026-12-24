@@ -1,0 +1,176 @@
+=== 1. EXACT PAIRED EVALUATION ON 1160 MATCHED (panel, qid, rep) REQUESTS (r09 zero-error grader) ===
+  aime24 (n= 480): S0=72.50% (348, tr= 4.8%, tok=14351) | D0=74.38% (357, tr= 5.6%, tok=14902) | L0=73.33% (352, tr= 5.8%, tok=14599) | L0-D0=-1.04pp | L0-S0=+0.83pp
+  aime25 (n= 440): S0=64.32% (283, tr=11.6%, tok=17083) | D0=67.05% (295, tr=11.1%, tok=17055) | L0=67.95% (299, tr= 9.8%, tok=17190) | L0-D0=+0.91pp | L0-S0=+3.64pp
+  aime26 (n= 240): S0=62.08% (149, tr= 9.2%, tok=15612) | D0=67.50% (162, tr= 8.3%, tok=15966) | L0=65.00% (156, tr= 8.3%, tok=16306) | L0-D0=-2.50pp | L0-S0=+2.92pp
+  ALL    (n=1160): S0=67.24% (780, tr= 8.3%, tok=15648) | D0=70.17% (814, tr= 8.3%, tok=15939) | L0=69.57% (807, tr= 7.8%, tok=15935) | L0-D0=-0.60pp | L0-S0=+2.33pp
+  Question-clustered bootstrap L0 - D0: median=-0.60pp, 95%CI=[-2.63, +1.28]pp, P(>0)=0.262
+  Question-clustered bootstrap D0 - S0: median=+2.89pp, 95%CI=[+1.17, +4.78]pp, P(>0)=1.000
+  Question-clustered bootstrap L0 - S0: median=+2.29pp, 95%CI=[+0.34, +4.42]pp, P(>0)=0.987
+
+  Biggest L0 < D0 losses (top 10 questions):
+    aime25:10  (n=16): S0= 3 D0= 6 L0= 2 (L0-D0=-4)
+    aime26:17  (n= 8): S0= 2 D0= 5 L0= 1 (L0-D0=-4)
+    aime26:2   (n= 8): S0= 6 D0= 8 L0= 4 (L0-D0=-4)
+    aime24:24  (n=16): S0=15 D0=16 L0=13 (L0-D0=-3)
+    aime26:11  (n= 8): S0= 1 D0= 5 L0= 2 (L0-D0=-3)
+    aime24:27  (n=16): S0=14 D0=15 L0=13 (L0-D0=-2)
+    aime24:4   (n=16): S0= 1 D0= 4 L0= 2 (L0-D0=-2)
+    aime25:28  (n=16): S0=14 D0=15 L0=13 (L0-D0=-2)
+    aime24:1   (n=16): S0=16 D0=16 L0=15 (L0-D0=-1)
+    aime24:23  (n=16): S0= 9 D0=11 L0=10 (L0-D0=-1)
+  Biggest L0 > D0 wins (top 10 questions):
+    aime25:8   (n=16): S0= 6 D0= 9 L0=13 (L0-D0=+4)
+    aime26:27  (n= 8): S0= 1 D0= 1 L0= 3 (L0-D0=+2)
+    aime26:18  (n= 8): S0= 3 D0= 4 L0= 6 (L0-D0=+2)
+    aime25:22  (n=16): S0= 5 D0= 6 L0= 8 (L0-D0=+2)
+    aime25:19  (n=16): S0= 8 D0= 8 L0=10 (L0-D0=+2)
+    aime25:11  (n= 8): S0= 7 D0= 5 L0= 7 (L0-D0=+2)
+    aime26:9   (n= 8): S0= 1 D0= 0 L0= 1 (L0-D0=+1)
+    aime26:26  (n= 8): S0= 3 D0= 3 L0= 4 (L0-D0=+1)
+    aime26:10  (n= 8): S0= 0 D0= 0 L0= 1 (L0-D0=+1)
+    aime25:6   (n=16): S0= 2 D0= 2 L0= 3 (L0-D0=+1)
+
+=== 2. TRAINING DYNAMICS COMPARISON (STEPS 1..100: D0 vs L0) ===
+  Logged step metric keys: ['alpha', 'arm', 'committed', 'export_s', 'free_bytes', 'global_responses', 'global_tokens', 'grad_norm', 'peak_allocated', 'peak_reserved', 'rollout_s', 'step', 'training_eta', 'update_audit_s', 'wall_s', 'world_size']
+  alpha                    | D0: mean=2.207 med=2.261 p90=2.377 max=2.475 min=1.831
+                           | L0: mean=2.088 med=2.129 p90=2.323 max=2.475 min=1.706
+  global_responses         | D0: mean=256 med=256 p90=256 max=256 min=256
+                           | L0: mean=256 med=256 p90=256 max=256 min=256
+  global_tokens            | D0: mean=5.191e+05 med=5.195e+05 p90=5.23e+05 max=5.243e+05 min=5.081e+05
+                           | L0: mean=5.187e+05 med=5.189e+05 p90=5.224e+05 max=5.241e+05 min=5.087e+05
+  grad_norm                | D0: mean=1.012 med=0.7973 p90=1.576 max=3.58 min=0.4989
+                           | L0: mean=2.944 med=1.903 p90=4.379 max=50.62 min=0.9638
+
+  Trajectory snapshots (Step 1, 10, 20, 30, 50, 75, 100):
+    step=  1 | D0: gnorm=3.575 alpha=2.475 kl=0.0000 tok=516665 | L0: gnorm=6.007 alpha=2.475 kl=0.0000 tok=518336
+    step=  5 | D0: gnorm=2.921 alpha=2.377 kl=0.0000 tok=518438 | L0: gnorm=17.059 alpha=2.377 kl=0.0000 tok=519673
+    step= 10 | D0: gnorm=1.419 alpha=2.261 kl=0.0000 tok=516835 | L0: gnorm=4.111 alpha=2.261 kl=0.0000 tok=517931
+    step= 20 | D0: gnorm=1.570 alpha=2.045 kl=0.0000 tok=515232 | L0: gnorm=2.334 alpha=2.045 kl=0.0000 tok=516402
+    step= 30 | D0: gnorm=0.801 alpha=1.849 kl=0.0000 tok=523993 | L0: gnorm=1.735 alpha=1.849 kl=0.0000 tok=523222
+    step= 40 | D0: gnorm=1.155 alpha=2.002 kl=0.0000 tok=516095 | L0: gnorm=1.427 alpha=1.741 kl=0.0000 tok=518628
+    step= 50 | D0: gnorm=0.798 alpha=2.212 kl=0.0000 tok=521305 | L0: gnorm=2.746 alpha=1.923 kl=0.0000 tok=518468
+    step= 60 | D0: gnorm=0.633 alpha=2.443 kl=0.0000 tok=514127 | L0: gnorm=1.456 alpha=2.124 kl=0.0000 tok=511116
+    step= 75 | D0: gnorm=0.515 alpha=2.231 kl=0.0000 tok=518666 | L0: gnorm=2.450 alpha=2.276 kl=0.0000 tok=515562
+    step= 90 | D0: gnorm=0.557 alpha=2.344 kl=0.0000 tok=522628 | L0: gnorm=1.417 alpha=2.121 kl=0.0000 tok=522795
+    step=100 | D0: gnorm=0.523 alpha=2.343 kl=0.0000 tok=524288 | L0: gnorm=1.067 alpha=2.206 kl=0.0000 tok=524087
+
+=== 3. SCALE4 CALIBRATION & L0 GRAD_NORM SPIKES ===
+  scale4.json: {"alignment": 0.7473920326382228, "c": 0.11718970090218872, "lambda_1to1": 86.91439454709605}
+  Top 10 L0 grad_norm steps: [(18, 50.618), (5, 17.059), (54, 14.718), (1, 6.007), (2, 5.459), (3, 4.912), (12, 4.83), (4, 4.829), (6, 4.513), (7, 4.379)]
+  Top 10 D0 grad_norm steps: [(2, 3.58), (1, 3.575), (3, 3.383), (4, 3.325), (5, 2.921), (6, 2.881), (7, 2.712), (8, 2.539), (9, 1.689), (19, 1.576)]
+  Count L0 grad_norm > 5.0: 5/100; > 10.0: 3/100
+  Count D0 grad_norm > 5.0: 0/100; > 10.0: 0/100
+
+=== 4. DYNAMIC OT AUDITS (STEP 0, 50, 100: D0 vs L0) ===
+
+  --- Source: fixed_cal ---
+    Step   0:
+      degenerate_w0                    | D0=0 | L0=0
+      degenerate_wplus                 | D0=0 | L0=0
+      drift_l1_w0                      | D0=0.00040145576445322153 | L0=0.0004845409788597149
+      drift_tv_w0                      | D0=0.00020072788222661077 | L0=0.00024227048942985745
+      exact_lp_excess_cost             | D0=0.026903345582514986 | L0=0.026902370697043463
+      frozen_plan_cost_w0              | D0=0.13875280670201262 | L0=0.13878612738485727
+      frozen_plan_excess_cost          | D0=-2.725941028865385e-06 | L0=-3.981041744078622e-06
+      frozen_plan_obj_gap              | D0=1.2032650518835328e-08 | L0=1.3145051868363754e-08
+      initial_plan_id                  | D0=26691a8ca3c3f235765a6f843f1c58d0578923cdc3dd03c48ebe481c7250a6db | L0=26691a8ca3c3f235765a6f843f1c58d0578923cdc3dd03c48ebe481c7250a6db
+      ot_cost_w0                       | D0=0.13875553264304147 | L0=0.13879010842660133
+      ot_cost_wplus                    | D0=0.1407756898676126 | L0=0.14079870078712076
+      tv_wplus_vs_w0                   | D0=0.009278983757979566 | L0=0.009283437565707976
+      wall_seconds                     | D0=100.84089852496982 | L0=572.1319348625839
+      [ot_parameters]:
+        beta                           | D0=0.25 | L0=0.25
+        epsilon                        | D0=0.05 | L0=0.05
+        gamma                          | D0=1.0 | L0=1.0
+    Step  50:
+      degenerate_w0                    | D0=0 | L0=0
+      degenerate_wplus                 | D0=0 | L0=0
+      drift_l1_w0                      | D0=0.007648004604342528 | L0=0.012319778716425929
+      drift_tv_w0                      | D0=0.003824002302171264 | L0=0.0061598893582129645
+      exact_lp_excess_cost             | D0=0.026694245450700167 | L0=0.02658234444290578
+      frozen_plan_cost_w0              | D0=0.14048585308784342 | L0=0.14309564332477448
+      frozen_plan_excess_cost          | D0=-0.00013783064715508427 | L0=-0.00023961255781301672
+      frozen_plan_obj_gap              | D0=5.341052756097791e-06 | L0=2.0399163401287095e-05
+      initial_plan_id                  | D0=26691a8ca3c3f235765a6f843f1c58d0578923cdc3dd03c48ebe481c7250a6db | L0=26691a8ca3c3f235765a6f843f1c58d0578923cdc3dd03c48ebe481c7250a6db
+      ot_cost_w0                       | D0=0.1406236837349985 | L0=0.14333525588258747
+      ot_cost_wplus                    | D0=0.13974413647330777 | L0=0.14160382604256902
+      tv_wplus_vs_w0                   | D0=0.010604849142303094 | L0=0.012961141705593591
+      wall_seconds                     | D0=101.28926516696811 | L0=580.5543843023479
+      [ot_parameters]:
+        beta                           | D0=0.25 | L0=0.25
+        epsilon                        | D0=0.05 | L0=0.05
+        gamma                          | D0=1.0 | L0=1.0
+    Step 100:
+      degenerate_w0                    | D0=0 | L0=0
+      degenerate_wplus                 | D0=0 | L0=0
+      drift_l1_w0                      | D0=0.008458737096261543 | L0=0.01248504551537493
+      drift_tv_w0                      | D0=0.0042293685481307715 | L0=0.006242522757687465
+      exact_lp_excess_cost             | D0=0.026594502699841205 | L0=0.026594963765124192
+      frozen_plan_cost_w0              | D0=0.14032688835972976 | L0=0.1427370007811249
+      frozen_plan_excess_cost          | D0=-0.0002183097496460025 | L0=-0.00022029977147553417
+      frozen_plan_obj_gap              | D0=7.69367647689243e-06 | L0=1.8316294105875415e-05
+      initial_plan_id                  | D0=26691a8ca3c3f235765a6f843f1c58d0578923cdc3dd03c48ebe481c7250a6db | L0=26691a8ca3c3f235765a6f843f1c58d0578923cdc3dd03c48ebe481c7250a6db
+      ot_cost_w0                       | D0=0.14054519810937577 | L0=0.14295730055260042
+      ot_cost_wplus                    | D0=0.13992457972048206 | L0=0.14128481435927653
+      tv_wplus_vs_w0                   | D0=0.010912876519124662 | L0=0.012666501035586501
+      wall_seconds                     | D0=103.87811070494354 | L0=574.9243245907128
+      [ot_parameters]:
+        beta                           | D0=0.25 | L0=0.25
+        epsilon                        | D0=0.05 | L0=0.05
+        gamma                          | D0=1.0 | L0=1.0
+
+  --- Source: on_policy ---
+    Step   0:
+      degenerate_w0                    | D0=0 | L0=0
+      degenerate_wplus                 | D0=0 | L0=0
+      drift_l1_w0                      | D0=0.007013904674755079 | L0=0.007490005209108846
+      drift_tv_w0                      | D0=0.0035069523373775393 | L0=0.003745002604554423
+      exact_lp_excess_cost             | D0=0.02687438620121585 | L0=0.026857388964538615
+      frozen_plan_cost_w0              | D0=0.14254861003206273 | L0=0.14284810288936556
+      frozen_plan_excess_cost          | D0=-0.0001652801371401459 | L0=-0.00017922176803238077
+      frozen_plan_obj_gap              | D0=3.0353051195685006e-06 | L0=3.3151786274029536e-06
+      initial_plan_id                  | D0=26691a8ca3c3f235765a6f843f1c58d0578923cdc3dd03c48ebe481c7250a6db | L0=26691a8ca3c3f235765a6f843f1c58d0578923cdc3dd03c48ebe481c7250a6db
+      ot_cost_w0                       | D0=0.14271389016920288 | L0=0.14302732465739793
+      ot_cost_wplus                    | D0=0.14496178688740496 | L0=0.14522206503955523
+      tv_wplus_vs_w0                   | D0=0.009466188108387702 | L0=0.009471922233609001
+      wall_seconds                     | D0=100.39562692120671 | L0=579.4404029008001
+      [ot_parameters]:
+        beta                           | D0=0.25 | L0=0.25
+        epsilon                        | D0=0.05 | L0=0.05
+        gamma                          | D0=1.0 | L0=1.0
+    Step  50:
+      degenerate_w0                    | D0=0 | L0=0
+      degenerate_wplus                 | D0=0 | L0=0
+      drift_l1_w0                      | D0=0.014767409844925826 | L0=0.018236175655243297
+      drift_tv_w0                      | D0=0.007383704922462913 | L0=0.009118087827621649
+      exact_lp_excess_cost             | D0=0.02647165906022713 | L0=0.026239209575311243
+      frozen_plan_cost_w0              | D0=0.13459848531841015 | L0=0.1377297022106998
+      frozen_plan_excess_cost          | D0=-0.00029414498152693686 | L0=-0.0005294127540441619
+      frozen_plan_obj_gap              | D0=1.4192873041326735e-05 | L0=2.3543413119991776e-05
+      initial_plan_id                  | D0=26691a8ca3c3f235765a6f843f1c58d0578923cdc3dd03c48ebe481c7250a6db | L0=26691a8ca3c3f235765a6f843f1c58d0578923cdc3dd03c48ebe481c7250a6db
+      ot_cost_w0                       | D0=0.1348926302999371 | L0=0.138259114964744
+      ot_cost_wplus                    | D0=0.13516318003936173 | L0=0.1377816739845252
+      tv_wplus_vs_w0                   | D0=0.00958136447254645 | L0=0.011764189166006671
+      wall_seconds                     | D0=101.77077169157565 | L0=581.2542674485594
+      [ot_parameters]:
+        beta                           | D0=0.25 | L0=0.25
+        epsilon                        | D0=0.05 | L0=0.05
+        gamma                          | D0=1.0 | L0=1.0
+    Step 100:
+      degenerate_w0                    | D0=0 | L0=0
+      degenerate_wplus                 | D0=0 | L0=0
+      drift_l1_w0                      | D0=0.015647102555539583 | L0=0.01825838719284165
+      drift_tv_w0                      | D0=0.007823551277769791 | L0=0.009129193596420825
+      exact_lp_excess_cost             | D0=0.026520175288996476 | L0=0.02648816017424499
+      frozen_plan_cost_w0              | D0=0.1346391993272393 | L0=0.1366169760884627
+      frozen_plan_excess_cost          | D0=-0.0003189077957823827 | L0=-0.0003336524070577505
+      frozen_plan_obj_gap              | D0=1.4592052753240644e-05 | L0=2.120410416742624e-05
+      initial_plan_id                  | D0=26691a8ca3c3f235765a6f843f1c58d0578923cdc3dd03c48ebe481c7250a6db | L0=26691a8ca3c3f235765a6f843f1c58d0578923cdc3dd03c48ebe481c7250a6db
+      ot_cost_w0                       | D0=0.1349581071230217 | L0=0.13695062849552048
+      ot_cost_wplus                    | D0=0.13532662844886634 | L0=0.13626187477599744
+      tv_wplus_vs_w0                   | D0=0.009591397061226817 | L0=0.011349500730437377
+      wall_seconds                     | D0=102.68811314739287 | L0=589.6739906501025
+      [ot_parameters]:
+        beta                           | D0=0.25 | L0=0.25
+        epsilon                        | D0=0.05 | L0=0.05
+        gamma                          | D0=1.0 | L0=1.0

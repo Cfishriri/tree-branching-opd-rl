@@ -18,6 +18,21 @@ def process_title(exp_name, *, end_time=None):
     return exp_name+'_end_'+end_time.replace(':', '_')
 
 
+def flock_retry(fd, op, *, attempts=8, delay=0.05):
+    """Retry transient Lustre/NFS flock EIO/EINTR/ESTALE without masking real lock contention."""
+    import fcntl
+    transient = tuple(e for e in (getattr(errno, 'EIO', None), getattr(errno, 'EINTR', None),
+                                  getattr(errno, 'ESTALE', None)) if e is not None)
+    for attempt in range(attempts):
+        try:
+            fcntl.flock(fd, op)
+            return
+        except OSError as exc:
+            if exc.errno not in transient or attempt+1 >= attempts:
+                raise
+            time.sleep(delay*(attempt+1))
+
+
 def try_lock(path):
     """Never unlink a lock file: its inode is the shared identity."""
     path = Path(path)
@@ -31,7 +46,7 @@ def try_lock(path):
             msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
         else:
             import fcntl
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            flock_retry(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError as exc:
         handle.close()
         if exc.errno in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):

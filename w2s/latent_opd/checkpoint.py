@@ -206,8 +206,9 @@ def _lock(root):
     lock = Path(root)/'.checkpoint-lock'
     if os.name == 'posix':
         import fcntl
+        from .leases import flock_retry
         with lock.open('a+b') as handle:
-            fcntl.flock(handle, fcntl.LOCK_EX)
+            flock_retry(handle, fcntl.LOCK_EX)
             yield  # close releases flock even if the caller raises
         return
     deadline = time.monotonic()+10

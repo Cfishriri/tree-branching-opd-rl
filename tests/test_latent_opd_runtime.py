@@ -850,3 +850,25 @@ def test_dynamic_align_cpu_adamw_metrics_and_resume_identity(tmp_path):
                    dict(dynamic_align_probe_q=2), dict(dynamic_align_anchor_steps=[])):
         with pytest.raises(ValueError):
             workers.train(root, 'L0', models, sample, **(kw | change))
+
+
+def test_flock_retry_handles_transient_eio_not_contention(monkeypatch):
+    import errno
+    from types import SimpleNamespace
+    calls = []
+    def fake_flock(fd, op):
+        calls.append((fd, op))
+        if len(calls) <= 2:
+            raise OSError(errno.EIO, 'transient lustre flock EIO')
+    monkeypatch.setitem(sys.modules, 'fcntl', SimpleNamespace(flock=fake_flock))
+    leases.flock_retry(7, 6, attempts=5, delay=0.0)
+    assert len(calls) == 3
+
+    calls.clear()
+    def busy_flock(fd, op):
+        calls.append((fd, op))
+        raise OSError(errno.EAGAIN, 'locked by peer')
+    monkeypatch.setitem(sys.modules, 'fcntl', SimpleNamespace(flock=busy_flock))
+    with pytest.raises(OSError) as exc:
+        leases.flock_retry(7, 6, attempts=5, delay=0.0)
+    assert exc.value.errno == errno.EAGAIN and len(calls) == 1

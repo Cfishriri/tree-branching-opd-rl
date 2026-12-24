@@ -12,7 +12,7 @@ from uuid import UUID
 
 from . import runtime_data as rd
 from .eval_runner import build_worker_env, publish_file, read_json
-from .leases import process_title
+from .leases import flock_retry, process_title
 from .spec import MODELS, Protocol
 
 
@@ -33,7 +33,7 @@ def admit(job):
     for fd, path in job['leases']:
         if not os.path.samestat(os.fstat(fd), os.stat(path, follow_symlinks=False)):
             raise ValueError('lease identity mismatch')
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        flock_retry(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     if len(job['leases']) != 2 or Path(job['leases'][0][1]).name != expected+'.lock':
         raise ValueError('missing lease')
     driver = ctypes.CDLL('libcuda.so.1')
@@ -117,11 +117,13 @@ def _inference(job, root, cfg, protocol):
     cap = protocol.eval_cap if evaluation else protocol.response_cap
     context = 36864 if evaluation else 3072
     offloaded_rollout = (task == 'rollout' and bool(cfg.get('single_gpu_4b', False)))
+    kv_gib = int(cfg.get('rollout_kv_cache_gib', 14))
+    rollout_seqs = int(cfg.get('rollout_max_num_seqs', 64 if offloaded_rollout else 32))
     params = ({} if evaluation else dict(enforce_eager=True) if offloaded_rollout
-              else dict(kv_cache_memory_bytes=14*2**30, enforce_eager=True))
+              else dict(kv_cache_memory_bytes=kv_gib*2**30, enforce_eager=True))
     llm = vllm.LLM(model=model, dtype='bfloat16', tensor_parallel_size=1, generation_config='vllm',
                    enable_prefix_caching=False, max_model_len=context,
-                   max_num_seqs=128 if evaluation else (64 if offloaded_rollout else 32),
+                   max_num_seqs=128 if evaluation else rollout_seqs,
                    max_num_batched_tokens=4096, enable_chunked_prefill=True, trust_remote_code=False,
                    gpu_memory_utilization=.88 if evaluation else (.75 if offloaded_rollout else .40), **params)
     if task != 'rollout':
@@ -261,7 +263,8 @@ def _training(job, root, cfg, protocol):
                           dynamic_align_rho=cfg.get('dynamic_align_rho'),
                           dynamic_align_probe_q=cfg.get('dynamic_align_probe_q', 8),
                           dynamic_align_anchor_steps=cfg.get('dynamic_align_anchor_steps', (1, 50, 100)),
-                          cpu_adamw=single_gpu, save_checkpoints=bool(cfg.get('save_checkpoints', True)))
+                          cpu_adamw=single_gpu, save_checkpoints=bool(cfg.get('save_checkpoints', True)),
+                          save_every=int(cfg.get('save_every', 10)))
         group.sync()
         return models
     finally:
