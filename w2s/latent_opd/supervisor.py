@@ -12,7 +12,7 @@ from uuid import uuid4
 
 from . import leases, runtime_data as rd, scheduler
 from .eval_runner import build_worker_env, publish_file, read_json
-from .spec import TASKS, Protocol, fingerprint
+from .spec import TASKS, Protocol, Task, fingerprint
 
 
 # D also needs the frozen plan for its observational audit, not for the direct loss.
@@ -118,14 +118,21 @@ class Supervisor:
         defer_s0 = self.cfg.get('defer_s0_eval', False)
         single_gpu = self.cfg.get('single_gpu_4b', False)
         save_ckpts = self.cfg.get('save_checkpoints', True)
+        eval_teachers = self.cfg.get('eval_teachers', False)
         if type(defer_s0) is not bool:
             raise ValueError('invalid defer_s0_eval')
         if type(single_gpu) is not bool:
             raise ValueError('invalid single_gpu_4b')
         if type(save_ckpts) is not bool:
             raise ValueError('invalid save_checkpoints')
+        if type(eval_teachers) is not bool:
+            raise ValueError('invalid eval_teachers')
         self.disk_charge_fn = (scheduler.disk_charge if save_ckpts
                                else (lambda t: 10 if t.steps4 else scheduler.disk_charge(t)))
+        extra = (
+            Task('justrl.eval', '1a', 1, 108, ('base4', 'panels'), 7.0),
+            Task('r1_15.eval', '1a', 1, 107, ('base4', 'panels'), 7.0),
+        ) if eval_teachers else ()
         self.tasks = tuple(
             replace(
                 t,
@@ -133,7 +140,8 @@ class Supervisor:
                 requires=(*t.requires, *rd.ARMS) if defer_s0 and t.key == 'S0.4.eval' else t.requires,
             )
             for t in STAGE
-        )
+        ) + extra
+        self.keys = {t.key for t in self.tasks}
         self.ram = {t.key: (96 if single_gpu and t.key in rd.ARMS else 32*t.min_gpus) for t in self.tasks}
         self.active, self.parked, self.waits, self.freeing = {}, {}, {}, None
         self.done, self.failed = set(rd.INPUTS), set()
@@ -149,7 +157,7 @@ class Supervisor:
         if self.book.path.exists():
             for k in read_json(self.book.path):
                 self.book.release(k)
-        for k in sorted(KEYS):
+        for k in sorted(self.keys):
             if (self.root/'failures'/(k+'.json')).exists():
                 self.failed.add(k)
                 continue
@@ -446,12 +454,12 @@ class Supervisor:
         progress.update({k: read_json(self.root/'evaluation'/k/'progress.json') for k in self.active
                          if (self.root/'evaluation'/k/'progress.json').is_file()})
         state = 'RUNNING' if self.active or self.parked else (
-            'STOPPED' if stop else 'DONE' if KEYS <= self.done else 'WAITING')
+            'STOPPED' if stop else 'DONE' if self.keys <= self.done else 'WAITING')
         if state == 'WAITING' and self.failed:
             blocked = set(self.failed)
             for _ in self.tasks:
                 blocked.update(t.key for t in self.tasks if any(k.split('@')[0] in blocked and k not in self.done for k in t.requires))
-            if KEYS <= self.done | blocked:
+            if self.keys <= self.done | blocked:
                 state = 'BLOCKED'
         record = dict(status=state, stop=stop, retry=False, pid=os.getpid(), observations=observations,
                       active={k: j.cards for k, j in self.active.items()}, parked=list(self.parked),

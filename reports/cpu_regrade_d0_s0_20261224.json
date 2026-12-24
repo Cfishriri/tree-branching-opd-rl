@@ -1,0 +1,108 @@
+{
+  "D0.early": {
+    "blocks": 36,
+    "summary": {
+      "aime24": {
+        "orig_correct": 336,
+        "new_correct": 357,
+        "total": 480,
+        "orig_pct": 70.0,
+        "new_pct": 74.38
+      },
+      "aime25": {
+        "orig_correct": 292,
+        "new_correct": 319,
+        "total": 480,
+        "orig_pct": 60.83,
+        "new_pct": 66.46
+      },
+      "aime26": {
+        "orig_correct": 317,
+        "new_correct": 328,
+        "total": 480,
+        "orig_pct": 66.04,
+        "new_pct": 68.33
+      },
+      "AIME-3": {
+        "orig_correct": 945,
+        "new_correct": 1004,
+        "total": 1440,
+        "orig_pct": 65.62,
+        "new_pct": 69.72
+      },
+      "ALL": {
+        "orig_correct": 945,
+        "new_correct": 1004,
+        "total": 1440,
+        "orig_pct": 65.62,
+        "new_pct": 69.72
+      }
+    },
+    "reasons": {
+      "correct": 1004,
+      "wrong": 283,
+      "truncated": 121,
+      "not_aime_integer": 32
+    }
+  },
+  "S0.4.eval": {
+    "blocks": 70,
+    "summary": {
+      "aime24": {
+        "orig_correct": 656,
+        "new_correct": 700,
+        "total": 960,
+        "orig_pct": 68.33,
+        "new_pct": 72.92
+      },
+      "aime25": {
+        "orig_correct": 374,
+        "new_correct": 409,
+        "total": 640,
+        "orig_pct": 58.44,
+        "new_pct": 63.91
+      },
+      "aime26": {
+        "orig_correct": 285,
+        "new_correct": 297,
+        "total": 480,
+        "orig_pct": 59.38,
+        "new_pct": 61.88
+      },
+      "hmmt_feb26": {
+        "orig_correct": 216,
+        "new_correct": 224,
+        "total": 528,
+        "orig_pct": 40.91,
+        "new_pct": 42.42
+      },
+      "hmmt_nov25": {
+        "orig_correct": 236,
+        "new_correct": 239,
+        "total": 480,
+        "orig_pct": 49.17,
+        "new_pct": 49.79
+      },
+      "AIME-3": {
+        "orig_correct": 1315,
+        "new_correct": 1406,
+        "total": 2080,
+        "orig_pct": 63.22,
+        "new_pct": 67.6
+      },
+      "ALL": {
+        "orig_correct": 1767,
+        "new_correct": 1869,
+        "total": 3088,
+        "orig_pct": 57.22,
+        "new_pct": 60.52
+      }
+    },
+    "reasons": {
+      "correct": 1869,
+      "not_aime_integer": 49,
+      "wrong": 896,
+      "truncated": 274
+    }
+  }
+}

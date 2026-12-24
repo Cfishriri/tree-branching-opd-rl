@@ -12,6 +12,7 @@ from .spec import PAIR_SEEDS, Protocol, fingerprint
 ARMS = ('D0', 'L0')
 EXPORTS = (100, 160, 200, 300)
 INPUTS = {'base4', 'cal_questions', 'pair4', 'bases4', 'w0', 'order0', 'panels', 'aime', 'aime24_25'}
+BASE_EVAL_MODELS = {'S0.4.eval': 'qwen4', 'justrl.eval': 'justrl', 'r1_15.eval': 'r1_15'}
 
 
 def sha(path):
@@ -89,8 +90,8 @@ def eval_manifest(root, task, protocol):
         blocks = tuple(b for b in blocks if b.requests[0].panel.startswith('aime') and b.requests[0].rep < 16)
     if '.curve' in task:
         blocks = tuple(b for b in blocks if b.requests[0].panel in ('aime24', 'aime25') and b.requests[0].rep < 8)
-    if task == 'S0.4.eval':
-        version = 'base4'
+    if task in BASE_EVAL_MODELS:
+        version = 'base4' if task == 'S0.4.eval' else BASE_EVAL_MODELS[task]
     else:
         arm, suffix = task.split('.')
         step = {'end': 300, 'early': 100}.get(suffix, suffix.removeprefix('curve'))
@@ -101,8 +102,10 @@ def eval_manifest(root, task, protocol):
                        blocks=blocks, grader=protocol.grader)
 
 
-def evaluate(root, task, protocol, generate, decode):
+def evaluate(root, task, protocol, generate, decode, *, model=None):
     from .grade import SymbolicJudge, grade
+    from .spec import MODELS
+    model = model or MODELS[BASE_EVAL_MODELS.get(task, 'qwen4')]
     manifest = eval_manifest(root, task, protocol)
     directory = root/'evaluation'/task
     panels = read_json(root/'inputs/panels.json')
@@ -128,7 +131,7 @@ def evaluate(root, task, protocol, generate, decode):
                 cut = row['finish_reason'] == 'length'
                 result = grade(decode(row['token_ids']), lookup[r.panel, r.qid]['gold'],
                                contest='aime' if r.panel.startswith('aime') else 'hmmt',
-                               protocol=protocol, truncated=cut, judge=judge)
+                               protocol=protocol, model=model, truncated=cut, judge=judge)
                 grades.append(dict(**asdict(r), correct=result.strict_score, format_error=result.format_error,
                                    truncated=cut, length=len(row['token_ids']), reason=result.reason))
             ev.write_block(directory, manifest, block, 'graded', grades)

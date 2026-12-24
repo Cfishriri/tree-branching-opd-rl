@@ -503,3 +503,60 @@ def test_resume_from_checkpoint_into_milestone_only_mode(tmp_path):
     assert rd.verified(r2, 'D0') and rd.verified(r2, 'D0@2')
     assert not (r2/'D0/checkpoints/gen-2').exists()
     assert read_json(r2/'D0/progress.json')['step'] == 2
+
+
+def test_eval_teachers_schedules_and_binds_teacher_models(tmp_path, monkeypatch):
+    from types import ModuleType
+    from w2s.latent_opd import worker_entry as entry
+
+    root, doc = document(tmp_path)
+    doc['runtime'].update(eval_teachers=True, single_gpu_4b=True, save_checkpoints=False)
+    doc['tier'] = 'B'
+    publish_file(root/'frozen.json', doc)
+    obs = Observer()
+    with leases.try_lock(root/'supervisor.lock') as lock:
+        q = sup.Supervisor(doc, CARDS, obs, lock, spawn=Process)
+        q.done.update({'cal4', 'plan4', 'scale4'})
+        q.failed.update({'D0', 'L0', 'S0.4.eval'})
+        q.tick()
+        q.tick()
+        assert set(q.active) == {'justrl.eval'} and len(q.active['justrl.eval'].cards) == 1
+        complete(q, 'justrl.eval')
+        for _ in range(4):
+            q.tick()
+            if 'r1_15.eval' in q.active and (q.active['r1_15.eval'].attempt/'go').exists():
+                break
+        assert set(q.active) == {'r1_15.eval'}
+        (root/'STOP').touch()
+        complete(q, 'r1_15.eval', stopped=True)
+        for _ in range(4):
+            q.tick()
+        assert not q.parked
+
+    # Verify _inference loads the exact teacher model path & space for justrl.eval / r1_15.eval
+    class Captured(Exception):
+        pass
+
+    seen = []
+
+    def construct(**kwargs):
+        seen.append(kwargs['model'])
+        raise Captured
+
+    module = ModuleType('vllm')
+    module.__version__, module.LLM = '0.11.0', construct
+    params = ModuleType('vllm.sampling_params')
+    params.RequestOutputKind = object
+    monkeypatch.setitem(sys.modules, 'vllm', module)
+    monkeypatch.setitem(sys.modules, 'vllm.sampling_params', params)
+    monkeypatch.setenv('VLLM_USE_FLASHINFER_SAMPLER', '0')
+    seen_keys = []
+    monkeypatch.setattr(entry, '_space', lambda k, cfg: seen_keys.append(k))
+    cfg = {'models': {'qwen4': '/m/q4', 'justrl': '/m/j', 'r1_15': '/m/r1'}}
+    r_in, _ = inputs(tmp_path/'manifest_check')
+    for task, key, path in (('justrl.eval', 'justrl', '/m/j'), ('r1_15.eval', 'r1_15', '/m/r1')):
+        with pytest.raises(Captured):
+            entry._inference(dict(task=task), tmp_path, cfg, Protocol())
+        assert seen_keys[-1] == key and seen[-1] == path
+        m = rd.eval_manifest(r_in, task, Protocol())
+        assert m.weights == key and len(m.blocks) > 0

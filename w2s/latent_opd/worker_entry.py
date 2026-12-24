@@ -109,8 +109,9 @@ def _inference(job, root, cfg, protocol):
         raise ValueError('unapproved vLLM runtime')
     task = job['task']
     evaluation = task not in ('cal4', 'rollout')
-    space = _space('qwen4', cfg)
-    model = cfg['models']['qwen4']
+    model_key = rd.BASE_EVAL_MODELS.get(task, 'qwen4')
+    space = _space(model_key, cfg)
+    model = cfg['models'][model_key]
     cap = protocol.eval_cap if evaluation else protocol.response_cap
     context = 36864 if evaluation else 3072
     offloaded_rollout = (task == 'rollout' and bool(cfg.get('single_gpu_4b', False)))
@@ -123,7 +124,7 @@ def _inference(job, root, cfg, protocol):
                    gpu_memory_utilization=.88 if evaluation else (.75 if offloaded_rollout else .40), **params)
     if task != 'rollout':
         _loaded(job)
-    if task == 'rollout' or evaluation and task != 'S0.4.eval':
+    if task == 'rollout' or evaluation and task not in rd.BASE_EVAL_MODELS:
         if evaluation:
             snapshot = root/'exports'/rd.eval_manifest(root, task, protocol).weights
             identity = read_json(snapshot/'manifest.json')['identity']
@@ -171,7 +172,7 @@ def _inference(job, root, cfg, protocol):
         def decode(ids):
             body = ids[:-1] if ids[-1] == space.model.eos else ids
             return space.tokenizer.decode(body, skip_special_tokens=False)
-        rd.evaluate(root, task, protocol, generate, decode)
+        rd.evaluate(root, task, protocol, generate, decode, model=space.model)
     elif task == 'cal4':
         rows = workers.requests(read_json(root/'inputs/calibration.json'), 0, protocol, calibration=True)
         publish_file(root/'cal4.json', generate(rows))
