@@ -94,8 +94,16 @@ def _rng():
                 numpy=(name, keys.tolist(), pos, has, cached))
 
 
+def _reshard(model):
+    if hasattr(model, 'modules'):
+        for m in model.modules():
+            if hasattr(m, 'reshard'):
+                m.reshard()
+
+
 def write_rank(root, run, generation, model, optimizer, controller, progress, *, rank=0, world=1):
     """One writer per rank. CPU full tensors simulate dim-0 shards; DTensors use local data."""
+    _reshard(model)
     final = _generation(root, generation)
     stage = final.with_suffix('.part')
     file = stage/f'rank-{rank}.pt'

@@ -200,6 +200,7 @@ def _audit(root, models, arm, step, fixed, online, plan, protocol, group):
             raise ValueError('incomplete audit')
         if not group.rank:
             publish_file(root/arm/'audit'/f'{source}-{step}.json', record)
+    cp._reshard(models.actor)
     group.sync()
 
 
