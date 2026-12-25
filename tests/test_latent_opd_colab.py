@@ -175,3 +175,41 @@ def test_notebook():
     for item in ('VLLM_USE_FLASHINFER_SAMPLER=0', 'MAX_WALL_HOURS = 22.5', 'SAVE_EVERY = 10', 'GH_TOKEN', 'vllm==0.11.0'):
         assert item in text
     assert not re.search(r'(?:ghp_|github_pat_|hf_)[a-zA-Z0-9_]{20,}|https?://[^/\s]+@', text)
+
+
+def test_colab_parser_and_train_accept_fixed_selection_and_dynamic_align(tmp_path, monkeypatch):
+    from scripts import w2s_latent_opd_colab as colab_cli
+    from w2s.latent_opd import colab_train as ct, runtime_data as rd, spec
+
+    parsed = colab_cli.parser().parse_args([
+        'train', '--drive-dir', str(tmp_path), '--arm', 'L0', '--steps', '100',
+        '--selection', 'fixed', '--dynamic-align-rho', '0.7', '--dynamic-align-probe-q', '8',
+        '--dynamic-align-anchor-steps', '1,50,100',
+    ])
+    assert parsed.selection == 'fixed'
+    assert parsed.dynamic_align_rho == 0.7
+    assert parsed.dynamic_align_probe_q == 8
+    assert parsed.dynamic_align_anchor_steps == '1,50,100'
+
+    default_parsed = colab_cli.parser().parse_args(['train', '--drive-dir', str(tmp_path), '--arm', 'L0'])
+    assert default_parsed.selection == 'jsd'
+    assert default_parsed.dynamic_align_rho is None
+
+    with pytest.raises(ValueError, match='unknown selection mode'):
+        ct.train(tmp_path, tmp_path/'w', 'L0', None, None, ct.Session(), steps=1, resume=False,
+                 model_id={}, code_sha='x', selection='bogus')
+    with pytest.raises(ValueError, match='invalid dynamic alignment'):
+        root = tmp_path/'bad_rho'
+        (root/'inputs').mkdir(parents=True)
+        rd.publish_file(root/'run.json', {'run_id': 'bad_rho'})
+        rd.publish_file(root/'inputs/order0.json', [{'id': f'q{i}', 'text': 'x'} for i in range(64)])
+        rd.publish_file(root/'inputs/split.json', {'split_id': 's'})
+        rd.publish_file(root/'cal4.json', [])
+        rd.publish_file(root/'plan4.json', {'calibration_id': spec.fingerprint('calibration', []), 'plan': [[1.0]]})
+        rd.publish_file(root/'scale4.json', {'lambda_1to1': 10.0})
+        rd.receipt(root, 'plan4', [root/'plan4.json'])
+        rd.receipt(root, 'scale4', [root/'scale4.json'])
+        dummy_models = type('M', (), {'base': type('B', (), {'config': type('C', (), {'num_hidden_layers': 1})()})(),
+                                      'actor': type('A', (), {'config': type('C', (), {'num_hidden_layers': 1})()})()})()
+        ct.train(root, tmp_path/'w2', 'L0', dummy_models, None, ct.Session(), steps=1, resume=False,
+                 model_id={'qwen4': 'r'}, code_sha='x', selection='fixed', dynamic_align_rho=-0.1)

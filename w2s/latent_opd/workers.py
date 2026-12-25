@@ -234,11 +234,13 @@ def _export(root, arm, model, version, group, optimizer=None):
 
 def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=Group(),
           exports=EXPORTS, save_every=10, code_sha, model_id, scratch, after_commit=None,
-          cpu_adamw=False, save_checkpoints=True, dynamic_align_rho=None,
+          cpu_adamw=False, save_checkpoints=True, selection='jsd', dynamic_align_rho=None,
           dynamic_align_probe_q=8, dynamic_align_anchor_steps=(1, 50, 100)):
     """All ranks participate in exports and audits; rollout returns this arm's global ordered rows."""
     if arm not in ARMS or not verified(root, 'plan4'):
         raise ValueError('unknown arm or missing frozen plan')
+    if selection not in ('jsd', 'fixed'):
+        raise ValueError('unknown selection mode')
     plan_doc = read_json(root/'plan4.json')
     plan = torch.tensor(plan_doc['plan'], dtype=torch.float64)
     fixed = read_json(root/'cal4.json')
@@ -264,6 +266,8 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
         alignment = dict(dynamic_align_rho=dynamic_align_rho, dynamic_align_probe_q=dynamic_align_probe_q,
                          dynamic_align_anchor_steps=tuple(dynamic_align_anchor_steps))
         identity.append(alignment)
+    if selection != 'jsd':
+        identity.append(dict(selection=selection))
     arm_id = fingerprint('train', identity)
     path = root/arm/'checkpoints'
     device = next(models.actor.parameters()).device
@@ -323,7 +327,7 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
         batches = _batches(models, online, plan, i, protocol, group)
         metrics = fs.train_step(*models.args, batches, opt, controller, scale=scale, protocol=protocol,
                                 world_size=group.world, reduce_sum=group.total, broadcast=group.broadcast,
-                                step=i+1, **alignment)
+                                selection=selection, step=i+1, **alignment)
         opt.zero_grad(set_to_none=True)
         if device.type == 'cuda':
             torch.cuda.synchronize()

@@ -1,6 +1,7 @@
 """One writer per arm. Drive is a publication target, never a torch.save destination."""
 from dataclasses import replace
 from pathlib import Path
+import math
 import os
 import re
 import shlex
@@ -159,10 +160,13 @@ def _export(root, work, optimizer, actor, identity):
 def train(root, work, arm, models, rollout, session, *, steps, resume, model_id, code_sha,
           protocol=Protocol(), save_every=10, save_minutes=90., smoke=False,
           storage_backend=None, durable_every=50, account_alias=None, worker_id=None,
-          lease=None, warranty_end=None):
+          lease=None, warranty_end=None, selection='jsd', dynamic_align_rho=None,
+          dynamic_align_probe_q=8, dynamic_align_anchor_steps=(1, 50, 100)):
     """The horizon is a stop target, not a component of the arm's identity."""
     if arm not in rd.ARMS or save_every < 1 or not save_minutes > 0 or durable_every < 1:
         raise ValueError('invalid arm or saving schedule')
+    if selection not in ('jsd', 'fixed'):
+        raise ValueError('unknown selection mode')
     if getattr(storage_backend, 'kind', None) == 'drive' or smoke:
         storage_backend = None  # native Drive transactions already implement the original contract
     if warranty_end:
@@ -194,7 +198,21 @@ def train(root, work, arm, models, rollout, session, *, steps, resume, model_id,
         scale = 1. if smoke else read_json(root/'scale4.json')['lambda_1to1']
     data = read_json(root/'inputs/split.json')['split_id']
     science = protocol.science_id(split_id=data, revisions=model_id, implementation=code_sha)
-    run = fingerprint('colab-arm', [science, arm, PAIR_SEEDS[0], plan.tolist(), scale, rows, smoke])
+    identity = [science, arm, PAIR_SEEDS[0], plan.tolist(), scale, rows, smoke]
+    alignment = {}
+    if arm == 'L0' and dynamic_align_rho is not None:
+        if (type(dynamic_align_rho) not in (int, float) or not math.isfinite(dynamic_align_rho)
+                or dynamic_align_rho < 0 or type(dynamic_align_probe_q) is not int
+                or not 0 < dynamic_align_probe_q <= protocol.prompts
+                or not isinstance(dynamic_align_anchor_steps, (list, tuple))
+                or any(type(t) is not int or t < 1 for t in dynamic_align_anchor_steps)):
+            raise ValueError('invalid dynamic alignment configuration')
+        alignment = dict(dynamic_align_rho=dynamic_align_rho, dynamic_align_probe_q=dynamic_align_probe_q,
+                         dynamic_align_anchor_steps=tuple(dynamic_align_anchor_steps))
+        identity.append(alignment)
+    if selection != 'jsd':
+        identity.append(dict(selection=selection))
+    run = fingerprint('colab-arm', identity)
     actor = models.actor
     device = next(actor.parameters()).device
     opt, controller = CPUAdamW(actor.parameters(), lr=protocol.lr), objective.KLController()
@@ -292,7 +310,9 @@ def train(root, work, arm, models, rollout, session, *, steps, resume, model_id,
         if not smoke and i == 0 and i in protocol.dynamic_ot_steps:
             audit(i, online)
         batches = workers._batches(models, online, plan, i, protocol, workers.Group())
-        metrics = fs.train_step(*models.args, batches, opt, controller, scale=scale, protocol=protocol)
+        metrics = fs.train_step(*models.args, batches, opt, controller, scale=scale, protocol=protocol,
+                                selection=selection, step=i+1, **alignment)
+        opt.zero_grad(set_to_none=True)
         step = i+1
         if not smoke and step in protocol.dynamic_ot_steps:
             audit(step, online)

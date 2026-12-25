@@ -417,6 +417,10 @@ def parser():
     p.add_argument('--task', choices=TASKS)
     p.add_argument('--shard', default='0/1')
     p.add_argument('--enforce-eager', action='store_true')
+    p.add_argument('--selection', choices=('jsd', 'fixed'), default='jsd')
+    p.add_argument('--dynamic-align-rho', type=float, default=None)
+    p.add_argument('--dynamic-align-probe-q', type=int, default=8)
+    p.add_argument('--dynamic-align-anchor-steps', default='1,50,100')
     p.add_argument('--extra-pair-dir', type=Path, action='append', default=[])
     return p
 
@@ -503,12 +507,15 @@ def main(argv=None, *, worker=None, store=None):
         root = root/'smoke'/str(time.time_ns())
         for file in ('run.json', 'inputs/split.json', 'inputs/order0.json'):
             copy_verified(source/file, root/file)
+    anchors = tuple(int(x) for x in args.dynamic_align_anchor_steps.split(',') if x.strip())
     return train(root, work, 'L0' if smoke else args.arm, _models(args.model, paths),
                  partial(sample, work, paths, args.model), session, steps=2 if smoke else args.steps,
                  resume=args.resume, model_id=revisions, code_sha=code, save_every=args.save_every,
                  save_minutes=args.save_every_minutes, smoke=smoke, storage_backend=backend,
                  durable_every=args.durable_every, account_alias=args.account_alias, worker_id=args.worker_id,
-                 warranty_end=args.warranty_end)
+                 warranty_end=args.warranty_end, selection=args.selection,
+                 dynamic_align_rho=args.dynamic_align_rho, dynamic_align_probe_q=args.dynamic_align_probe_q,
+                 dynamic_align_anchor_steps=anchors)
 
 
 if __name__ == '__main__':

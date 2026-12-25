@@ -1,0 +1,41 @@
+{
+  "by_panel": {
+    "aime24": {
+      "n": 120,
+      "r09_ok": 91,
+      "r09_pct": 75.83,
+      "ttrl_ok": 91,
+      "ttrl_pct": 75.83,
+      "trunc": 5,
+      "mean_tok": 14747.5
+    },
+    "aime25": {
+      "n": 120,
+      "r09_ok": 82,
+      "r09_pct": 68.33,
+      "ttrl_ok": 84,
+      "ttrl_pct": 70.0,
+      "trunc": 21,
+      "mean_tok": 17938.1
+    },
+    "aime26": {
+      "n": 120,
+      "r09_ok": 83,
+      "r09_pct": 69.17,
+      "ttrl_ok": 83,
+      "ttrl_pct": 69.17,
+      "trunc": 9,
+      "mean_tok": 16075.9
+    }
+  },
+  "total": {
+    "n": 360,
+    "r09_ok": 256,
+    "r09_pct": 71.11,
+    "ttrl_ok": 258,
+    "ttrl_pct": 71.67,
+    "trunc": 35,
+    "mean_tok": 16253.8
+  },
+  "elapsed_grade_s": 4.03
+}
