@@ -16,9 +16,9 @@ from .leases import flock_retry, process_title
 from .spec import MODELS, Protocol
 
 
-def title(task):
+def title(task, *, end_time=None):
     import setproctitle
-    name = process_title('w2s_lat_'+task.lower())
+    name = process_title('w2s_lat_'+task.lower(), end_time=end_time)
     setproctitle.setproctitle(name)
     if ctypes.CDLL(None).prctl(15, name.encode(), 0, 0, 0):
         raise OSError('process title failed')
@@ -283,7 +283,7 @@ def main(path):
         rd.reports(root, protocol, evaluation=job['task']=='paired', dynamic=job['task']=='dynamic')
         return
     task = job['task']
-    title(job.get('owner', task))
+    title(job.get('owner', task), end_time=cfg.get('process_end_time'))
     admit(job)
     handler = _training if task in (*rd.ARMS, 'plan4', 'scale4') else _inference
     resident = handler(job, root, cfg, protocol)
