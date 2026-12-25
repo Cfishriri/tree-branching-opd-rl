@@ -193,15 +193,19 @@ def _backward(loss):
 
 def calibrate_lambda(actor, batches, *, alpha, world_size=1, reduce_sum=None):
     """Two independent passes; offload the first gradient to CPU, reduce only A,B,C."""
-    params = list(actor.parameters())
-    counts = _global_counts(batches, world_size, reduce_sum, params[0].device)
-    abc = torch.zeros(3, dtype=torch.float64, device=params[0].device)
+    device = next(actor.parameters()).device
+    counts = _global_counts(batches, world_size, reduce_sum, device)
+    abc = torch.zeros(3, dtype=torch.float64, device=device)
     first = {}
+    params = None
     try:
         for term in ('direct', 'relation'):
             actor.zero_grad(set_to_none=True)
             for b in batches:
                 _backward(replay(actor, b, alpha=alpha, term=term, **counts))
+            if params is None:
+                # Bind persistent sharded DTensors after FSDP2 post_backward reshards root.
+                params = list(actor.parameters())
             for i, p in enumerate(params):
                 if p.grad is None:
                     continue
@@ -296,7 +300,8 @@ def _blend_grads(params, direct, gamma, lam):
             p.grad = saved
 
 
-def _aligned_replay(actor, scored, alpha, counts, reduce_sum, scale, rho, probe_q, anchor, protocol):
+def _aligned_replay(actor, scored, alpha, counts, reduce_sum, scale, rho, probe_q, anchor, protocol,
+                    *, params=None):
     world = counts['world_size']
     # _batches shards order0 by whole questions, two responses per physical microbatch.
     if (type(probe_q) is not int or not 0 < probe_q <= protocol.prompts or probe_q % world
@@ -308,13 +313,20 @@ def _aligned_replay(actor, scored, alpha, counts, reduce_sum, scale, rho, probe_
         raise ValueError('expected complete question groups for alignment')
     end = probe_q//world*per_q
     probe, rest = scored[:end], scored[end:]
-    params = list(actor.parameters())
 
     def branch(part, term):
         for batch in part:
             _backward(replay(actor, batch, alpha=alpha, term=term, **counts))
 
     branch(probe, 'direct')
+    # Under FSDP2 (root reshard_after_forward=False), score_batch leaves temporary unsharded
+    # root parameters registered until the first post_backward reshards back to persistent DTensors.
+    live = list(actor.parameters())
+    if params is not None:
+        if [id(p) for p in live] != [id(p) for p in params]:
+            raise RuntimeError('actor parameters diverge from persistent optimizer parameters')
+    else:
+        params = live
     direct = _swap_grads(params)
     branch(probe, 'relation')
     probe_abc = abc = _gradient_abc(params, direct, reduce_sum)
@@ -365,9 +377,10 @@ def train_step(actor, reference, plus, base, student_space, teacher_space, batch
             _backward(dense+scale*relation)
     else:
         start = time.monotonic()
+        opt_params = [p for group in optimizer.param_groups for p in group['params']]
         info = _aligned_replay(actor, scored, alpha, counts, reduce_sum, scale, dynamic_align_rho,
                                dynamic_align_probe_q, step in dynamic_align_anchor_steps,
-                               scoring.get('protocol', Protocol()))
+                               scoring.get('protocol', Protocol()), params=opt_params)
     grads = [_local(p.grad) for p in actor.parameters() if p.grad is not None]
     norm2 = torch.stack([g.norm(dtype=torch.float64).square() for g in grads]).sum()
     norm = (reduce_sum(norm2) if reduce_sum else norm2).sqrt().item()

@@ -965,3 +965,37 @@ def test_four_gpu_train_staged_2plus2_and_four_parked_shards_one_gate(tmp_path):
             q.tick()
         assert not q.parked and not q.active and read_json(q.book.path) == {}
         assert all(h.closed for h in job.lease.handles.values())
+
+
+def test_aligned_replay_binds_persistent_params_after_fsdp2_root_reshard(tiny_alignment, monkeypatch):
+    from w2s.latent_opd.objective import KLController
+    args, batches, protocol = tiny_alignment
+    actor = args[0]
+    persistent_params = list(actor.parameters())
+    opt = torch.optim.SGD(persistent_params, lr=0.)
+    # Simulate PyTorch 2.8 FSDP2 root reshard_after_forward=False:
+    # before first backward, actor.parameters() yields a temporary unsharded Parameter for root.
+    real_embed = actor.model.embed_tokens.weight
+    temp_embed = torch.nn.Parameter(real_embed.detach().clone())
+    orig_params = actor.parameters
+    resharded = {'done': False}
+    orig_replay = fs.replay
+
+    def fake_params(recurse=True):
+        for p in orig_params(recurse=recurse):
+            yield temp_embed if (not resharded['done'] and p is real_embed) else p
+
+    def fake_replay(model, batch, **kw):
+        out = orig_replay(model, batch, **kw)
+        resharded['done'] = True
+        return out
+
+    monkeypatch.setattr(actor, 'parameters', fake_params)
+    monkeypatch.setattr(fs, 'replay', fake_replay)
+    info = fs.train_step(*args, batches, opt, KLController(), protocol=protocol, scale=86.91,
+                         step=1, dynamic_align_rho=.7, dynamic_align_probe_q=1)
+    a, b, c = info['full_abc']
+    lam, gamma = info['eff_lambda'], info['gamma']
+    expected_norm = (gamma*gamma*a + lam*lam*b + 2*gamma*lam*c) ** .5
+    assert info['grad_norm'] == pytest.approx(expected_norm, rel=1e-6)
+    assert real_embed.grad is not None and temp_embed.grad is None
