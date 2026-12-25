@@ -872,3 +872,96 @@ def test_flock_retry_handles_transient_eio_not_contention(monkeypatch):
     with pytest.raises(OSError) as exc:
         leases.flock_retry(7, 6, attempts=5, delay=0.0)
     assert exc.value.errno == errno.EAGAIN and len(calls) == 1
+
+
+def test_four_gpu_sharded_eval_manifest_and_recovery(tmp_path):
+    root, doc = inputs(tmp_path)
+    doc['runtime']['sharded_early_eval'] = 4
+    publish_file(root/'frozen.json', doc)
+    export = root/'exports/L0@100/manifest.json'
+    publish_file(export, dict(identity=dict(arm='L0', step=100), tensors=[]))
+    rd.receipt(root, 'L0@100', [export])
+    full = rd.eval_manifest(root, 'L0.early', P)
+    shards = [rd.eval_manifest(root, key, P) for key in rd.EARLY_SHARDS_4]
+    assert len(full.blocks) == 36 and all(m.weights == 'L0@100' for m in shards)
+    records = [{r for b in m.blocks for r in b.requests} for m in shards]
+    assert all(len(x) == 360 for x in records)
+    assert sum(len(x) for x in records) == len(set.union(*records)) == 1440
+    assert set.union(*records) == {r for b in full.blocks for r in b.requests}
+    expected_first_half = (5, 5, 4, 4)
+    for i, manifest in enumerate(shards):
+        assert len(manifest.blocks) == 9
+        k = expected_first_half[i]
+        assert all((r.rep < 8) == (j < k) for j, b in enumerate(manifest.blocks) for r in b.requests)
+    def generate(rows):
+        return [dict(panel=r['panel'], qid=r['qid'], rep=r['rep'], seed=r['seed'], token_ids=[42],
+                     finish_reason='stop', seconds=.01) for r in rows]
+    for key in rd.EARLY_SHARDS_4:
+        assert rd.evaluate(root, key, P, generate, lambda ids: r'</think>\boxed{42}')
+        assert len(read_json(root/'evaluation'/key/'marks.json')['graded']) == 9
+        assert rd.verified(root, key)
+    with leases.try_lock(root/'supervisor.lock') as lock:
+        q = sup.Supervisor(doc, CARDS[:4], Observer(), lock, spawn=Process, resume=True)
+        assert 'L0.early' not in q.keys and set(rd.EARLY_SHARDS_4) <= q.done
+
+
+def test_four_gpu_train_staged_2plus2_and_four_parked_shards_one_gate(tmp_path):
+    root, doc = document(tmp_path)
+    doc['runtime'].update(train_gpus=4, staged_multi_gpu_acquire=True, sharded_early_eval=4)
+    obs = Observer()
+    obs.available = 2
+    delayed = {}
+    def spawn(spec, env, directory):
+        proc = Process(spec, env, directory)
+        if spec['task'] == 'L0' or spec['task'] in rd.EARLY_SHARDS_4[:3]:
+            file = proc.slot/'loaded.json'
+            delayed[spec['task'], spec['rank']] = file, read_json(file)
+            file.unlink()
+        return proc
+    with leases.try_lock(root/'supervisor.lock') as lock:
+        q = sup.Supervisor(doc, CARDS[:4], obs, lock, spawn=spawn)
+        q.done.update({'cal4', 'plan4', 'scale4', 'D0', 'S0.4.eval'})
+        assert q.tick()['active_loaded'] == {'L0': []}
+        job = q.active['L0']
+        assert job.world == 4 and len(job.cards) == 2 and job.cards == CARDS[:2]
+        assert read_json(q.book.path)['L0'] == dict(uuids=list(CARDS[:2]), disk=121, ram=128)
+        assert not (job.attempt/'go').exists()
+        for r in (0, 1):
+            publish_file(*delayed['L0', r])
+        assert q.tick()['active_loaded'] == {'L0': list(CARDS[:2])}
+        assert not (job.attempt/'go').exists()
+        obs.available = 4
+        assert q.tick()['active_loaded'] == {'L0': list(CARDS[:2])}
+        assert job.cards == CARDS[:4] and len(job.ranks) == 4
+        assert read_json(q.book.path)['L0'] == dict(uuids=list(CARDS[:4]), disk=121, ram=128)
+        assert not (job.attempt/'go').exists()
+        for r in (2, 3):
+            publish_file(*delayed['L0', r])
+        assert q.tick()['active_loaded'] == {'L0': list(CARDS[:4])}
+        assert (job.attempt/'go').is_file()
+        artifact = root/'exports/L0@100/ok'
+        publish_file(artifact, True)
+        rd.receipt(root, 'L0@100', [artifact])
+        complete(q, 'L0')
+        assert set(q.tick()['active']) == set(rd.EARLY_SHARDS_4)
+        shards = [q.active[key] for key in rd.EARLY_SHARDS_4]
+        for u, shard in zip(CARDS[:4], shards):
+            assert shard.cards == (u,) and shard.lease.handles[u] is job.lease.handles[u]
+        # Single gate open at a time across all 4 cards
+        assert (job.ranks[CARDS[0]].slot/'release').is_file()
+        assert not any((job.ranks[u].slot/'release').is_file() for u in CARDS[1:4])
+        for idx, key in enumerate(rd.EARLY_SHARDS_4[:3]):
+            publish_file(*delayed[key, 0])
+            q.tick()
+            assert (shards[idx].attempt/'go').is_file()
+            assert (job.ranks[CARDS[idx+1]].slot/'release').is_file()
+        assert (shards[3].attempt/'go').is_file() and q.transfer is None
+        events = [json.loads(line) for line in (root/'events.jsonl').read_text().splitlines()]
+        assert [(e['event'], e['uuid']) for e in events if e['event'] in ('release_grant', 'model_shard_loaded')] == [
+            item for u in CARDS[:4] for item in (('release_grant', u), ('model_shard_loaded', u))]
+        for key in rd.EARLY_SHARDS_4:
+            complete(q, key)
+        for _ in range(8):
+            q.tick()
+        assert not q.parked and not q.active and read_json(q.book.path) == {}
+        assert all(h.closed for h in job.lease.handles.values())

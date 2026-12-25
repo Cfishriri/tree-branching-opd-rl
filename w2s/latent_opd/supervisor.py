@@ -123,9 +123,8 @@ class Supervisor:
         self.staged = self.cfg.get('staged_multi_gpu_acquire', False)
         if type(self.staged) is not bool:
             raise ValueError('invalid staged_multi_gpu_acquire')
-        self.sharded_early = self.cfg.get('sharded_early_eval', False)
-        if type(self.sharded_early) is not bool:
-            raise ValueError('invalid sharded_early_eval')
+        self.early_shards = rd.early_shards(rd.early_shard_count(self.cfg))
+        self.sharded_early = bool(self.early_shards)
         if type(defer_s0) is not bool:
             raise ValueError('invalid defer_s0_eval')
         if type(single_gpu) is not bool:
@@ -134,6 +133,15 @@ class Supervisor:
             raise ValueError('invalid save_checkpoints')
         if type(eval_teachers) is not bool:
             raise ValueError('invalid eval_teachers')
+        train_gpus = self.cfg.get('train_gpus')
+        if train_gpus is not None:
+            if type(train_gpus) is not int or train_gpus not in (1, 2, 4):
+                raise ValueError('invalid train_gpus')
+            if single_gpu and train_gpus != 1:
+                raise ValueError('conflicting single_gpu_4b and train_gpus')
+            if train_gpus > len(self.cards):
+                raise ValueError('train_gpus exceeds authorized devices')
+        arm_gpus = 1 if single_gpu else train_gpus
         self.disk_charge_fn = (scheduler.disk_charge if save_ckpts
                                else (lambda t: 10 if t.steps4 else scheduler.disk_charge(t)))
         extra = (
@@ -143,7 +151,7 @@ class Supervisor:
         self.tasks = tuple(
             replace(
                 t,
-                min_gpus=1 if single_gpu and t.key in (*rd.ARMS, 'scale4') else t.min_gpus,
+                min_gpus=arm_gpus if arm_gpus is not None and t.key in (*rd.ARMS, 'scale4') else t.min_gpus,
                 requires=(*t.requires, *rd.ARMS) if defer_s0 and t.key == 'S0.4.eval' else t.requires,
             )
             for t in STAGE
@@ -151,7 +159,7 @@ class Supervisor:
         if self.sharded_early:
             early = next(t for t in self.tasks if t.key == 'L0.early')
             self.tasks = tuple(t for t in self.tasks if t != early) + tuple(
-                replace(early, key=key, hours=early.hours/2) for key in rd.EARLY_SHARDS)
+                replace(early, key=key, hours=early.hours/len(self.early_shards)) for key in self.early_shards)
         self.keys = {t.key for t in self.tasks}
         self.ram = {t.key: (96 if single_gpu and t.key in rd.ARMS else 32*t.min_gpus) for t in self.tasks}
         self.active, self.parked, self.waits, self.freeing = {}, {}, {}, None
@@ -323,7 +331,10 @@ class Supervisor:
         if (len(job.ranks) < len(job.cards) or not all(self._loaded(u, r) for u, r in job.ranks.items())
                 or (job.attempt/'abort').exists() or (self.root/'STOP').exists()):
             return
-        for u in free:
+        joined = False
+        for u in list(free):
+            if len(job.cards) >= job.world:
+                break
             parked = u in self.parked
             lease = None if parked else self._acquire((u,))
             if not parked and lease is None:
@@ -336,13 +347,14 @@ class Supervisor:
                 raise
             job.cards += (u,)
             free.remove(u)
+            joined = True
             if parked:
                 self._handoff(job, (u,))
-            else:
-                job.lease.handles[u] = lease.handles.pop(u)
-                self._start_rank(job, u)
+                break
+            job.lease.handles[u] = lease.handles.pop(u)
+            self._start_rank(job, u)
+        if joined:
             self._advance(job)
-            return
 
     def _advance(self, job):
         gate = job.handoff
@@ -486,11 +498,12 @@ class Supervisor:
         decision = self.book.reserve(free, self.done, tasks=self.tasks, **options)
         if self.staged and not pending and free and not decision['assignments'] and not stop:
             # Only relax GPU_COUNT. Keep prerequisites, budget, full RAM and disk charges.
-            candidates = [replace(t, min_gpus=1) for t in self.tasks
-                          if len(free) < t.min_gpus <= len(self.cards)
+            take = len(free)
+            candidates = [replace(t, min_gpus=take) for t in self.tasks
+                          if take < t.min_gpus <= len(self.cards)
                           and decision['reasons'].get(t.key) == ['GPU_COUNT']]
             if candidates:
-                staged = self.book.reserve(free[:1], self.done, tasks=candidates, **options)
+                staged = self.book.reserve(free[:take], self.done, tasks=candidates, **options)
                 decision['assignments'].update(staged['assignments'])
                 for k in staged['assignments']:
                     del decision['reasons'][k]
@@ -501,7 +514,7 @@ class Supervisor:
                 continue
             try:
                 self._dispatch(k, group)
-                if k in rd.EARLY_SHARDS and k in self.active:
+                if k in self.early_shards and k in self.active:
                     self._advance(self.active[k])
             except (OSError, ValueError, RuntimeError) as exc:
                 self.event(event='launch_error', task=k, error=str(exc), retry=False)

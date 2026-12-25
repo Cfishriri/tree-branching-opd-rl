@@ -109,7 +109,7 @@ def _inference(job, root, cfg, protocol):
         raise ValueError('unapproved vLLM runtime')
     task = job['task']
     evaluation = task not in ('cal4', 'rollout')
-    if task in rd.EARLY_SHARDS and not cfg.get('sharded_early_eval', False):
+    if task in rd.EARLY_SHARDS_4 and task not in rd.early_shards(rd.early_shard_count(cfg)):
         raise ValueError('unexpected early evaluation shard')
     model_key = rd.BASE_EVAL_MODELS.get(task, 'qwen4')
     space = _space(model_key, cfg)

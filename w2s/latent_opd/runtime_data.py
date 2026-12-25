@@ -11,9 +11,29 @@ from .spec import PAIR_SEEDS, Protocol, fingerprint
 
 ARMS = ('D0', 'L0')
 EARLY_SHARDS = ('L0.early.0', 'L0.early.1')
+EARLY_SHARDS_4 = ('L0.early.0', 'L0.early.1', 'L0.early.2', 'L0.early.3')
 EXPORTS = (100, 160, 200, 300)
 INPUTS = {'base4', 'cal_questions', 'pair4', 'bases4', 'w0', 'order0', 'panels', 'aime', 'aime24_25'}
 BASE_EVAL_MODELS = {'S0.4.eval': 'qwen4', 'justrl.eval': 'justrl', 'r1_15.eval': 'r1_15'}
+
+
+def early_shard_count(cfg):
+    value = cfg.get('sharded_early_eval', False)
+    if type(value) is bool:
+        return 2 if value else 0
+    if type(value) is int and value in (2, 4):
+        return value
+    raise ValueError('invalid sharded_early_eval')
+
+
+def early_shards(count):
+    if count == 0:
+        return ()
+    if count == 2:
+        return EARLY_SHARDS
+    if count == 4:
+        return EARLY_SHARDS_4
+    raise ValueError('invalid early shard count')
 
 
 def sha(path):
@@ -87,12 +107,21 @@ def prepare(root, cfg, *, protocol=Protocol(), steps=300, validate=None):
 def eval_manifest(root, task, protocol):
     ids = read_json(root/'inputs/ids.json')
     blocks = ev.split_blocks(ids, protocol=protocol)
-    if task.endswith('.early') or task in EARLY_SHARDS:
+    if task.endswith('.early') or task in EARLY_SHARDS_4:
         blocks = tuple(b for b in blocks if b.requests[0].panel.startswith('aime') and b.requests[0].rep < 16)
-        if task in EARLY_SHARDS:
-            # split_blocks is ordered by repetition half, panel, then six seeded question blocks.
-            shard = EARLY_SHARDS.index(task)
-            blocks = tuple(b for i, b in enumerate(blocks) if i % 6 // 3 == shard)
+        if task in EARLY_SHARDS_4:
+            frozen = Path(root)/'frozen.json'
+            count = early_shard_count(read_json(frozen).get('runtime', {})) if frozen.is_file() else 2
+            allowed = early_shards(count)
+            if task not in allowed:
+                raise ValueError('unexpected early evaluation shard: '+task)
+            shard = allowed.index(task)
+            if count == 2:
+                # split_blocks is ordered by repetition half, panel, then six seeded question blocks.
+                blocks = tuple(b for i, b in enumerate(blocks) if i % 6 // 3 == shard)
+            else:
+                # 4 shards of 9 blocks each: every shard finishes all its rep<8 blocks (5/5/4/4) before rep>=8.
+                blocks = tuple(b for i, b in enumerate(blocks) if i % 4 == shard)
             task = 'L0.early'  # Only the parent determines the weight version, not the output directory.
     if '.curve' in task:
         blocks = tuple(b for b in blocks if b.requests[0].panel in ('aime24', 'aime25') and b.requests[0].rep < 8)
