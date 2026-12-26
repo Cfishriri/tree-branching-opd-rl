@@ -2,6 +2,7 @@
 from copy import deepcopy
 from dataclasses import asdict, replace
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -840,6 +841,13 @@ def test_dynamic_align_cpu_adamw_metrics_and_resume_identity(tmp_path):
               dynamic_align_rho=.7, dynamic_align_probe_q=1, dynamic_align_anchor_steps=[1])
     assert workers.train(root, 'L0', models, sample, **kw)
     v2 = read_json(root/'L0/steps/1.json')
+    science = P.science_id(split_id=read_json(root/'inputs/split.json')['split_id'],
+                           revisions=kw['model_id'], implementation=kw['code_sha'])
+    old_id = fingerprint('train', [science, 'L0', workers.PAIR_SEEDS[0], 2, plan.tolist(),
+        read_json(root/'scale4.json')['lambda_1to1'], read_json(root/'inputs/order0.json'),
+        dict(dynamic_align_rho=.7, dynamic_align_probe_q=1, dynamic_align_anchor_steps=(1,))])
+    assert read_json(root/'L0/checkpoints/latest.json')['run'] == old_id
+    assert 'band_telemetry' not in v2 and 'm3_shadow_z_next' not in v2
     assert v2['grad_scope'] == 'full' and v2['n_probe_q'] == 1
     assert set(('grad_norm_opd', 'grad_norm_rel', 'grad_cos', 'eff_lambda', 'gamma', 'raw_ratio',
                 'proj_ratio', 'proj_cos', 'clip_factor', 'replay_s', 'probe_abc', 'full_abc')) <= v2.keys()
@@ -978,6 +986,7 @@ def test_aligned_replay_binds_persistent_params_after_fsdp2_root_reshard(tiny_al
     real_embed = actor.model.embed_tokens.weight
     temp_embed = torch.nn.Parameter(real_embed.detach().clone())
     orig_params = actor.parameters
+    orig_named = actor.named_parameters
     resharded = {'done': False}
     orig_replay = fs.replay
 
@@ -990,12 +999,249 @@ def test_aligned_replay_binds_persistent_params_after_fsdp2_root_reshard(tiny_al
         resharded['done'] = True
         return out
 
+    def fake_named(*args, **kwargs):
+        for name, p in orig_named(*args, **kwargs):
+            yield name, temp_embed if not resharded['done'] and p is real_embed else p
+
     monkeypatch.setattr(actor, 'parameters', fake_params)
+    monkeypatch.setattr(actor, 'named_parameters', fake_named)
     monkeypatch.setattr(fs, 'replay', fake_replay)
     info = fs.train_step(*args, batches, opt, KLController(), protocol=protocol, scale=86.91,
-                         step=1, dynamic_align_rho=.7, dynamic_align_probe_q=1)
+                         step=1, dynamic_align_rho=.7, dynamic_align_probe_q=1, dynamic_align_band_telemetry=True)
     a, b, c = info['full_abc']
     lam, gamma = info['eff_lambda'], info['gamma']
     expected_norm = (gamma*gamma*a + lam*lam*b + 2*gamma*lam*c) ** .5
     assert info['grad_norm'] == pytest.approx(expected_norm, rel=1e-6)
     assert real_embed.grad is not None and temp_embed.grad is None
+    assert info['band_telemetry']['root']['A'] > 0
+    assert info['probe_abc'] != info['full_abc']
+    assert [sum(b[k] for b in info['band_telemetry'].values()) for k in 'ABC'] == info['full_abc']
+
+
+def test_worker_entry_l0_runtime_options(tmp_path, monkeypatch):
+    from unittest.mock import MagicMock
+    from transformers import AutoModelForCausalLM
+    from w2s.latent_opd import worker_entry as entry
+    monkeypatch.setattr(torch.cuda, 'set_device', lambda _: None)
+    monkeypatch.setattr(AutoModelForCausalLM, 'from_pretrained', MagicMock())
+    monkeypatch.setattr(entry, '_loaded', lambda job: None)
+    monkeypatch.setattr(entry, '_spaces', lambda cfg: (None, None))
+    monkeypatch.setattr(fs, 'wrap_model', lambda obj, **kw: obj)
+    train = MagicMock()
+    monkeypatch.setattr(workers, 'train', train)
+    cfg = dict(models=dict(qwen4='', justrl='', r1_15=''), code_sha='fixture', model_revisions={})
+    job = dict(task='L0', rank=0, world=1, scratch=tmp_path)
+    entry._training(job, tmp_path, cfg, Protocol())
+    defaults = train.call_args.kwargs
+    assert defaults['selection'] == 'jsd' and defaults['dynamic_align_schedule'] is None
+    assert not defaults['dynamic_align_band_telemetry'] and defaults['export_steps'] is None
+    assert defaults['keep_checkpoint_steps'] == ()
+    options = dict(selection='fixed', dynamic_align_schedule='cosine_m2', dynamic_align_band_telemetry=True,
+                   export_steps=[40, 100], keep_checkpoint_steps=[40])
+    cfg.update(**options, train_steps=100, dynamic_align_rho=.7, dynamic_align_probe_q=64, save_checkpoints=False)
+    entry._training(job, tmp_path, cfg, Protocol())
+    actual = train.call_args.kwargs
+    assert actual['steps'] == 100 and actual['dynamic_align_probe_q'] == 64 and not actual['save_checkpoints']
+    assert actual['export_steps'] == (40, 100) and actual['keep_checkpoint_steps'] == (40,)
+    assert actual['selection'] == 'fixed' and actual['dynamic_align_schedule'] == 'cosine_m2'
+    assert actual['dynamic_align_band_telemetry'] is True
+    entry._training(dict(job, task='D0'), tmp_path, cfg, Protocol())
+    assert not options.keys() & train.call_args.kwargs.keys()
+
+
+@pytest.mark.parametrize('steps', [2, 50, 100, 300])
+def test_cosine_m2_exact_endpoints(steps):
+    values = [fs._cosine_m2(t, steps) for t in range(1, steps+1)]
+    assert values[0] == 1. and values[-1] == 0.
+    assert all(a > b for a, b in zip(values, values[1:]))
+    assert math.fsum(values)/steps == pytest.approx(.5, abs=1e-15)
+    for t, total in [(1, 1), (0, steps), (steps+1, steps)]:
+        with pytest.raises(ValueError):
+            fs._cosine_m2(t, total)
+
+
+@pytest.mark.parametrize('scale', [.125, 8.])
+def test_cosine_m2_both_caps_and_shadow(scale, monkeypatch):
+    from types import SimpleNamespace
+    actor = torch.nn.Linear(2, 1, bias=False, dtype=torch.float64)
+    d, r = torch.tensor([[1., 0.], [-1., 2.]], dtype=torch.float64)
+    terms = []
+    def replay(model, batch, *, term, **kwargs):
+        terms.append(term)
+        return model.weight[0] @ (d if term == 'direct' else r)
+    monkeypatch.setattr(fs, 'replay', replay)
+    counts = dict(world_size=1, global_responses=1)
+    protocol = replace(P, prompts=1, repeats=1)
+    shadow = 1.
+    for step, z in enumerate((1., .5, 0.), 1):
+        actor.zero_grad(set_to_none=True)
+        info = fs._aligned_replay(actor, [SimpleNamespace(layouts=[None])], 0., counts, None, scale, .7,
+                                  1, False, protocol, schedule='cosine_m2', step=step, steps=3,
+                                  m3_shadow_z=shadow)
+        assert info['full_abc'] == [1., 5., -1.] and info['grad_scope'] == 'full'
+        assert info['schedule_mode'] == 'cosine_m2' and info['schedule_z'] == z and info['schedule_rho'] == .7*z
+        assert info['eff_lambda'] == pytest.approx(z*min(scale, .7/math.sqrt(5)))
+        assert info['m3_shadow_z'] == shadow
+        shadow = .5**(1+1/math.sqrt(5)) if step == 1 else 0.
+        assert info['m3_shadow_z_next'] == pytest.approx(shadow)
+        if step == 1:
+            delta = actor.weight.grad[0]-d
+        torch.testing.assert_close(actor.weight.grad[0]-d, z*delta, atol=1e-15, rtol=0.)
+    assert terms == ['direct', 'relation']*3
+
+
+def test_cosine_m2_full_batch_adamw_direct_and_tied_root(tiny_alignment):
+    from w2s.latent_opd.objective import KLController
+    args, batches, protocol = tiny_alignment
+    actor = args[0]
+    assert actor.model.embed_tokens.weight is actor.lm_head.weight
+    direct = deepcopy(actor)
+    oracle, opt = fs.optimizer_for(direct), fs.optimizer_for(actor)
+    scored = [fs.score_batch(*args, batch, protocol=protocol, selection='fixed') for batch in batches]
+    alpha = KLController().before_step([b.direct.coefficients for b in scored])
+    for batch in scored:
+        fs.replay(direct, batch, alpha=alpha, global_tokens=48, global_responses=8, term='direct').backward()
+    norm = torch.stack([p.grad.norm(dtype=torch.float64).square() for p in direct.parameters()]).sum().sqrt().item()
+    root_a = sum(p.grad.flatten().dot(p.grad.flatten()).item() for name, p in direct.named_parameters()
+                 if not name.startswith('model.layers.'))
+    for p in direct.parameters():
+        p.grad.mul_(min(1., 1/(norm+1e-6)))
+    oracle.step()
+    packed = []
+    def total(x):
+        if x.numel() == 12:
+            packed.append(x)
+        return x
+    info = fs.train_step(*args, batches, opt, KLController(), protocol=protocol, scale=86.91, selection='fixed',
+                         step=50, steps=50, dynamic_align_schedule='cosine_m2', dynamic_align_probe_q=protocol.prompts,
+                         dynamic_align_rho=.7, dynamic_align_anchor_steps=(), dynamic_align_band_telemetry=True,
+                         reduce_sum=total, m3_shadow_z=0.)
+    assert info['eff_lambda'] == 0. and info['gamma'] == 1. and info['grad_norm'] == norm
+    assert info['schedule_z'] == info['schedule_rho'] == info['m3_shadow_z'] == 0.
+    assert info['grad_scope'] == 'full' and 'probe_abc' not in info and info['full_abc'][1] > 0
+    assert len(packed) == 1 and packed[0].dtype == torch.float64
+    bands = info['band_telemetry']
+    assert [sum(b[k] for b in bands.values()) for k in 'ABC'] == info['full_abc']
+    assert bands['root']['A'] == pytest.approx(root_a, rel=1e-12)
+    assert bands['root']['R'] == 0. and bands['root']['K'] == 1.
+    assert bands['deep']['cos'] is bands['deep']['R'] is bands['deep']['K'] is None
+    for a, b in zip(actor.parameters(), direct.parameters(), strict=True):
+        assert torch.equal(a.grad, b.grad) and torch.equal(a, b)
+        assert all(torch.equal(v, oracle.state[b][k]) for k, v in opt.state[a].items())
+
+
+def test_alignment_band_boundaries_and_shard_sum(monkeypatch):
+    from types import SimpleNamespace
+    actor = torch.nn.Module()
+    actor.model = torch.nn.Module()
+    actor.model.layers = torch.nn.ModuleList(torch.nn.Linear(1, 1, bias=False) for _ in range(36))
+    actor.model.norm = torch.nn.Linear(1, 1, bias=False)
+    params = list(actor.parameters())
+    d = torch.arange(1, len(params)+1, dtype=torch.float64)
+    r = -torch.flip(d, (0,))
+    def replay(model, batch, *, term, **kwargs):
+        weights = torch.cat([p.flatten() for p in params])
+        return weights.double() @ (d if term == 'direct' else r)
+    monkeypatch.setattr(fs, 'replay', replay)
+    expected = torch.stack([_abc(d[i:i+12], r[i:i+12]) for i in range(0, len(params), 12)])
+    calls = []
+    def total(x):
+        calls.append(x)
+        assert torch.equal(x, expected)
+        return x+expected.flip(0)
+    info = fs._aligned_replay(actor, [SimpleNamespace(layouts=[None])], 0., dict(world_size=2, global_responses=2),
+                              total, 1., .7, 2, False, replace(P, repeats=1), params=params, band_telemetry=True)
+    assert len(calls) == 1 and info['full_abc'] == (2*_abc(d, r)).tolist()
+    for name, (a, b, c) in zip(('shallow', 'middle', 'deep', 'root'), (expected+expected.flip(0)).tolist()):
+        assert info['band_telemetry'][name] == pytest.approx(dict(A=a, B=b, C=c, cos=c/math.sqrt(a*b),
+            R=info['eff_lambda']*math.sqrt(b/a), K=info['gamma']+info['eff_lambda']*c/a))
+
+
+@pytest.fixture
+def v3_run(tmp_path):
+    root, _ = document(tmp_path)
+    publish_file(root/'inputs/order0.json', [dict(id=str(i), text=f'Compute {i} plus eight?') for i in range(200)])
+    publish_file(root/'inputs/split.json', dict(split_id='fixture'))
+    publish_file(root/'cal4.json', [])
+    publish_file(root/'plan4.json', dict(plan=[[1.]], calibration_id=fingerprint('calibration', [])))
+    publish_file(root/'scale4.json', dict(lambda_1to1=86.91))
+    for key in ('plan4', 'scale4'):
+        rd.receipt(root, key, [root/(key+'.json')])
+    with torch.random.fork_rng(devices=[]):
+        torch.random.default_generator.manual_seed(747)
+        raw = student.tiny_qwen('qwen3', vocab_size=260, layers=1)
+        teachers = [fs.wrap_model(student.tiny_qwen('qwen2', vocab_size=260, layers=1).eval().requires_grad_(False))
+                    for _ in range(2)]
+        models = workers.Models(fs.wrap_model(raw), fs.wrap_model(student.clone_frozen_reference(raw)),
+                                *teachers, tiny(), tiny(True))
+        kw = dict(protocol=replace(P, dynamic_ot_steps=(300,)), steps=3, save_every=1, code_sha='fixture',
+                  scratch=root/'scratch', model_id={'qwen4': 'rev'}, selection='fixed', dynamic_align_rho=.7,
+                  dynamic_align_probe_q=P.prompts, dynamic_align_anchor_steps=(), dynamic_align_schedule='cosine_m2',
+                  dynamic_align_band_telemetry=True, rollout=lambda s, v, w, g: fake_answer(w))
+        yield root, models, kw
+
+
+def test_cosine_m2_resume_absolute_step_and_shadow(v3_run):
+    root, models, kw = v3_run
+    def interrupt(step):
+        assert step == 1
+        raise InterruptedError
+    with pytest.raises(InterruptedError):
+        workers.train(root, 'L0', models, after_commit=interrupt, **kw)
+    first = read_json(root/'L0/steps/1.json')
+    assert first['schedule_z'] == first['m3_shadow_z'] == 1.
+    assert first['m3_shadow_z_next'] == .5**(1+max(0., -first['grad_cos']))
+    for change in (dict(dynamic_align_schedule=None), dict(export_steps=(2, 3)), dict(steps=4)):
+        with pytest.raises(ValueError, match='foreign run'):
+            workers.train(root, 'L0', models, **(kw | change))
+    assert workers.train(root, 'L0', models, **kw)
+    second = read_json(root/'L0/steps/2.json')
+    assert second['schedule_z'] == .5 and second['m3_shadow_z'] == first['m3_shadow_z_next']
+    assert second['grad_scope'] == 'full' and 'full_abc' in second and 'band_telemetry' in second
+    last = read_json(root/'L0/steps/3.json')
+    assert last['schedule_z'] == last['m3_shadow_z'] == last['eff_lambda'] == 0. and last['gamma'] == 1.
+
+
+@pytest.mark.parametrize('save', [False, True])
+def test_worker_custom_export_and_checkpoint_retention(v3_run, monkeypatch, save):
+    root, models, kw = v3_run
+    # Mock computation and transient rollouts only. Exercise actual publishes, receipts, commits and rotations.
+    publish = pe.publish
+    def snapshot(path, *args, **kwargs):
+        if path.parent == root/'exports':
+            publish(path, *args, **kwargs)
+    monkeypatch.setattr(pe, 'publish', snapshot)
+    monkeypatch.setattr(pe, 'retire_transient', lambda *args: None)
+    monkeypatch.setattr(workers, 'estimate', lambda *args, **kwargs: None)  # sub-tick mock steps
+    def fake_step(actor, ref, plus, base, s, t, batches, opt, controller, **options):
+        if save and not opt.state:
+            for p in actor.parameters():
+                p.grad = torch.zeros_like(p)
+            opt.step()
+        return dict(global_tokens=1)
+    monkeypatch.setattr(fs, 'train_step', fake_step)
+    kw.update(steps=100, save_every=51, export_steps=(40, 100), keep_checkpoint_steps=(40,),
+              dynamic_align_schedule=None, dynamic_align_band_telemetry=False, save_checkpoints=save)
+    assert workers.train(root, 'L0', models, **kw)
+    assert rd.EXPORTS == (100, 160, 200, 300)
+    assert {p.name for p in (root/'exports').iterdir()} == {'L0@40', 'L0@100'}
+    assert all(rd.verified(root, key) for key in ('L0', 'L0@40', 'L0@100'))
+    path = root/'L0/checkpoints'
+    if save:
+        assert {p.name for p in path.glob('gen-*')} == {'gen-40', 'gen-100'}
+        run = read_json(path/'latest.json')['run']
+        retained = workers.cp.read_rank(path, run, generation=40)
+        assert retained['shared']['progress']['step'] == 40
+        assert retained['params'] and read_json(path/'latest.json')['generation'] == 100
+    else:
+        assert not path.exists()
+
+
+def test_worker_v3_invalid_configuration_no_rollout(v3_run):
+    root, models, kw = v3_run
+    for bad in (dict(dynamic_align_schedule='linear'), dict(dynamic_align_rho=None), dict(steps=1),
+                dict(dynamic_align_band_telemetry='false'), dict(export_steps=[0, 1]),
+                dict(keep_checkpoint_steps=[True]), dict(export_steps='40')):
+        with pytest.raises(ValueError):
+            workers.train(root, 'L0', models, **(kw | bad))
+    assert not (root/'L0').exists() and not kw['scratch'].exists()

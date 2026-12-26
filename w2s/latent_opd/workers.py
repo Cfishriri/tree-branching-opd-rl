@@ -204,15 +204,16 @@ def _audit(root, models, arm, step, fixed, online, plan, protocol, group):
     group.sync()
 
 
-def _save(root, arm, models, optimizer, controller, progress, group):
+def _save(root, arm, models, optimizer, controller, progress, group, keep_checkpoint_steps=()):
     path = root/arm/'checkpoints'
     run = progress.arm_id
     cp.write_rank(path, run, progress.step, models.actor, optimizer, controller, progress,
                   rank=group.rank, world=group.world)
     group.sync()
     if not group.rank:
-        previous = cp.commit(path, run, progress.step, world=group.world, rotatable=True)
-        if previous is not None:
+        previous = cp.commit(path, run, progress.step, world=group.world,
+                             rotatable=progress.step not in keep_checkpoint_steps)
+        if previous is not None and previous not in keep_checkpoint_steps:
             cp.retire(path, run, previous)
     group.sync()
 
@@ -236,12 +237,29 @@ def _export(root, arm, model, version, group, optimizer=None):
 def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=Group(),
           exports=EXPORTS, save_every=10, code_sha, model_id, scratch, after_commit=None,
           cpu_adamw=False, save_checkpoints=True, selection='jsd', dynamic_align_rho=None,
-          dynamic_align_probe_q=8, dynamic_align_anchor_steps=(1, 50, 100)):
+          dynamic_align_probe_q=8, dynamic_align_anchor_steps=(1, 50, 100),
+          dynamic_align_schedule=None, dynamic_align_band_telemetry=False,
+          export_steps=None, keep_checkpoint_steps=()):
     """All ranks participate in exports and audits; rollout returns this arm's global ordered rows."""
     if arm not in ARMS or not verified(root, 'plan4'):
         raise ValueError('unknown arm or missing frozen plan')
     if selection not in ('jsd', 'fixed'):
         raise ValueError('unknown selection mode')
+    if (dynamic_align_schedule not in (None, 'cosine_m2') or type(dynamic_align_band_telemetry) is not bool
+            or ((dynamic_align_schedule is not None or dynamic_align_band_telemetry)
+                and (arm != 'L0' or dynamic_align_rho is None))):
+        raise ValueError('invalid dynamic alignment options')
+    if dynamic_align_schedule is not None:
+        fs._cosine_m2(1, steps)  # Validate the original horizon before rollout or resume.
+    for milestones in (keep_checkpoint_steps, () if export_steps is None else export_steps):
+        if not isinstance(milestones, (tuple, list)) or any(type(t) is not int or t < 1 for t in milestones):
+            raise ValueError('expected positive integer milestone steps')
+    # Legacy exports also requested checkpoints. Custom snapshots must not add 45 GiB saves.
+    checkpoint_steps = (*keep_checkpoint_steps, 5, steps)
+    if export_steps is None:
+        checkpoint_steps += tuple(exports)
+    else:
+        exports = tuple(sorted(set(export_steps)))
     plan_doc = read_json(root/'plan4.json')
     plan = torch.tensor(plan_doc['plan'], dtype=torch.float64)
     fixed = read_json(root/'cal4.json')
@@ -269,6 +287,9 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
         identity.append(alignment)
     if selection != 'jsd':
         identity.append(dict(selection=selection))
+    if dynamic_align_schedule is not None or export_steps is not None:
+        identity.append(dict(schedule_mode=dynamic_align_schedule, steps=steps, base_rho=dynamic_align_rho,
+                             export_steps=exports if export_steps is not None else None))
     arm_id = fingerprint('train', identity)
     path = root/arm/'checkpoints'
     device = next(models.actor.parameters()).device
@@ -298,7 +319,7 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
     for i in range(progress.step, steps):
         if group.agreed((root/'STOP').exists(), device):
             if save_checkpoints and i > committed:
-                _save(root, arm, models, opt, controller, progress, group)
+                _save(root, arm, models, opt, controller, progress, group, keep_checkpoint_steps)
             return False
         start = time.monotonic()
         if device.type == 'cuda':
@@ -328,7 +349,10 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
         batches = _batches(models, online, plan, i, protocol, group)
         metrics = fs.train_step(*models.args, batches, opt, controller, scale=scale, protocol=protocol,
                                 world_size=group.world, reduce_sum=group.total, broadcast=group.broadcast,
-                                selection=selection, step=i+1, **alignment)
+                                selection=selection, step=i+1, steps=steps, **alignment,
+                                dynamic_align_schedule=dynamic_align_schedule,
+                                dynamic_align_band_telemetry=dynamic_align_band_telemetry,
+                                m3_shadow_z=progress.marks.get('m3_shadow_z', 1.))
         opt.zero_grad(set_to_none=True)
         if device.type == 'cuda':
             torch.cuda.synchronize()
@@ -339,12 +363,16 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
             _audit(root, models, arm, step, fixed, online, plan, protocol, group)
         elapsed = group.broadcast(torch.tensor(time.monotonic()-start, dtype=torch.float64, device=device)).item()
         first = (progress.marks['first']+[elapsed])[:5]
+        marks = dict(first=first)
+        if dynamic_align_schedule is not None:
+            marks['m3_shadow_z'] = metrics['m3_shadow_z_next']
         progress = replace(progress, step=step, tokens=progress.tokens+metrics['global_tokens'],
                            seconds=progress.seconds+elapsed, cursor=progress.cursor+protocol.prompts,
-                           parent_version=f'{arm}@{i}', marks=dict(first=first))
-        save = save_checkpoints and (step in (*exports, 5, steps) or step % save_every == 0 or group.agreed((root/'STOP').exists(), device))
+                           parent_version=f'{arm}@{i}', marks=marks)
+        save = save_checkpoints and (step in checkpoint_steps
+                                     or step % save_every == 0 or group.agreed((root/'STOP').exists(), device))
         if save:
-            _save(root, arm, models, opt, controller, progress, group)
+            _save(root, arm, models, opt, controller, progress, group, keep_checkpoint_steps)
             committed = step
         if step in exports:
             _export(root, arm, models.actor, version(step), group, opt if cpu_adamw else None)

@@ -1,6 +1,7 @@
 """One on-policy update. All ranks use identical physical microstep boundaries."""
 from dataclasses import dataclass, replace
 import math
+import re
 import time
 
 import torch
@@ -237,11 +238,27 @@ def _swap_grads(params, saved=None):
     return old
 
 
+_BANDS = ('shallow', 'middle', 'deep', 'root')
+
+
+def _parameter_bands(actor, params):
+    # named_parameters deduplicates the tied embedding/head. Bind only after root reshard.
+    bands = []
+    for (name, p), persistent in zip(actor.named_parameters(), params, strict=True):
+        if p is not persistent:
+            raise RuntimeError('named parameter diverges from persistent optimizer parameter')
+        match = re.match(r'model\.layers\.(\d+)\.', name)
+        depth = int(match[1]) if match else 36
+        bands.append(min(depth//12, 3))
+    return bands
+
+
 @torch.no_grad()
-def _gradient_abc(params, direct, reduce_sum):
+def _gradient_abc(params, direct, reduce_sum, *, bands=None):
     """Both branches have already been averaged by FSDP. Sum disjoint local shards."""
-    abc = torch.zeros(3, device=params[0].device, dtype=torch.float64)
-    for p, saved in zip(params, direct, strict=True):
+    totals = torch.zeros(3 if bands is None else (len(_BANDS), 3), device=params[0].device, dtype=torch.float64)
+    for i, (p, saved) in enumerate(zip(params, direct, strict=True)):
+        abc = totals if bands is None else totals[bands[i]]
         d = None if saved is None else _local(saved).flatten()
         r = None if p.grad is None else _local(p.grad).flatten()
         if d is None and r is None:
@@ -257,10 +274,25 @@ def _gradient_abc(params, direct, reduce_sum):
                 abc[1] += torch.dot(y, y)
             if d is not None and r is not None:
                 abc[2] += torch.dot(x, y)
-    result = (reduce_sum(abc) if reduce_sum else abc).tolist()
-    if not all(map(math.isfinite, result)):
+    result = (reduce_sum(totals) if reduce_sum else totals).tolist()
+    rows = (result,) if bands is None else result
+    if not all(math.isfinite(x) for row in rows for x in row):
         raise FloatingPointError('nonfinite alignment gradient')
     return result
+
+
+def _band_metrics(abc, gamma, lam):
+    a, b, cross = abc
+    d, r = math.sqrt(a), math.sqrt(b)
+    return dict(A=a, B=b, C=cross, cos=max(-1., min(1., cross/d/r)) if a and b else None,
+                R=lam*r/d if a else None, K=gamma+lam*cross/a if a else None)
+
+
+def _cosine_m2(step, steps):
+    if type(steps) is not int or steps < 2 or type(step) is not int or not 1 <= step <= steps:
+        raise ValueError('cosine_m2 requires 1 <= step <= steps and steps >= 2')
+    x = (step-1)/(steps-1)
+    return 0. if step == steps else .5*(1.+math.cos(math.pi*x))
 
 
 def _alignment(abc, scale, rho):
@@ -301,7 +333,10 @@ def _blend_grads(params, direct, gamma, lam):
 
 
 def _aligned_replay(actor, scored, alpha, counts, reduce_sum, scale, rho, probe_q, anchor, protocol,
-                    *, params=None):
+                    *, params=None, schedule=None, step=1, steps=None, band_telemetry=False, m3_shadow_z=1.):
+    if schedule not in (None, 'cosine_m2'):
+        raise ValueError('invalid dynamic alignment schedule')
+    z = _cosine_m2(step, steps) if schedule else 1.
     world = counts['world_size']
     # _batches shards order0 by whole questions, two responses per physical microbatch.
     if (type(probe_q) is not int or not 0 < probe_q <= protocol.prompts or probe_q % world
@@ -327,10 +362,11 @@ def _aligned_replay(actor, scored, alpha, counts, reduce_sum, scale, rho, probe_
             raise RuntimeError('actor parameters diverge from persistent optimizer parameters')
     else:
         params = live
+    bands = _parameter_bands(actor, params) if band_telemetry else None
     direct = _swap_grads(params)
     branch(probe, 'relation')
-    probe_abc = abc = _gradient_abc(params, direct, reduce_sum)
     if anchor and rest:
+        probe_abc = _gradient_abc(params, direct, reduce_sum)
         # Continue each prefix in its own accumulator. No third copy and no repeated prefix.
         relation = _swap_grads(params, direct)
         del direct
@@ -338,27 +374,47 @@ def _aligned_replay(actor, scored, alpha, counts, reduce_sum, scale, rho, probe_
         direct = _swap_grads(params, relation)
         del relation
         branch(rest, 'relation')
-        abc = _gradient_abc(params, direct, reduce_sum)
-    info = _alignment(abc, scale, rho)
+    totals = _gradient_abc(params, direct, reduce_sum, bands=bands)
+    abc = [sum(col) for col in zip(*totals)] if band_telemetry else totals
+    # Shrink both caps, never the raw relation gradient used to measure B and C.
+    info = _alignment(abc, scale*z, rho*z)
     gamma, lam = info['gamma'], info['eff_lambda']
-    _blend_grads(params, direct, gamma, lam)
+    if z == 0.:
+        # Keep even a missing direct gradient as None (AdamW must skip it, not decay it).
+        _swap_grads(params, direct)
+    else:
+        _blend_grads(params, direct, gamma, lam)
     del direct
     if not anchor:
         for batch in rest:
             dense, relation = replay(actor, batch, alpha=alpha, **counts)
-            _backward(gamma*dense+lam*relation)
+            _backward(dense if z == 0. else gamma*dense+lam*relation)
     if anchor:
-        info.update(probe_abc=probe_abc, full_abc=abc)
+        info['probe_abc'] = probe_abc if rest else abc
+    if anchor or not rest:
+        info['full_abc'] = abc
+    if band_telemetry:
+        info['band_telemetry'] = {k: _band_metrics(v, gamma, lam) for k, v in zip(_BANDS, totals, strict=True)}
+    if schedule or not rest:
+        info.update(schedule_mode=schedule, schedule_z=z, schedule_rho=rho*z, m3_shadow_z=None)
+    if schedule:
+        # Passive counterfactual only: z above always comes from the absolute step.
+        info['m3_shadow_z'] = m3_shadow_z if z else 0.
+        pressure = max(0., -(info['grad_cos'] or 0.))
+        info['m3_shadow_z_next'] = m3_shadow_z*(_cosine_m2(step+1, steps)/z)**(1+pressure) if z else 0.
     return dict(info, grad_scope='full' if anchor or not rest else 'probe', n_probe_q=probe_q)
 
 
 def train_step(actor, reference, plus, base, student_space, teacher_space, batches, optimizer,
                controller, *, scale, world_size=1, reduce_sum=None, broadcast=None,
                dynamic_align_rho=None, dynamic_align_probe_q=8, dynamic_align_anchor_steps=(1, 50, 100),
-               step=1, **scoring):
+               step=1, steps=None, dynamic_align_schedule=None, dynamic_align_band_telemetry=False,
+               m3_shadow_z=1., **scoring):
     """Collectives return their tensor. Gradients are averaged by FSDP, not by microstep."""
     if world_size > 1 and (reduce_sum is None or broadcast is None):
         raise ValueError('missing distributed collectives')
+    if dynamic_align_rho is None and (dynamic_align_schedule is not None or dynamic_align_band_telemetry):
+        raise ValueError('schedule and band telemetry require dynamic alignment')
     batches = tuple(batches)
     # Check collective participation before the first potentially sharded forward.
     counts = _global_counts(batches, world_size, reduce_sum, next(actor.parameters()).device)
@@ -380,7 +436,9 @@ def train_step(actor, reference, plus, base, student_space, teacher_space, batch
         opt_params = [p for group in optimizer.param_groups for p in group['params']]
         info = _aligned_replay(actor, scored, alpha, counts, reduce_sum, scale, dynamic_align_rho,
                                dynamic_align_probe_q, step in dynamic_align_anchor_steps,
-                               scoring.get('protocol', Protocol()), params=opt_params)
+                               scoring.get('protocol', Protocol()), params=opt_params,
+                               step=step, steps=steps, schedule=dynamic_align_schedule,
+                               band_telemetry=dynamic_align_band_telemetry, m3_shadow_z=m3_shadow_z)
     grads = [_local(p.grad) for p in actor.parameters() if p.grad is not None]
     norm2 = torch.stack([g.norm(dtype=torch.float64).square() for g in grads]).sum()
     norm = (reduce_sum(norm2) if reduce_sum else norm2).sqrt().item()
