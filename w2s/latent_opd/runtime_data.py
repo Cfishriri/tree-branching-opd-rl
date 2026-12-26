@@ -36,6 +36,13 @@ def early_shards(count):
     raise ValueError('invalid early shard count')
 
 
+def early_eval_step(cfg):
+    value = cfg.get('early_eval_step', 100)
+    if type(value) is not int or value < 1:
+        raise ValueError('invalid early_eval_step')
+    return value
+
+
 def sha(path):
     with path.open('rb') as stream:
         return hashlib.file_digest(stream, 'sha256').hexdigest()
@@ -107,11 +114,12 @@ def prepare(root, cfg, *, protocol=Protocol(), steps=300, validate=None):
 def eval_manifest(root, task, protocol):
     ids = read_json(root/'inputs/ids.json')
     blocks = ev.split_blocks(ids, protocol=protocol)
+    frozen = Path(root)/'frozen.json'
+    runtime_cfg = read_json(frozen).get('runtime', {}) if frozen.is_file() else {}
     if task.endswith('.early') or task in EARLY_SHARDS_4:
         blocks = tuple(b for b in blocks if b.requests[0].panel.startswith('aime') and b.requests[0].rep < 16)
         if task in EARLY_SHARDS_4:
-            frozen = Path(root)/'frozen.json'
-            count = early_shard_count(read_json(frozen).get('runtime', {})) if frozen.is_file() else 2
+            count = early_shard_count(runtime_cfg) if frozen.is_file() else 2
             allowed = early_shards(count)
             if task not in allowed:
                 raise ValueError('unexpected early evaluation shard: '+task)
@@ -129,7 +137,8 @@ def eval_manifest(root, task, protocol):
         version = 'base4' if task == 'S0.4.eval' else BASE_EVAL_MODELS[task]
     else:
         arm, suffix = task.split('.')
-        step = {'end': 300, 'early': 100}.get(suffix, suffix.removeprefix('curve'))
+        early_step = early_eval_step(runtime_cfg) if arm == 'L0' else 100
+        step = {'end': 300, 'early': early_step}.get(suffix, suffix.removeprefix('curve'))
         version = f'{arm}@{step}'
         if not verified(root, version):
             raise ValueError('uncommitted evaluation policy')

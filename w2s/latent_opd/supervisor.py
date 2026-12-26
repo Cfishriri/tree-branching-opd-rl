@@ -125,6 +125,7 @@ class Supervisor:
             raise ValueError('invalid staged_multi_gpu_acquire')
         self.early_shards = rd.early_shards(rd.early_shard_count(self.cfg))
         self.sharded_early = bool(self.early_shards)
+        self.early_step = rd.early_eval_step(self.cfg)
         if type(defer_s0) is not bool:
             raise ValueError('invalid defer_s0_eval')
         if type(single_gpu) is not bool:
@@ -152,7 +153,11 @@ class Supervisor:
             replace(
                 t,
                 min_gpus=arm_gpus if arm_gpus is not None and t.key in (*rd.ARMS, 'scale4') else t.min_gpus,
-                requires=(*t.requires, *rd.ARMS) if defer_s0 and t.key == 'S0.4.eval' else t.requires,
+                requires=(
+                    (*t.requires, *rd.ARMS) if defer_s0 and t.key == 'S0.4.eval'
+                    else tuple(f'L0@{self.early_step}' if r == 'L0@100' else r for r in t.requires)
+                    if t.key == 'L0.early' and self.early_step != 100 else t.requires
+                ),
             )
             for t in STAGE
         ) + extra
@@ -177,11 +182,12 @@ class Supervisor:
             for k in read_json(self.book.path):
                 self.book.release(k)
         for k in sorted(self.keys):
+            if k in rd.ARMS:
+                self._milestones(k, check=True)
             if (self.root/'failures'/(k+'.json')).exists():
                 self.failed.add(k)
                 continue
             if k in rd.ARMS:
-                self._milestones(k, check=True)
                 # Preserve interrupted transactions as evidence; never read partial data.
                 folder = self.root/k/'checkpoints'
                 for stage in folder.glob('gen-*.part'):
@@ -214,7 +220,8 @@ class Supervisor:
                 raise ValueError('invalid checkpoint shard')
 
     def _milestones(self, arm, check=False):
-        for step in rd.EXPORTS:
+        steps = rd.EXPORTS + ((self.early_step,) if arm == 'L0' and self.early_step not in rd.EXPORTS else ())
+        for step in steps:
             key = f'{arm}@{step}'
             if key not in self.done and rd.verified(self.root, key):
                 if check:

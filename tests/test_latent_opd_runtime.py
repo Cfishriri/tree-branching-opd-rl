@@ -1245,3 +1245,49 @@ def test_worker_v3_invalid_configuration_no_rollout(v3_run):
         with pytest.raises(ValueError):
             workers.train(root, 'L0', models, **(kw | bad))
     assert not (root/'L0').exists() and not kw['scratch'].exists()
+
+
+def test_custom_early_eval_step_pure_eval_recovery_and_completion(tmp_path):
+    root, doc = inputs(tmp_path)
+    doc['runtime'].update(sharded_early_eval=2, early_eval_step=40)
+    publish_file(root/'frozen.json', doc)
+    for key in ('cal4', 'plan4', 'scale4'):
+        f = root/(key+'.json')
+        publish_file(f, {})
+        rd.receipt(root, key, [f])
+    for key in ('D0', 'L0', 'S0.4.eval'):
+        publish_file(root/'failures'/(key+'.json'), dict(task=key, retry=False))
+    # Wrong step inside manifest.json must be rejected by _milestones verification.
+    export = root/'exports/L0@40/manifest.json'
+    publish_file(export, dict(identity=dict(arm='L0', step=100), tensors=[]))
+    rd.receipt(root, 'L0@40', [export])
+    with leases.try_lock(root/'supervisor.lock') as lock:
+        with pytest.raises(ValueError, match='wrong exported policy'):
+            sup.Supervisor(doc, CARDS[:2], Observer(), lock, spawn=Process, resume=True)
+    # Authentic step=40 export passes verification, schedules ONLY L0.early.0/1 with weights='L0@40'.
+    publish_file(export, dict(identity=dict(arm='L0', step=40), tensors=[]))
+    rd.receipt(root, 'L0@40', [export])
+    for key in rd.EARLY_SHARDS:
+        m = rd.eval_manifest(root, key, P)
+        assert m.weights == 'L0@40' and len(m.blocks) == 18
+    obs = Observer()
+    obs.available = 0
+    with leases.try_lock(root/'supervisor.lock') as lock:
+        q = sup.Supervisor(doc, CARDS[:2], obs, lock, spawn=Process, resume=True)
+        assert 'L0@40' in q.done and {'D0', 'L0', 'S0.4.eval'} <= q.failed
+        st = q.tick()
+        assert st['status'] == 'WAITING'
+        assert st['reasons']['L0.early.0'] == ['GPU_COUNT'] and st['reasons']['L0.early.1'] == ['GPU_COUNT']
+        assert not any(v == ['GPU_COUNT'] for k, v in st['reasons'].items() if k not in rd.EARLY_SHARDS)
+        obs.available = 2
+        st = q.tick()
+        assert set(st['active']) == set(rd.EARLY_SHARDS)
+        for key in rd.EARLY_SHARDS:
+            complete(q, key)
+        for _ in range(4):
+            st = q.tick()
+        assert st['status'] == 'BLOCKED' and set(rd.EARLY_SHARDS) <= q.done
+    with pytest.raises(ValueError):
+        rd.early_eval_step({'early_eval_step': 0})
+    with pytest.raises(ValueError):
+        rd.early_eval_step({'early_eval_step': True})
