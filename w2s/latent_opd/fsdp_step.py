@@ -7,6 +7,7 @@ import time
 import torch
 from torch.nn.utils.rnn import pad_sequence
 
+from . import gate
 from .anchors import build_anchors, truncated_jsd
 from .controls import make_target, mismatch
 from .objective import DirectTargets, chunked_log_probs, direct_loss, freeze_direct, relation_loss, response_rows
@@ -51,6 +52,7 @@ class Route:
 class Microbatch:
     routes: tuple
     pairs: tuple  # (teacher, student), including repeated samples
+    qid: str | None = None
 
 
 @dataclass(frozen=True)
@@ -65,6 +67,8 @@ class Scored:
     initial: tuple  # gathered S0 residuals only
     targets: tuple
     chunk: int
+    gate_rows: tuple = ()  # detached (qid, C, R, g_qr)
+    gate_weights: tuple = ()  # one g_q per route, filled after scoring all microbatches
 
 
 def _pack(space, prompts, responses, device):
@@ -84,7 +88,8 @@ def _pack(space, prompts, responses, device):
 
 @torch.no_grad()
 def score_batch(actor, reference, plus, base, student_space, teacher_space, batch, *,
-                protocol=Protocol(), chunk=4096, selection='jsd', target_mode='delta', rng=None):
+                protocol=Protocol(), chunk=4096, selection='jsd', target_mode='delta', rng=None,
+                gate_cdfs=None):
     """No graph or full-vocabulary cache. Route ordering and layer pairs are frozen for replay."""
     if any(m.training or any(p.requires_grad for p in m.parameters()) for m in (reference, plus, base)):
         raise ValueError('reference and teachers must be independent frozen eval models')
@@ -105,12 +110,18 @@ def score_batch(actor, reference, plus, base, student_space, teacher_space, batc
     logp, ranks = actor(ids, mask, (), lambda h, _, w: chunked_log_probs(
         h[rows], w, actions, k=protocol.top_k, chunk=chunk))
 
+    requested = ranks if gate_cdfs is None else torch.cat((ranks, sampled[:, None]), dim=1)
+
     def teacher_read(h, blocks, w):
-        lp, _ = chunked_log_probs(h[trows], w, teacher_space.actions, ranks=ranks, chunk=chunk)
+        lp, _ = chunked_log_probs(h[trows], w, teacher_space.actions, ranks=requested, chunk=chunk)
         return lp, blocks
 
     lp, wplus = plus(tid, tmask, teacher_layers, teacher_read)
     lm, wbase = base(tid, tmask, teacher_layers, teacher_read)
+    if gate_cdfs is not None:
+        wp_sample, w0_sample = lp[:, -1], lm[:, -1]
+        # The extra rank may duplicate a top-K action. Never pass it to JSD or Direct.
+        lp, lm = lp[:, :-1].contiguous(), lm[:, :-1].contiguous()
     scores = truncated_jsd(ranks, lp.exp(), lm.exp()).score.split([len(r.ids) for r in routes])
     layouts = tuple(build_anchors(student_space, r.student, r.teacher, r.ids, score,
                                   mode=selection, protocol=protocol) for r, score in zip(routes, scores))
@@ -126,7 +137,9 @@ def score_batch(actor, reference, plus, base, student_space, teacher_space, batc
 
     ref, initial = reference(ids, mask, student_layers, reference_read)
     direct = freeze_direct(ranks, logp, lp, lm, sampled, ref)
-    return Scored(ids, mask, rows, actions, student_layers, direct, layouts, initial, targets, chunk)
+    signals = () if gate_cdfs is None else gate.route_scores(
+        layouts, batch.qid, wp_sample, w0_sample, direct.reference, gate_cdfs)
+    return Scored(ids, mask, rows, actions, student_layers, direct, layouts, initial, targets, chunk, signals)
 
 
 def split_scored(batch, size):
@@ -142,7 +155,8 @@ def split_scored(batch, size):
         targets = DirectTargets(d.ranks[span], d.coefficients[span], d.sampled[span], d.reference[span])
         yield replace(batch, ids=batch.ids[part], mask=batch.mask[part], direct=targets,
                       rows=(batch.rows[0][span]-i, batch.rows[1][span]), layouts=batch.layouts[part],
-                      initial=batch.initial[part], targets=batch.targets[part])
+                      initial=batch.initial[part], targets=batch.targets[part],
+                      gate_rows=batch.gate_rows[part], gate_weights=batch.gate_weights[part])
         start = stop
 
 
@@ -155,12 +169,14 @@ def replay(actor, batch, *, alpha, global_tokens, global_responses, world_size=1
             if term == 'direct':
                 return dense
         losses = []
-        for layer, x, init, goal in zip(blocks, batch.layouts, batch.initial, batch.targets, strict=True):
+        routes = zip(blocks, batch.layouts, batch.initial, batch.targets, strict=True)
+        for i, (layer, x, init, goal) in enumerate(routes):
             selected = layer.index_select(1, x.student)
             compact = replace(x, student=torch.arange(len(x.student), device=layer.device))
             loss, _ = relation_loss(selected, init, compact, goal, world_size=world_size,
                                     global_responses=global_responses)
-            losses.append(loss)
+            # Weight the entire MSE (including its self-anchor), never the target or denominator.
+            losses.append(loss if not batch.gate_weights else loss*batch.gate_weights[i])
         relation = torch.stack(losses).sum()
         if term == 'relation':
             # All ranks must traverse the same FSDP blocks even for different sampled depths.
@@ -295,6 +311,22 @@ def _cosine_m2(step, steps):
     return 0. if step == steps else .5*(1.+math.cos(math.pi*x))
 
 
+def dose_cosine(s, m, budget):
+    """Average the original staircase over [s, s+m); at most one integer crossing."""
+    horizon = int(budget)
+    if not (0 <= s < math.inf and 0 <= m <= 1 and horizon >= 2):
+        raise ValueError('invalid dose state')
+    if not m or s >= horizon:
+        return 0.
+    i = math.floor(s)
+    z = _cosine_m2(i+1, horizon)
+    left = i+1-s
+    if m <= left:
+        return z
+    nxt = _cosine_m2(i+2, horizon) if i+1 < horizon else 0.
+    return (left*z+(m-left)*nxt)/m
+
+
 def _alignment(abc, scale, rho):
     a, b, cross = abc
     if not all(map(math.isfinite, (*abc, scale, rho))):
@@ -333,10 +365,17 @@ def _blend_grads(params, direct, gamma, lam):
 
 
 def _aligned_replay(actor, scored, alpha, counts, reduce_sum, scale, rho, probe_q, anchor, protocol,
-                    *, params=None, schedule=None, step=1, steps=None, band_telemetry=False, m3_shadow_z=1.):
+                    *, params=None, schedule=None, step=1, steps=None, band_telemetry=False, m3_shadow_z=1.,
+                    gate_info=None):
     if schedule not in (None, 'cosine_m2'):
         raise ValueError('invalid dynamic alignment schedule')
-    z = _cosine_m2(step, steps) if schedule else 1.
+    if gate_info is not None:
+        # Global gated gradient, never extrapolate a probe gradient or anneal twice.
+        probe_q, schedule = protocol.prompts, None
+        z = gate_info['z_bar']
+        rho *= gate_info['gate_mean_m']
+    else:
+        z = _cosine_m2(step, steps) if schedule else 1.
     world = counts['world_size']
     # _batches shards order0 by whole questions, two responses per physical microbatch.
     if (type(probe_q) is not int or not 0 < probe_q <= protocol.prompts or probe_q % world
@@ -379,7 +418,7 @@ def _aligned_replay(actor, scored, alpha, counts, reduce_sum, scale, rho, probe_
     # Shrink both caps, never the raw relation gradient used to measure B and C.
     info = _alignment(abc, scale*z, rho*z)
     gamma, lam = info['gamma'], info['eff_lambda']
-    if z == 0.:
+    if z == 0. or (gate_info is not None and not lam):
         # Keep even a missing direct gradient as None (AdamW must skip it, not decay it).
         _swap_grads(params, direct)
     else:
@@ -397,6 +436,8 @@ def _aligned_replay(actor, scored, alpha, counts, reduce_sum, scale, rho, probe_
         info['band_telemetry'] = {k: _band_metrics(v, gamma, lam) for k, v in zip(_BANDS, totals, strict=True)}
     if schedule or not rest:
         info.update(schedule_mode=schedule, schedule_z=z, schedule_rho=rho*z, m3_shadow_z=None)
+    if gate_info is not None:
+        info.update(gate_info, schedule_mode='dose_cosine', eff_rho=rho*z, eff_scale=scale*z)
     if schedule:
         # Passive counterfactual only: z above always comes from the absolute step.
         info['m3_shadow_z'] = m3_shadow_z if z else 0.
@@ -409,12 +450,17 @@ def train_step(actor, reference, plus, base, student_space, teacher_space, batch
                controller, *, scale, world_size=1, reduce_sum=None, broadcast=None,
                dynamic_align_rho=None, dynamic_align_probe_q=8, dynamic_align_anchor_steps=(1, 50, 100),
                step=1, steps=None, dynamic_align_schedule=None, dynamic_align_band_telemetry=False,
-               m3_shadow_z=1., **scoring):
+               m3_shadow_z=1., gate_cdfs=None, dose_consumed=0., gate_dose_budget=100., gate_rank=0,
+               **scoring):
     """Collectives return their tensor. Gradients are averaged by FSDP, not by microstep."""
     if world_size > 1 and (reduce_sum is None or broadcast is None):
         raise ValueError('missing distributed collectives')
     if dynamic_align_rho is None and (dynamic_align_schedule is not None or dynamic_align_band_telemetry):
         raise ValueError('schedule and band telemetry require dynamic alignment')
+    if gate_cdfs is not None:
+        if dynamic_align_rho is None:
+            raise ValueError('competence gate requires dynamic alignment')
+        scoring['gate_cdfs'] = gate_cdfs
     batches = tuple(batches)
     # Check collective participation before the first potentially sharded forward.
     counts = _global_counts(batches, world_size, reduce_sum, next(actor.parameters()).device)
@@ -423,6 +469,12 @@ def train_step(actor, reference, plus, base, student_space, teacher_space, batch
                           **scoring) for batch in batches]
     if scoring.get('target_mode') == 'mismatch':
         scored = [part for b in scored for part in split_scored(b, 2)]
+    gate_info = None
+    if gate_cdfs is not None:
+        scored, gate_info = gate.group(scored, scoring.get('protocol', Protocol()), world_size, gate_rank, reduce_sum)
+        mass = gate_info['gate_mean_m']
+        gate_info.update(dose_before=dose_consumed, dose_after=dose_consumed+mass,
+                         dose_consumed=dose_consumed+mass, z_bar=dose_cosine(dose_consumed, mass, gate_dose_budget))
     alpha = controller.before_step([b.direct.coefficients for b in scored],
                                    reduce_sum=reduce_sum, broadcast=broadcast)
     optimizer.zero_grad(set_to_none=True)
@@ -438,8 +490,11 @@ def train_step(actor, reference, plus, base, student_space, teacher_space, batch
                                dynamic_align_probe_q, step in dynamic_align_anchor_steps,
                                scoring.get('protocol', Protocol()), params=opt_params,
                                step=step, steps=steps, schedule=dynamic_align_schedule,
-                               band_telemetry=dynamic_align_band_telemetry, m3_shadow_z=m3_shadow_z)
-    grads = [_local(p.grad) for p in actor.parameters() if p.grad is not None]
+                               band_telemetry=dynamic_align_band_telemetry, m3_shadow_z=m3_shadow_z,
+                               gate_info=gate_info)
+    # Clip the same persistent shards just used for the gated ABC and blend.
+    params = opt_params if gate_info is not None else actor.parameters()
+    grads = [_local(p.grad) for p in params if p.grad is not None]
     norm2 = torch.stack([g.norm(dtype=torch.float64).square() for g in grads]).sum()
     norm = (reduce_sum(norm2) if reduce_sum else norm2).sqrt().item()
     if not math.isfinite(norm):

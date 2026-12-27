@@ -46,6 +46,15 @@ def control(argv=None):
         result = dict(**identity, cuda_initialized=False, nvml_queried=False, run_started=False,
                       run_created=False, run_exists=root.exists(), stop=(root/'STOP').exists(),
                       cluster_mode=args.cluster_mode, gpus=devices, tier=args.tier)
+        cfg = doc.get('runtime', {})
+        if cfg.get('competence_gate', 'none') != 'none':
+            from . import gate
+            plan = root/'plan4.json'
+            _, result['gate_calibration_fingerprint'] = gate.load(
+                root, Protocol(**doc['protocol']), mode=cfg['competence_gate'],
+                path=cfg.get('gate_cal_path', 'gate_cal.json'), budget=cfg.get('gate_dose_budget', 100.),
+                rho=cfg.get('dynamic_align_rho'),
+                calibration_id=json.loads(plan.read_bytes())['calibration_id'] if plan.is_file() else None)
         if args.dry_run:
             return dict(result, status='DRY_RUN')
         if 'runtime' in doc:

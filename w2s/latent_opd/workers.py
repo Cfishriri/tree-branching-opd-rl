@@ -7,7 +7,7 @@ import time
 import torch
 
 from . import checkpoint as cp, controls, dynamic_ot, fsdp_step as fs, objective, policy_export as pe
-from . import tokens, transport
+from . import gate, tokens, transport
 from .anchors import truncated_jsd
 from .eval_runner import publish_file, read_json
 from .runtime_data import ARMS, EXPORTS, receipt, verified
@@ -92,7 +92,7 @@ def _batches(models, rows, plan, step, protocol, group, *, calibration=False):
         pairs = transport.sample_layers(plan, rng, protocol.layer_samples)
         for j in range(i, i+count, 2):
             routes = tuple(models.route(r, protocol) for r in rows[j:min(j+2, i+count)])
-            yield fs.Microbatch(routes, pairs)
+            yield fs.Microbatch(routes, pairs, rows[i]['id'])
 
 
 @torch.no_grad()
@@ -239,7 +239,8 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
           cpu_adamw=False, save_checkpoints=True, selection='jsd', dynamic_align_rho=None,
           dynamic_align_probe_q=8, dynamic_align_anchor_steps=(1, 50, 100),
           dynamic_align_schedule=None, dynamic_align_band_telemetry=False,
-          export_steps=None, keep_checkpoint_steps=()):
+          export_steps=None, keep_checkpoint_steps=(), competence_gate='none',
+          gate_cal_path='gate_cal.json', gate_dose_budget=100.):
     """All ranks participate in exports and audits; rollout returns this arm's global ordered rows."""
     if arm not in ARMS or not verified(root, 'plan4'):
         raise ValueError('unknown arm or missing frozen plan')
@@ -249,13 +250,18 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
             or ((dynamic_align_schedule is not None or dynamic_align_band_telemetry)
                 and (arm != 'L0' or dynamic_align_rho is None))):
         raise ValueError('invalid dynamic alignment options')
-    if dynamic_align_schedule is not None:
+    gated = competence_gate != 'none'
+    if gated and arm != 'L0':
+        raise ValueError('competence gate requires L0')
+    if save_checkpoints and (type(save_every) is not int or save_every < 1):
+        raise ValueError('invalid checkpoint_every')
+    if dynamic_align_schedule is not None and not gated:
         fs._cosine_m2(1, steps)  # Validate the original horizon before rollout or resume.
     for milestones in (keep_checkpoint_steps, () if export_steps is None else export_steps):
         if not isinstance(milestones, (tuple, list)) or any(type(t) is not int or t < 1 for t in milestones):
             raise ValueError('expected positive integer milestone steps')
     # Legacy exports also requested checkpoints. Custom snapshots must not add 45 GiB saves.
-    checkpoint_steps = (*keep_checkpoint_steps, 5, steps)
+    checkpoint_steps = (*keep_checkpoint_steps, steps) if gated else (*keep_checkpoint_steps, 5, steps)
     if export_steps is None:
         checkpoint_steps += tuple(exports)
     else:
@@ -273,7 +279,16 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
         if not verified(root, 'scale4'):
             raise ValueError('missing calibrated lambda')
         scale = read_json(root/'scale4.json')['lambda_1to1']
-    identity = [science, arm, PAIR_SEEDS[0], steps, plan_doc['plan'], scale, order]
+    # The V5 dose horizon is fixed independently of the stopping/export milestones.
+    identity = [science, arm, PAIR_SEEDS[0], None if gated else steps, plan_doc['plan'], scale, order]
+    gate_options = {}
+    if gated:
+        cdfs, digest = gate.load(root, protocol, mode=competence_gate, path=gate_cal_path, budget=gate_dose_budget,
+                                 rho=dynamic_align_rho, calibration_id=plan_doc['calibration_id'],
+                                 spaces=(models.student, models.teacher))
+        gate_options = dict(gate_cdfs=cdfs, gate_dose_budget=gate_dose_budget, gate_rank=group.rank)
+        identity.append(dict(competence_gate=competence_gate, calibration=digest, budget=int(gate_dose_budget)))
+        dynamic_align_probe_q = protocol.prompts
     alignment = {}
     if arm == 'L0' and dynamic_align_rho is not None:
         if (type(dynamic_align_rho) not in (int, float) or not math.isfinite(dynamic_align_rho)
@@ -287,7 +302,7 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
         identity.append(alignment)
     if selection != 'jsd':
         identity.append(dict(selection=selection))
-    if dynamic_align_schedule is not None or export_steps is not None:
+    if not gated and (dynamic_align_schedule is not None or export_steps is not None):
         identity.append(dict(schedule_mode=dynamic_align_schedule, steps=steps, base_rho=dynamic_align_rho,
                              export_steps=exports if export_steps is not None else None))
     arm_id = fingerprint('train', identity)
@@ -304,10 +319,15 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
     progress = cp.Progress(0, 0, 0., 0, dict(seed=PAIR_SEEDS[0]), plan, scale, science, arm_id,
                            fingerprint('env', [str(torch.__version__), group.world, device.type]), code_sha,
                            None, (group.world,), data_id, fingerprint('models', model_id), {'first': []})
+    if gated:
+        progress = replace(progress, dose_consumed=0.)
     if (path/'latest.json').is_file():
         state = cp.read_rank(path, arm_id, rank=group.rank, world=group.world)
         progress = cp.restore(state, models.actor, opt, controller, science_id=science, arm_id=arm_id)
         del state
+        if gated and (progress.dose_consumed is None or not 0 <= progress.dose_consumed <= progress.step
+                      or progress.step > steps):
+            raise ValueError('invalid V5 checkpoint clock or stopping step')
         if not torch.equal(progress.plan, plan) or progress.scale != scale or progress.cursor != progress.step*protocol.prompts:
             raise ValueError('checkpoint contract mismatch')
     def version(step):
@@ -347,12 +367,14 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
         if i == 0 and i in protocol.dynamic_ot_steps:
             _audit(root, models, arm, i, fixed, online, plan, protocol, group)
         batches = _batches(models, online, plan, i, protocol, group)
+        if gated:
+            gate_options['dose_consumed'] = progress.dose_consumed
         metrics = fs.train_step(*models.args, batches, opt, controller, scale=scale, protocol=protocol,
                                 world_size=group.world, reduce_sum=group.total, broadcast=group.broadcast,
                                 selection=selection, step=i+1, steps=steps, **alignment,
                                 dynamic_align_schedule=dynamic_align_schedule,
                                 dynamic_align_band_telemetry=dynamic_align_band_telemetry,
-                                m3_shadow_z=progress.marks.get('m3_shadow_z', 1.))
+                                m3_shadow_z=progress.marks.get('m3_shadow_z', 1.), **gate_options)
         opt.zero_grad(set_to_none=True)
         if device.type == 'cuda':
             torch.cuda.synchronize()
@@ -364,11 +386,11 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
         elapsed = group.broadcast(torch.tensor(time.monotonic()-start, dtype=torch.float64, device=device)).item()
         first = (progress.marks['first']+[elapsed])[:5]
         marks = dict(first=first)
-        if dynamic_align_schedule is not None:
+        if dynamic_align_schedule is not None and not gated:
             marks['m3_shadow_z'] = metrics['m3_shadow_z_next']
         progress = replace(progress, step=step, tokens=progress.tokens+metrics['global_tokens'],
                            seconds=progress.seconds+elapsed, cursor=progress.cursor+protocol.prompts,
-                           parent_version=f'{arm}@{i}', marks=marks)
+                           parent_version=f'{arm}@{i}', marks=marks, dose_consumed=metrics.get('dose_after'))
         save = save_checkpoints and (step in checkpoint_steps
                                      or step % save_every == 0 or group.agreed((root/'STOP').exists(), device))
         if save:

@@ -260,6 +260,9 @@ def _training(job, root, cfg, protocol):
             if task == 'L0':
                 exports = cfg.get('export_steps')
                 l0 = dict(selection=cfg.get('selection', 'jsd'),
+                          competence_gate=cfg.get('competence_gate', 'none'),
+                          gate_cal_path=cfg.get('gate_cal_path', 'gate_cal.json'),
+                          gate_dose_budget=cfg.get('gate_dose_budget', 100.),
                           dynamic_align_schedule=cfg.get('dynamic_align_schedule'),
                           dynamic_align_band_telemetry=cfg.get('dynamic_align_band_telemetry', False),
                           export_steps=None if exports is None else tuple(exports),
@@ -272,7 +275,7 @@ def _training(job, root, cfg, protocol):
                           dynamic_align_probe_q=cfg.get('dynamic_align_probe_q', 8),
                           dynamic_align_anchor_steps=cfg.get('dynamic_align_anchor_steps', (1, 50, 100)),
                           cpu_adamw=single_gpu, save_checkpoints=bool(cfg.get('save_checkpoints', True)),
-                          save_every=int(cfg.get('save_every', 10)), **l0)
+                          save_every=int(cfg.get('checkpoint_every', cfg.get('save_every', 10))), **l0)
         group.sync()
         return models
     finally:

@@ -62,6 +62,7 @@ class Progress:
     data_id: str
     model_id: str
     marks: dict
+    dose_consumed: float | None = None  # absent in legacy checkpoints
 
 
 def _generation(root, generation):
@@ -122,6 +123,8 @@ def write_rank(root, run, generation, model, optimizer, controller, progress, *,
             values[key] = value.detach() if value.device.type == 'cpu' else value.detach().to('cpu', copy=True)
         params[name] = dict(shape=tuple(p.shape), step=state['step'].detach().cpu(), **values)
     meta = asdict(progress)
+    if progress.dose_consumed is None:
+        del meta['dose_consumed']
     meta['plan'] = progress.plan.detach().cpu().double().tolist()
     shared = dict(run=run, generation=generation, world=world, progress=meta,
                   alpha=controller.alpha, groups=_groups(model, optimizer))
