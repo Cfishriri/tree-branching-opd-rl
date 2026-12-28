@@ -703,6 +703,74 @@ def test_two_rank_alignment_varying_depth_and_token_counts(tiny_alignment):
         torch.testing.assert_close(p.grad, (info['gamma']*d+info['eff_lambda']*r).chunk(2)[rank])
 
 
+@pytest.mark.parametrize('count', [0, 2, 4])
+def test_eval_block_order_early_shards(tmp_path, count):
+    root, doc = inputs(tmp_path)
+    cfg = doc['runtime']
+    cfg['sharded_early_eval'] = count
+    publish_file(root/'frozen.json', doc)
+    rd.receipt(root, 'L0@100', [root/'run.json'])
+    tasks = rd.early_shards(rd.early_shard_count(cfg)) or ('L0.early',)
+    panels = ('aime24', 'aime25', 'aime26')
+    full = rd.eval_manifest(root, 'L0.early', P).blocks
+    assert [b.key for b in full] == [f'{p}-{rep}-{i}' for rep in (0, 8) for p in panels for i in range(0, 30, 5)]
+    original = [rd.eval_manifest(root, task, P) for task in tasks]
+    cfg['eval_block_order'] = 'legacy'
+    publish_file(root/'frozen.json', doc)
+    assert [rd.eval_manifest(root, task, P) for task in tasks] == original
+    cfg['eval_block_order'] = 'panel_round_robin'
+    publish_file(root/'frozen.json', doc)
+    seen = set()
+    for shard, task in enumerate(tasks):
+        current = rd.eval_manifest(root, task, P)
+        assert set(current.blocks) == set(original[shard].blocks)
+        assert not seen.intersection(current.blocks)
+        seen.update(current.blocks)
+        expected = []
+        for rep in (0, 8):
+            if count == 4:
+                # Per-half legacy membership is either AABCC or ABBC.
+                half = [b.key for b in full[shard::4] if b.requests[0].rep == rep]
+                order = (0, 2, 3, 1, 4) if len(half) == 5 else (0, 1, 3, 2)
+                expected.extend(half[i] for i in order)
+            else:
+                starts = range(0, 30, 5) if not count else range(shard*15, shard*15+15, 5)
+                expected.extend(f'{p}-{rep}-{i}' for i in starts for p in panels)
+        assert [b.key for b in current.blocks] == expected
+    assert seen == set(full)
+
+
+@pytest.mark.parametrize('task, version', [('L0.end', 'L0@300'), ('D0.curve40', 'D0@40')])
+def test_eval_block_order_end_and_curve(tmp_path, task, version):
+    root, doc = inputs(tmp_path)
+    rd.receipt(root, version, [root/'run.json'])
+    legacy = rd.eval_manifest(root, task, P)
+    doc['runtime']['eval_block_order'] = 'panel_round_robin'
+    publish_file(root/'frozen.json', doc)
+    current = rd.eval_manifest(root, task, P)
+    assert replace(current, blocks=legacy.blocks) == legacy and set(current.blocks) == set(legacy.blocks)
+    panels = tuple(assets.PANEL_SIZES)
+    halves = [(0, panels[:2])] if '.curve' in task else [(0, panels), (8, panels), (16, panels[:3])]
+    assert [b.key for b in current.blocks] == [
+        f'{p}-{rep}-{i}' for rep, group in halves for i in range(0, 33, 5) for p in group if i < assets.PANEL_SIZES[p]]
+
+
+def test_eval_block_order_validation_before_dry_run_and_manifest(tmp_path):
+    root, doc = document(tmp_path)
+    args = ['--protocol', str(root/'frozen.json'), '--tier', 'A', '--gpus', CARDS[0], '--dry-run']
+    for order in ('legacy', 'panel_round_robin'):
+        doc['runtime']['eval_block_order'] = order
+        publish_file(root/'frozen.json', doc)
+        assert launch.control(args)['status'] == 'DRY_RUN'
+    for invalid in ('panel_first', None, False):
+        doc['runtime']['eval_block_order'] = invalid
+        publish_file(root/'frozen.json', doc)
+        with pytest.raises(ValueError, match='eval_block_order'):
+            launch.control(args)
+        with pytest.raises(ValueError, match='eval_block_order'):
+            rd.eval_manifest(root, 'L0.early', P)  # even before inputs or exports exist
+
+
 def test_sharded_manifest_independent_receipts_and_recovery(tmp_path):
     root, doc = inputs(tmp_path)
     doc['runtime']['sharded_early_eval'] = True

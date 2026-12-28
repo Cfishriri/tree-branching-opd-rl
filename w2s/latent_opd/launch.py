@@ -7,6 +7,7 @@ import re
 
 from .eval_runner import publish_file
 from .leases import try_lock
+from .runtime_data import eval_block_order
 from .spec import Protocol, fingerprint
 
 
@@ -47,6 +48,7 @@ def control(argv=None):
                       run_created=False, run_exists=root.exists(), stop=(root/'STOP').exists(),
                       cluster_mode=args.cluster_mode, gpus=devices, tier=args.tier)
         cfg = doc.get('runtime', {})
+        eval_block_order(cfg)
         if cfg.get('competence_gate', 'none') != 'none':
             from . import gate
             plan = root/'plan4.json'

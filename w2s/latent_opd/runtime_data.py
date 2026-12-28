@@ -1,6 +1,7 @@
 """Stage 1a file contracts shared by the CPU supervisor and isolated workers."""
 from dataclasses import asdict
 import hashlib
+from itertools import groupby, zip_longest
 from pathlib import Path
 import random
 
@@ -21,7 +22,7 @@ def early_shard_count(cfg):
     value = cfg.get('sharded_early_eval', False)
     if type(value) is bool:
         return 2 if value else 0
-    if type(value) is int and value in (2, 4):
+    if type(value) is int and value in (0, 2, 4):
         return value
     raise ValueError('invalid sharded_early_eval')
 
@@ -111,11 +112,30 @@ def prepare(root, cfg, *, protocol=Protocol(), steps=300, validate=None):
     receipt(root, 'data', [root/'inputs'/(k+'.json') for k in files])
 
 
+def eval_block_order(cfg):
+    order = cfg.get('eval_block_order', 'legacy')
+    if order not in ('legacy', 'panel_round_robin'):
+        raise ValueError('invalid eval_block_order')
+    return order
+
+
+def _panel_round_robin(blocks):
+    # split_blocks and shard filtering preserve repetition order. A four-way
+    # shard can exhaust some panels before the last round in a half.
+    for _, half in groupby(blocks, key=lambda b: b.requests[0].rep):
+        panels = {p: [] for p in assets.PANEL_SIZES}
+        for block in half:
+            panels[block.requests[0].panel].append(block)
+        for cycle in zip_longest(*panels.values()):
+            yield from (b for b in cycle if b is not None)
+
+
 def eval_manifest(root, task, protocol):
-    ids = read_json(root/'inputs/ids.json')
-    blocks = ev.split_blocks(ids, protocol=protocol)
     frozen = Path(root)/'frozen.json'
     runtime_cfg = read_json(frozen).get('runtime', {}) if frozen.is_file() else {}
+    order = eval_block_order(runtime_cfg)
+    ids = read_json(root/'inputs/ids.json')
+    blocks = ev.split_blocks(ids, protocol=protocol)
     if task.endswith('.early') or task in EARLY_SHARDS_4:
         blocks = tuple(b for b in blocks if b.requests[0].panel.startswith('aime') and b.requests[0].rep < 16)
         if task in EARLY_SHARDS_4:
@@ -133,6 +153,8 @@ def eval_manifest(root, task, protocol):
             task = 'L0.early'  # Only the parent determines the weight version, not the output directory.
     if '.curve' in task:
         blocks = tuple(b for b in blocks if b.requests[0].panel in ('aime24', 'aime25') and b.requests[0].rep < 8)
+    if order == 'panel_round_robin':
+        blocks = tuple(_panel_round_robin(blocks))
     if task in BASE_EVAL_MODELS:
         version = 'base4' if task == 'S0.4.eval' else BASE_EVAL_MODELS[task]
     else:
