@@ -17,36 +17,55 @@ def response_rows(space, prompt, ids, *, valid_length=None):
     return torch.arange(len(ranks))+len(prompt.ids)-1, ranks
 
 
+def _project(hidden, weight, actions, ranks, k, chunk, *, entropy):
+    h = hidden if hidden.dtype == torch.float64 else hidden.float()
+    z = h.new_full((len(h), 1), -math.inf, dtype=torch.float64)
+    expected = torch.zeros_like(z) if entropy else None
+    best = h.new_empty((len(h), 0))
+    ids = actions.new_empty(best.shape)
+    if ranks is not None:
+        best = h.new_zeros(ranks.shape)
+        ids = ranks
+    for start in range(0, len(actions), chunk):
+        rows = actions[start:start+chunk]
+        logits = h @ weight.index_select(0, rows).to(h.dtype).T
+        if entropy:
+            # Same legal tile, single GEMM. Reuse one FP64 scratch tile first for
+            # exp(logit-m), then for the unnormalized first moment E.
+            m = logits.amax(1, keepdim=True).double()
+            mass = logits.to(torch.float64, copy=True).sub_(m).exp_()
+            total = mass.sum(1, keepdim=True)
+            local_z = m+total.log()
+            local_mean = mass.mul_(logits).sum(1, keepdim=True)/total
+            del mass
+            merged = torch.logaddexp(z, local_z)
+            expected = expected*(z-merged).exp()+local_mean*(local_z-merged).exp()
+            z = merged
+        else:
+            z = torch.logaddexp(z, logits.double().logsumexp(1, keepdim=True))
+        if ranks is None:
+            values, local = logits.topk(min(k, len(rows)), dim=1)
+            candidates = torch.cat((best, values), 1)
+            indices = torch.cat((ids, local+start), 1)
+            best, order = candidates.topk(min(k, candidates.size(1)), dim=1)
+            ids = indices.gather(1, order)
+        else:
+            local = ranks-start
+            hit = (local >= 0) & (local < len(rows))
+            best = torch.where(hit, logits.gather(1, local.clamp(0, len(rows)-1)), best)
+    return best, ids, z, expected
+
+
 class _ChunkedLogP(torch.autograd.Function):
     """Keep only selected logits and log Z. Recompute each vocabulary tile once in backward."""
     @staticmethod
     def forward(ctx, hidden, weight, actions, ranks, k, chunk):
-        h = hidden if hidden.dtype == torch.float64 else hidden.float()
-        z = h.new_full((len(h), 1), -math.inf, dtype=torch.float64)
-        best = h.new_empty((len(h), 0))
-        ids = actions.new_empty(best.shape)
-        if ranks is not None:
-            best = h.new_zeros(ranks.shape)
-            ids = ranks
-        for start in range(0, len(actions), chunk):
-            rows = actions[start:start+chunk]
-            logits = h @ weight.index_select(0, rows).to(h.dtype).T
-            z = torch.logaddexp(z, logits.double().logsumexp(1, keepdim=True))
-            if ranks is None:
-                values, local = logits.topk(min(k, len(rows)), dim=1)
-                candidates = torch.cat((best, values), 1)
-                indices = torch.cat((ids, local+start), 1)
-                best, order = candidates.topk(min(k, candidates.size(1)), dim=1)
-                ids = indices.gather(1, order)
-            else:
-                local = ranks-start
-                hit = (local >= 0) & (local < len(rows))
-                best = torch.where(hit, logits.gather(1, local.clamp(0, len(rows)-1)), best)
-        z_out = z.to(h.dtype)
+        best, ids, z, _ = _project(hidden, weight, actions, ranks, k, chunk, entropy=False)
+        z_out = z.to(best.dtype)
         ctx.save_for_backward(hidden, weight, actions, ids, z_out)
         ctx.chunk = chunk
         ctx.mark_non_differentiable(ids)
-        return (best.double()-z).to(h.dtype), ids
+        return (best.double()-z).to(best.dtype), ids
 
     @staticmethod
     def backward(ctx, grad, _):
@@ -67,12 +86,7 @@ class _ChunkedLogP(torch.autograd.Function):
         return dh.to(hidden.dtype), dw, None, None, None, None
 
 
-def chunked_log_probs(hidden, weight, actions, *, ranks=None, k=Protocol.top_k, chunk=4096):
-    """[valid actions,H], [native vocab,H], local head rows in ActionSpace.actions order.
-
-    Return (logp, common ranks). Supply ranks [T,K] for teacher/reference or replay;
-    otherwise merge exact student top-k across blocks. Never pass native IDs as ranks.
-    """
+def _legal_rows(hidden, weight, actions, ranks, k, chunk):
     rows = torch.as_tensor(actions, device=hidden.device)
     if (hidden.ndim != 2 or weight.ndim != 2 or weight.size(1) != hidden.size(1)
             or rows.dtype != torch.long or rows.ndim != 1 or not len(rows) or chunk < 1
@@ -85,6 +99,24 @@ def chunked_log_probs(hidden, weight, actions, *, ranks=None, k=Protocol.top_k, 
     elif (ranks.ndim != 2 or ranks.dtype != torch.long or len(ranks) != len(hidden)
           or (ranks < 0).any() or (ranks >= len(rows)).any()):
         raise ValueError('forbidden action rank')
+    return rows
+
+
+@torch.no_grad()
+def chunked_log_probs_with_entropy(hidden, weight, actions, *, ranks=None, k=Protocol.top_k, chunk=4096):
+    """Selected logp, legal ranks, and exact Shannon entropy of the full legal distribution."""
+    rows = _legal_rows(hidden, weight, actions, ranks, k, chunk)
+    best, ids, z, expected = _project(hidden, weight, rows, ranks, k, chunk, entropy=True)
+    return (best.double()-z).to(best.dtype), ids, (z-expected).squeeze(1)
+
+
+def chunked_log_probs(hidden, weight, actions, *, ranks=None, k=Protocol.top_k, chunk=4096):
+    """[valid actions,H], [native vocab,H], local head rows in ActionSpace.actions order.
+
+    Return (logp, common ranks). Supply ranks [T,K] for teacher/reference or replay;
+    otherwise merge exact student top-k across blocks. Never pass native IDs as ranks.
+    """
+    rows = _legal_rows(hidden, weight, actions, ranks, k, chunk)
     return _ChunkedLogP.apply(hidden, weight, rows, ranks, k, chunk)
 
 

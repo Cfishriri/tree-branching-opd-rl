@@ -10,7 +10,8 @@ from torch.nn.utils.rnn import pad_sequence
 from . import gate
 from .anchors import build_anchors, truncated_jsd
 from .controls import make_target, mismatch
-from .objective import DirectTargets, chunked_log_probs, direct_loss, freeze_direct, relation_loss, response_rows
+from .objective import (DirectTargets, chunked_log_probs, chunked_log_probs_with_entropy, direct_loss,
+                        freeze_direct, relation_loss, response_rows)
 from .spec import Protocol
 from .student import ControlledModel
 from .tokens import Prompt
@@ -67,7 +68,7 @@ class Scored:
     initial: tuple  # gathered S0 residuals only
     targets: tuple
     chunk: int
-    gate_rows: tuple = ()  # detached (qid, C, R, g_qr)
+    gate_rows: tuple = ()  # detached (qid, C, R, g_qr or Hs)
     gate_weights: tuple = ()  # one g_q per route, filled after scoring all microbatches
 
 
@@ -89,7 +90,7 @@ def _pack(space, prompts, responses, device):
 @torch.no_grad()
 def score_batch(actor, reference, plus, base, student_space, teacher_space, batch, *,
                 protocol=Protocol(), chunk=4096, selection='jsd', target_mode='delta', rng=None,
-                gate_cdfs=None):
+                gate_cdfs=None, inbatch_zpd=False):
     """No graph or full-vocabulary cache. Route ordering and layer pairs are frozen for replay."""
     if any(m.training or any(p.requires_grad for p in m.parameters()) for m in (reference, plus, base)):
         raise ValueError('reference and teachers must be independent frozen eval models')
@@ -107,18 +108,19 @@ def score_batch(actor, reference, plus, base, student_space, teacher_space, batc
     teacher = [tuple(teacher_space.actions[student_space.rank[i]] for i in response) for response in student]
     tid, tmask, trows, _ = _pack(teacher_space, [r.teacher for r in routes], teacher, device)
     actions = student_space.actions
-    logp, ranks = actor(ids, mask, (), lambda h, _, w: chunked_log_probs(
+    project = chunked_log_probs_with_entropy if inbatch_zpd else chunked_log_probs
+    logp, ranks, *student_h = actor(ids, mask, (), lambda h, _, w: project(
         h[rows], w, actions, k=protocol.top_k, chunk=chunk))
+    gated = inbatch_zpd or gate_cdfs is not None
+    requested = torch.cat((ranks, sampled[:, None]), dim=1) if gated else ranks
 
-    requested = ranks if gate_cdfs is None else torch.cat((ranks, sampled[:, None]), dim=1)
+    def teacher_read(h, blocks, w, read=chunked_log_probs):
+        lp, _, *entropy = read(h[trows], w, teacher_space.actions, ranks=requested, chunk=chunk)
+        return lp, blocks, *entropy
 
-    def teacher_read(h, blocks, w):
-        lp, _ = chunked_log_probs(h[trows], w, teacher_space.actions, ranks=requested, chunk=chunk)
-        return lp, blocks
-
-    lp, wplus = plus(tid, tmask, teacher_layers, teacher_read)
+    lp, wplus, *teacher_h = plus(tid, tmask, teacher_layers, lambda h, b, w: teacher_read(h, b, w, project))
     lm, wbase = base(tid, tmask, teacher_layers, teacher_read)
-    if gate_cdfs is not None:
+    if gated:
         wp_sample, w0_sample = lp[:, -1], lm[:, -1]
         # The extra rank may duplicate a top-K action. Never pass it to JSD or Direct.
         lp, lm = lp[:, :-1].contiguous(), lm[:, :-1].contiguous()
@@ -137,8 +139,9 @@ def score_batch(actor, reference, plus, base, student_space, teacher_space, batc
 
     ref, initial = reference(ids, mask, student_layers, reference_read)
     direct = freeze_direct(ranks, logp, lp, lm, sampled, ref)
-    signals = () if gate_cdfs is None else gate.route_scores(
-        layouts, batch.qid, wp_sample, w0_sample, direct.reference, gate_cdfs)
+    signals = () if not gated else gate.route_scores(
+        layouts, batch.qid, wp_sample, w0_sample, direct.reference, gate_cdfs,
+        entropies=(student_h[0], teacher_h[0]) if inbatch_zpd else None)
     return Scored(ids, mask, rows, actions, student_layers, direct, layouts, initial, targets, chunk, signals)
 
 
@@ -369,7 +372,12 @@ def _aligned_replay(actor, scored, alpha, counts, reduce_sum, scale, rho, probe_
                     gate_info=None):
     if schedule not in (None, 'cosine_m2'):
         raise ValueError('invalid dynamic alignment schedule')
-    if gate_info is not None:
+    if gate_info is not None and gate_info.get('gate_mode') == gate.ZPD:
+        probe_q, schedule = protocol.prompts, 'cosine_m2'
+        z = _cosine_m2(step, steps)
+        if not gate_info['gate_active_q']:
+            rho = 0.
+    elif gate_info is not None:
         # Global gated gradient, never extrapolate a probe gradient or anneal twice.
         probe_q, schedule = protocol.prompts, None
         z = gate_info['z_bar']
@@ -437,7 +445,7 @@ def _aligned_replay(actor, scored, alpha, counts, reduce_sum, scale, rho, probe_
     if schedule or not rest:
         info.update(schedule_mode=schedule, schedule_z=z, schedule_rho=rho*z, m3_shadow_z=None)
     if gate_info is not None:
-        info.update(gate_info, schedule_mode='dose_cosine', eff_rho=rho*z, eff_scale=scale*z)
+        info.update(gate_info, schedule_mode=schedule or 'dose_cosine', eff_rho=rho*z, eff_scale=scale*z)
     if schedule:
         # Passive counterfactual only: z above always comes from the absolute step.
         info['m3_shadow_z'] = m3_shadow_z if z else 0.
@@ -457,9 +465,12 @@ def train_step(actor, reference, plus, base, student_space, teacher_space, batch
         raise ValueError('missing distributed collectives')
     if dynamic_align_rho is None and (dynamic_align_schedule is not None or dynamic_align_band_telemetry):
         raise ValueError('schedule and band telemetry require dynamic alignment')
-    if gate_cdfs is not None:
+    zpd = scoring.get('inbatch_zpd', False)
+    if gate_cdfs is not None or zpd:
         if dynamic_align_rho is None:
             raise ValueError('competence gate requires dynamic alignment')
+        if zpd and gate_cdfs is not None:
+            raise ValueError('in-batch gate cannot use frozen quantiles')
         scoring['gate_cdfs'] = gate_cdfs
     batches = tuple(batches)
     # Check collective participation before the first potentially sharded forward.
@@ -470,7 +481,9 @@ def train_step(actor, reference, plus, base, student_space, teacher_space, batch
     if scoring.get('target_mode') == 'mismatch':
         scored = [part for b in scored for part in split_scored(b, 2)]
     gate_info = None
-    if gate_cdfs is not None:
+    if zpd:
+        scored, gate_info = gate.zpd_group(scored, scoring.get('protocol', Protocol()), world_size, gate_rank, reduce_sum)
+    elif gate_cdfs is not None:
         scored, gate_info = gate.group(scored, scoring.get('protocol', Protocol()), world_size, gate_rank, reduce_sum)
         mass = gate_info['gate_mean_m']
         gate_info.update(dose_before=dose_consumed, dose_after=dose_consumed+mass,

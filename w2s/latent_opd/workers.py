@@ -251,11 +251,14 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
                 and (arm != 'L0' or dynamic_align_rho is None))):
         raise ValueError('invalid dynamic alignment options')
     gated = competence_gate != 'none'
+    dose_gate = competence_gate == 'dual_quantile_cr'
+    if competence_gate == gate.ZPD:
+        dynamic_align_schedule = 'cosine_m2'
     if gated and arm != 'L0':
         raise ValueError('competence gate requires L0')
     if save_checkpoints and (type(save_every) is not int or save_every < 1):
         raise ValueError('invalid checkpoint_every')
-    if dynamic_align_schedule is not None and not gated:
+    if dynamic_align_schedule is not None and not dose_gate:
         fs._cosine_m2(1, steps)  # Validate the original horizon before rollout or resume.
     for milestones in (keep_checkpoint_steps, () if export_steps is None else export_steps):
         if not isinstance(milestones, (tuple, list)) or any(type(t) is not int or t < 1 for t in milestones):
@@ -280,14 +283,18 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
             raise ValueError('missing calibrated lambda')
         scale = read_json(root/'scale4.json')['lambda_1to1']
     # The V5 dose horizon is fixed independently of the stopping/export milestones.
-    identity = [science, arm, PAIR_SEEDS[0], None if gated else steps, plan_doc['plan'], scale, order]
+    identity = [science, arm, PAIR_SEEDS[0], None if dose_gate else steps, plan_doc['plan'], scale, order]
     gate_options = {}
     if gated:
         cdfs, digest = gate.load(root, protocol, mode=competence_gate, path=gate_cal_path, budget=gate_dose_budget,
                                  rho=dynamic_align_rho, calibration_id=plan_doc['calibration_id'],
                                  spaces=(models.student, models.teacher))
-        gate_options = dict(gate_cdfs=cdfs, gate_dose_budget=gate_dose_budget, gate_rank=group.rank)
-        identity.append(dict(competence_gate=competence_gate, calibration=digest, budget=int(gate_dose_budget)))
+        if dose_gate:
+            gate_options = dict(gate_cdfs=cdfs, gate_dose_budget=gate_dose_budget, gate_rank=group.rank)
+            identity.append(dict(competence_gate=competence_gate, calibration=digest, budget=int(gate_dose_budget)))
+        else:
+            gate_options = dict(inbatch_zpd=True, gate_rank=group.rank)
+            identity.append(dict(competence_gate=competence_gate))
         dynamic_align_probe_q = protocol.prompts
     alignment = {}
     if arm == 'L0' and dynamic_align_rho is not None:
@@ -302,7 +309,7 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
         identity.append(alignment)
     if selection != 'jsd':
         identity.append(dict(selection=selection))
-    if not gated and (dynamic_align_schedule is not None or export_steps is not None):
+    if not dose_gate and (dynamic_align_schedule is not None or export_steps is not None):
         identity.append(dict(schedule_mode=dynamic_align_schedule, steps=steps, base_rho=dynamic_align_rho,
                              export_steps=exports if export_steps is not None else None))
     arm_id = fingerprint('train', identity)
@@ -319,13 +326,13 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
     progress = cp.Progress(0, 0, 0., 0, dict(seed=PAIR_SEEDS[0]), plan, scale, science, arm_id,
                            fingerprint('env', [str(torch.__version__), group.world, device.type]), code_sha,
                            None, (group.world,), data_id, fingerprint('models', model_id), {'first': []})
-    if gated:
+    if dose_gate:
         progress = replace(progress, dose_consumed=0.)
     if (path/'latest.json').is_file():
         state = cp.read_rank(path, arm_id, rank=group.rank, world=group.world)
         progress = cp.restore(state, models.actor, opt, controller, science_id=science, arm_id=arm_id)
         del state
-        if gated and (progress.dose_consumed is None or not 0 <= progress.dose_consumed <= progress.step
+        if dose_gate and (progress.dose_consumed is None or not 0 <= progress.dose_consumed <= progress.step
                       or progress.step > steps):
             raise ValueError('invalid V5 checkpoint clock or stopping step')
         if not torch.equal(progress.plan, plan) or progress.scale != scale or progress.cursor != progress.step*protocol.prompts:
@@ -367,7 +374,7 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
         if i == 0 and i in protocol.dynamic_ot_steps:
             _audit(root, models, arm, i, fixed, online, plan, protocol, group)
         batches = _batches(models, online, plan, i, protocol, group)
-        if gated:
+        if dose_gate:
             gate_options['dose_consumed'] = progress.dose_consumed
         metrics = fs.train_step(*models.args, batches, opt, controller, scale=scale, protocol=protocol,
                                 world_size=group.world, reduce_sum=group.total, broadcast=group.broadcast,
@@ -386,7 +393,7 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
         elapsed = group.broadcast(torch.tensor(time.monotonic()-start, dtype=torch.float64, device=device)).item()
         first = (progress.marks['first']+[elapsed])[:5]
         marks = dict(first=first)
-        if dynamic_align_schedule is not None and not gated:
+        if dynamic_align_schedule is not None and not dose_gate:
             marks['m3_shadow_z'] = metrics['m3_shadow_z_next']
         progress = replace(progress, step=step, tokens=progress.tokens+metrics['global_tokens'],
                            seconds=progress.seconds+elapsed, cursor=progress.cursor+protocol.prompts,

@@ -282,3 +282,190 @@ def test_worker_clock_resume_extension_and_retention(v3_run):
     for key, param in baseline['params'].items():
         for field in ('weight', 'step', 'exp_avg', 'exp_avg_sq'):
             assert torch.equal(param[field], state['params'][key][field])
+
+
+@pytest.mark.parametrize('dtype', [torch.float32, torch.float64])
+@pytest.mark.parametrize('gather', [False, True])
+def test_zpd_entropy_single_projection_dense(dtype, gather):
+    from w2s.latent_opd import objective
+    from torch.utils._python_dispatch import TorchDispatchMode
+
+    class CountMM(TorchDispatchMode):
+        calls = 0
+
+        def __torch_dispatch__(self, func, types, args=(), kwargs=None):
+            if func == torch.ops.aten.mm.default:
+                self.calls += 1
+            return func(*args, **(kwargs or {}))
+
+    # Dyadic operands isolate reduction error from tile-vs-dense FP32 GEMM rounding.
+    h = (torch.randint(-32, 32, (6, 8)).to(dtype)/16).requires_grad_()
+    w = (torch.randint(-32, 32, (139, 8)).to(dtype)/16).requires_grad_()
+    actions = torch.randperm(139)[:123]
+    ranks = torch.randint(123, (6, 17)) if gather else None
+    for scale in (1., 120.):
+        before, old = objective.chunked_log_probs(h*scale, w, actions, ranks=ranks, chunk=23)
+        with CountMM() as counter:
+            lp, ids, entropy = objective.chunked_log_probs_with_entropy(h*scale, w, actions, ranks=ranks, chunk=23)
+        assert counter.calls == 6 and not lp.requires_grad and not entropy.requires_grad
+        dense = ((h*scale) @ w[actions].T).double()
+        oracle = torch.distributions.Categorical(logits=dense).entropy()
+        assert entropy.dtype == torch.float64 and (entropy-oracle).abs().max() < 1e-6
+        assert torch.equal(ids, old)
+        torch.testing.assert_close(lp, before, rtol=0., atol=1e-10)
+        torch.testing.assert_close(lp, dense.log_softmax(-1).gather(1, ids).to(dtype), atol=1e-6, rtol=1e-6)
+
+
+def test_zpd_live_entropy_body_mask_and_direct():
+    args = models('qwen3')
+    old = fs.score_batch(*args, BATCH, chunk=7)
+    new = fs.score_batch(*args, BATCH, chunk=7, inbatch_zpd=True)
+    assert all(torch.equal(value, getattr(new.direct, name)) for name, value in vars(old.direct).items())
+    route = BATCH.routes[0]
+    body = args[4].text_positions(route.ids)
+    assert body == (1, 2, 4)
+    h, lp = [], []
+    for model, space, prompt in ((args[0], args[4], route.student), (args[2], args[5], route.teacher),
+                                  (args[3], args[5], route.teacher)):
+        ranks = [args[4].rank[i] for i in route.ids]
+        ids = torch.tensor([prompt.ids+tuple(space.actions[r] for r in ranks)])
+        hidden = model.model(ids).last_hidden_state[0, [len(prompt.ids)+t-1 for t in body]]
+        logits = model.lm_head(hidden)[:, list(space.actions)]
+        h.append(torch.distributions.Categorical(logits=logits).entropy().mean().item())
+        lp.append(logits.log_softmax(-1)[range(len(body)), [ranks[t] for t in body]].mean().item())
+    assert new.gate_rows[0][1:] == pytest.approx((-h[1], lp[1]-lp[2], h[0]))
+    assert new.gate_rows[1][1:] == (None, None, None)
+
+
+def test_zpd_midrank_shifts_invalid_and_strided_worlds(tiny_alignment):
+    args, batches, protocol = tiny_alignment
+    template = fs.score_batch(*args, batches[0], protocol=protocol)
+    protocol = replace(protocol, prompts=64)
+    def scores(shift, empty=False):
+        result = []
+        for q in range(64):
+            rows = []
+            for r in range(4):
+                signals = (q//3+shift[0]+r, (7*q)%17+shift[1]-r, q%13+shift[2])
+                if empty or q == 20 or (q == 3 and r > 0):
+                    signals = (None, None, None)
+                rows.append((str(q), *signals))
+            result.extend(replace(template, gate_rows=tuple(rows[j:j+2])) for j in (0, 2))
+        return result
+    def weight_map(batches):
+        return {row[0]: w for b in batches for row, w in zip(b.gate_rows, b.gate_weights, strict=True)}
+    data = scores((0, 0, 0))
+    one, stats = gate.zpd_group(data, protocol, 1, 0, None)
+    weights = weight_map(one)
+    assert weights['20'] == 0 and sum(weights.values()) == pytest.approx(64.)
+    assert all(weights[row[0]] == w for b in one for row, w in zip(b.gate_rows, b.gate_weights))
+    assert weight_map(gate.zpd_group(scores((128, -300, 42)), protocol, 1, 0, None)[0]) == weights
+    # Independent O(Q^2) oracle, including ties and the one partially empty question.
+    from fractions import Fraction
+    valid = [q for q in range(64) if q != 20]
+    def rank(xs):
+        return [Fraction(2*sum(y < x for y in xs)+sum(y == x for y in xs), 2*len(xs)) for x in xs]
+    rc = rank([q//3+(0 if q == 3 else 1.5) for q in valid])
+    rr = rank([(7*q)%17-(0 if q == 3 else 1.5) for q in valid])
+    rh = rank([q%13 for q in valid])
+    raw = [max(0., cr-1/3)*max(0., 4*h*(1-h)-.6) for cr, h in zip(rank([a*b for a, b in zip(rc, rr)]), rh)]
+    assert stats['gate_mean_raw'] == pytest.approx(sum(raw)/64)
+    assert [weights[str(q)] for q in valid] == pytest.approx([g*64/sum(raw) for g in raw])
+    for world in (2, 4):
+        parts = [[b for i, b in enumerate(data) if (i//2)%world == rank] for rank in range(world)]
+        packed = []
+        def capture(x):
+            assert x.dtype == torch.float64
+            packed.append(x.clone())
+            return x
+        for i, shard in enumerate(parts):
+            gate.zpd_group(shard, protocol, world, i, capture)
+        for i, shard in enumerate(parts):
+            local, actual = gate.zpd_group(shard, protocol, world, i, lambda x: sum(packed))
+            assert actual == stats and all(weights[k] == v for k, v in weight_map(local).items())
+    empty, info = gate.zpd_group(scores((0, 0, 0), True), protocol, 1, 0, None)
+    assert not any(weight_map(empty).values()) and info['gate_active_q'] == info['gate_eff_q'] == 0
+    assert info['gate_mean_Hs'] is None
+
+
+def test_zpd_exact_product_ties_with_invalid_question(tiny_alignment):
+    args, batches, protocol = tiny_alignment
+    template = fs.score_batch(*args, batches[0], protocol=protocol)
+    # 3/22 * 21/22 == 7/22 * 9/22, but their FP64 products differ by one ulp.
+    gains = [0, 10, 1, 4, 2, 3, 5, 6, 7, 8, 9]
+    rows = [(q, q, r, 1.) for q, r in enumerate(gains)]+[(11, None, None, None)]
+    scored = [replace(template, gate_rows=(row, row)) for row in rows for _ in range(2)]
+    weighted, _ = gate.zpd_group(scored, replace(protocol, prompts=12), 1, 0, None)
+    assert weighted[2].gate_weights[0] == weighted[6].gate_weights[0] > 0.
+
+
+def test_zpd_calibration_free_dry_run_four_ranks(tmp_path):
+    root, doc = document(tmp_path)
+    cfg = doc['runtime']
+    cfg.update(train_gpus=4, train_steps=40, dynamic_align_schedule='cosine_m2', dynamic_align_rho=.7,
+               competence_gate='inbatch_zpd_u06', dynamic_align_band_telemetry=True)
+    for extra in ({}, {'gate_cal_path': None}):
+        cfg.update(extra)
+        publish_file(root/'frozen.json', doc)
+        status = launch.control(['--protocol', str(root/'frozen.json'), '--tier', 'A', '--gpus',
+                                 ','.join(doc['authorized_gpus']), '--dry-run'])
+        assert status['status'] == 'DRY_RUN' and status['gate_mode'] == 'inbatch_zpd_u06'
+        assert not status['cuda_initialized'] and not status['nvml_queried']
+        assert 'gate_calibration_fingerprint' not in status
+
+
+def test_zpd_m2_final_step_exact_direct_adamw(tiny_alignment):
+    args, batches, protocol = tiny_alignment
+    actor = args[0]
+    oracle = deepcopy(actor)
+    direct_opt, opt = fs.optimizer_for(oracle), fs.optimizer_for(actor)
+    scored = [fs.score_batch(*args, b, protocol=protocol, selection='fixed') for b in batches]
+    alpha = KLController().before_step([b.direct.coefficients for b in scored])
+    for b in scored:
+        fs.replay(oracle, b, alpha=alpha, global_tokens=48, global_responses=8, term='direct').backward()
+    norm = torch.stack([p.grad.norm(dtype=torch.float64).square() for p in oracle.parameters()]).sum().sqrt().item()
+    for p in oracle.parameters():
+        p.grad.mul_(min(1., 1/(norm+1e-6)))
+    direct_opt.step()
+    info = fs.train_step(*args, batches, opt, KLController(), protocol=protocol, scale=86.91, selection='fixed',
+                         step=40, steps=40, dynamic_align_schedule='cosine_m2', dynamic_align_rho=.7,
+                         inbatch_zpd=True, dynamic_align_probe_q=1, dynamic_align_band_telemetry=True)
+    assert info['gate_mode'] == 'inbatch_zpd_u06' and info['schedule_mode'] == 'cosine_m2'
+    assert info['schedule_z'] == info['eff_rho'] == info['eff_lambda'] == 0.
+    assert info['grad_norm'] == norm and info['alpha'] == alpha and info['grad_scope'] == 'full'
+    assert 'dose_after' not in info and 'band_telemetry' in info
+    for a, b in zip(actor.parameters(), oracle.parameters(), strict=True):
+        assert torch.equal(a, b) and torch.equal(a.grad, b.grad)
+        assert all(torch.equal(v, direct_opt.state[b][k]) for k, v in opt.state[a].items())
+
+
+def test_zpd_arm_identity_and_schedule(v3_run):
+    root, models, kw = v3_run
+    kw.update(competence_gate='inbatch_zpd_u06', gate_cal_path=None,
+              protocol=replace(kw['protocol'], repeats=4), dynamic_align_probe_q=1)
+    assert workers.train(root, 'L0', models, **kw)
+    row = read_json(root/'L0/steps/2.json')
+    assert {'gate_active_q', 'gate_eff_q', 'gate_mean_raw', 'gate_min_w', 'gate_max_w', 'gate_mean_C',
+            'gate_mean_R', 'gate_mean_Hs', 'schedule_mode', 'schedule_z', 'eff_rho'} <= row.keys()
+    assert row['schedule_z'] == .5 and row['eff_rho'] == (.35 if row['gate_active_q'] else 0.)
+    assert 'dose_after' not in row and row['n_probe_q'] == 2
+    for change in (dict(steps=40), dict(competence_gate='none', dynamic_align_probe_q=2)):
+        with pytest.raises(ValueError, match='foreign run'):
+            workers.train(root, 'L0', models, **(kw | change))
+
+
+@pytest.mark.parametrize('active', [True, False])
+def test_zpd_normalized_cap_or_all_closed(tiny_alignment, active):
+    args, batches, protocol = tiny_alignment
+    # Tied, valid Hs values rank at 0.5. Two distinct Hs rank at .25/.75,
+    # so use all-empty routes for the separate no-valid-questions case.
+    if not active:
+        batches = [replace(b, routes=tuple(replace(r, ids=(20, 21, 22)) for r in b.routes)) for b in batches]
+    info = fs.train_step(*args, batches, fs.optimizer_for(args[0]), KLController(), protocol=protocol,
+                         scale=86.91, step=2, steps=3, dynamic_align_schedule='cosine_m2',
+                         dynamic_align_rho=.7, inbatch_zpd=True, dynamic_align_probe_q=1)
+    assert info['schedule_z'] == .5
+    assert info['eff_rho'] == (.35 if active else 0.)
+    assert bool(info['gate_active_q']) == active
+    if not active:
+        assert info['eff_lambda'] == info['grad_norm_rel'] == 0. and info['gamma'] == 1.

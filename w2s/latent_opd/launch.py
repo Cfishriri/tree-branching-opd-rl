@@ -50,11 +50,16 @@ def control(argv=None):
         if cfg.get('competence_gate', 'none') != 'none':
             from . import gate
             plan = root/'plan4.json'
-            _, result['gate_calibration_fingerprint'] = gate.load(
+            _, digest = gate.load(
                 root, Protocol(**doc['protocol']), mode=cfg['competence_gate'],
                 path=cfg.get('gate_cal_path', 'gate_cal.json'), budget=cfg.get('gate_dose_budget', 100.),
                 rho=cfg.get('dynamic_align_rho'),
-                calibration_id=json.loads(plan.read_bytes())['calibration_id'] if plan.is_file() else None)
+                calibration_id=json.loads(plan.read_bytes())['calibration_id']
+                if cfg['competence_gate'] != gate.ZPD and plan.is_file() else None)
+            if digest is None:
+                result['gate_mode'] = gate.ZPD
+            else:
+                result['gate_calibration_fingerprint'] = digest
         if args.dry_run:
             return dict(result, status='DRY_RUN')
         if 'runtime' in doc:
