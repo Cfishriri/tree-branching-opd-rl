@@ -13,7 +13,7 @@ from uuid import UUID
 from . import runtime_data as rd
 from .eval_runner import build_worker_env, publish_file, read_json
 from .leases import flock_retry, process_title
-from .spec import MODELS, Protocol
+from .spec import MODELS, Protocol, student_key
 
 
 def title(task, *, end_time=None):
@@ -55,14 +55,21 @@ def _space(key, cfg):
     path = cfg['models'][key]
     options = dict(local_files_only=True, trust_remote_code=False)
     config = AutoConfig.from_pretrained(path, **options)
+    if key == 'r1_7' and (config.model_type, config.hidden_size, config.intermediate_size, config.num_hidden_layers,
+                          config.num_attention_heads, config.num_key_value_heads, config.eos_token_id) != (
+                              'qwen2', 3584, 18944, 28, 28, 4, MODELS[key].eos):
+        raise ValueError('wrong R1-7B architecture')
     tok = AutoTokenizer.from_pretrained(path, **options)
     return ActionSpace.bind(MODELS[key], tok, embedding_rows=config.vocab_size, head_rows=config.vocab_size,
                             tied=config.tie_word_embeddings)
 
 
 def _spaces(cfg):
-    student, teacher, plus = [_space(key, cfg) for key in ('qwen4', 'r1_15', 'justrl')]
+    student, teacher, plus = [_space(key, cfg) for key in (student_key(cfg), 'r1_15', 'justrl')]
     student.mapping_to(teacher)
+    if student_key(cfg) == 'r1_7' and (student.actions != teacher.actions
+                                      or student.tokenizer.chat_template != teacher.tokenizer.chat_template):
+        raise ValueError('incompatible native R1 student and teacher')
     if teacher.actions != plus.actions or teacher.by_id != plus.by_id or teacher.tokenizer.chat_template != plus.tokenizer.chat_template:
         raise ValueError('incompatible teacher pair')
     return student, teacher
@@ -79,7 +86,8 @@ def _prepare(root, cfg, protocol):
         common_boundaries(*prompts)
         if max(len(p.ids) for p in prompts) > protocol.prompt_cap:
             raise ValueError('overlength input: revise offline manifest without truncating')
-    rd.prepare(root, cfg, protocol=protocol, validate=validate)
+    steps = cfg.get('train_steps', 300) if rd.paired_run(cfg) else 300
+    rd.prepare(root, cfg, protocol=protocol, validate=validate, steps=steps)
 
 
 def _wait(path, job):
@@ -109,18 +117,20 @@ def _inference(job, root, cfg, protocol):
         raise ValueError('unapproved vLLM runtime')
     task = job['task']
     evaluation = task not in ('cal4', 'rollout')
-    if task in rd.EARLY_SHARDS_4 and task not in rd.early_shards(rd.early_shard_count(cfg)):
+    arm = task.split('.')[0]
+    if task in rd.early_shards(4, arm) and task not in rd.early_shards(rd.early_shard_count(cfg), arm):
         raise ValueError('unexpected early evaluation shard')
-    model_key = rd.BASE_EVAL_MODELS.get(task, 'qwen4')
+    model_key = rd.eval_model_key(task, cfg)
     space = _space(model_key, cfg)
     model = cfg['models'][model_key]
     cap = protocol.eval_cap if evaluation else protocol.response_cap
     context = 36864 if evaluation else 3072
     offloaded_rollout = (task == 'rollout' and bool(cfg.get('single_gpu_4b', False)))
-    kv_gib = int(cfg.get('rollout_kv_cache_gib', 14))
-    rollout_seqs = int(cfg.get('rollout_max_num_seqs', 64 if offloaded_rollout else 32))
+    kv_bytes, rollout_seqs = rd.rollout_limits(cfg)
+    if not offloaded_rollout and cfg.get('single_gpu_4b') and 'rollout_max_num_seqs' not in cfg:
+        rollout_seqs = 32
     params = ({} if evaluation else dict(enforce_eager=True) if offloaded_rollout
-              else dict(kv_cache_memory_bytes=kv_gib*2**30, enforce_eager=True))
+              else dict(kv_cache_memory_bytes=kv_bytes, enforce_eager=True))
     llm = vllm.LLM(model=model, dtype='bfloat16', tensor_parallel_size=1, generation_config='vllm',
                    enable_prefix_caching=False, max_model_len=context,
                    max_num_seqs=128 if evaluation else rollout_seqs,
@@ -182,11 +192,17 @@ def _inference(job, root, cfg, protocol):
         publish_file(root/'cal4.json', generate(rows))
         rd.receipt(root, task, [root/'cal4.json'])
     else:
-        publish_file(Path(job['slot'])/'samples.json', dict(version=job['version'], rows=generate(job['requests'])))
+        result = dict(version=job['version'], rows=generate(job['requests']))
+        if student_key(cfg) == 'r1_7' or 'rollout_kv_gib' in cfg:
+            import torch
+            # The V1 engine runs in-process (build_worker_env disables multiprocessing).
+            result['peak_reserved'] = torch.cuda.max_memory_reserved()
+            result['peak_allocated'] = torch.cuda.max_memory_allocated()
+        publish_file(Path(job['slot'])/'samples.json', result)
     return llm
 
 
-def _rollout(job, cfg, snapshot, version, wanted, group):
+def _rollout(job, cfg, snapshot, version, wanted, group, *, telemetry=None):
     import torch
     folder = Path(job['attempt'])/f'rollout-{version.step}'
     slot = folder/str(group.rank)
@@ -205,10 +221,16 @@ def _rollout(job, cfg, snapshot, version, wanted, group):
     publish_file(slot/'reclaimed.json', dict(event='sampler_exited', free_bytes=torch.cuda.mem_get_info()[0]))
     group.sync()
     all_rows = []
+    if telemetry is not None:
+        telemetry.update(rollout_peak_allocated=0, rollout_peak_reserved=0)
     for rank in range(group.world):
         result = read_json(folder/str(rank)/'samples.json')
         if result['version'] != asdict(version):
             raise ValueError('wrong rollout version')
+        if telemetry is not None:
+            for metric in ('peak_allocated', 'peak_reserved'):
+                key = 'rollout_'+metric
+                telemetry[key] = max(telemetry.get(key, 0), result[metric])
         all_rows.extend(result['rows'])
     return all_rows
 
@@ -231,7 +253,8 @@ def _training(job, root, cfg, protocol):
         obj.train(trainable).requires_grad_(trainable)
         return obj if trainable else obj.to('cuda:0')
 
-    reference = fs.wrap_model(load('qwen4'))
+    student_name = student_key(cfg)
+    reference = fs.wrap_model(load(student_name))
     _loaded(job)  # Frozen weights are real and independent of rendezvous.
     mesh = None
     if group.world > 1:
@@ -242,40 +265,52 @@ def _training(job, root, cfg, protocol):
         if task == 'plan4':
             actor = reference
         elif single_gpu:
-            hf = load('qwen4', True)
+            hf = load(student_name, True)
             hf.gradient_checkpointing_enable(gradient_checkpointing_kwargs={'use_reentrant': False})
             actor = student.ControlledModel(hf, bf16_autocast=True).to('cuda:0')
         else:
-            actor = fs.wrap_model(load('qwen4', True), mesh=mesh, checkpointing=True)
+            actor = fs.wrap_model(load(student_name, True), mesh=mesh, checkpointing=True)
         models = workers.Models(actor, reference, fs.wrap_model(load('justrl')), fs.wrap_model(load('r1_15')),
                                 *_spaces(cfg))
         if task == 'plan4':
-            workers.wave_plan(root, models, read_json(root/'cal4.json'), protocol)
+            workers.wave_plan(root, models, read_json(root/'cal4.json'), protocol, student_key=student_name)
         elif task == 'scale4':
-            plan = torch.tensor(read_json(root/'plan4.json')['plan'], dtype=torch.float64)
-            workers.calibrate(root, models, read_json(root/'cal4.json'), plan, protocol, group)
+            plan_doc, fixed = workers.load_plan(root, student_name)
+            plan = torch.tensor(plan_doc['plan'], dtype=torch.float64)
+            # Legacy fixed-stride runs calibrated with JSD. Preserve their archived convention.
+            selection = cfg.get('selection', 'jsd') if rd.paired_run(cfg) else 'jsd'
+            workers.calibrate(root, models, fixed, plan, protocol, group,
+                              student_key=student_name, selection=selection)
         else:
             from functools import partial
-            l0 = {}
+            arm_options = {}
+            paired = rd.paired_run(cfg)
+            if task == 'L0' or paired:
+                exports = rd.paired_exports(cfg) if paired else cfg.get('export_steps')
+                arm_options.update(selection=cfg.get('selection', 'jsd'),
+                                   export_steps=None if exports is None else tuple(exports))
             if task == 'L0':
-                exports = cfg.get('export_steps')
-                l0 = dict(selection=cfg.get('selection', 'jsd'),
-                          competence_gate=cfg.get('competence_gate', 'none'),
-                          gate_cal_path=cfg.get('gate_cal_path', 'gate_cal.json'),
-                          gate_dose_budget=cfg.get('gate_dose_budget', 100.),
-                          dynamic_align_schedule=cfg.get('dynamic_align_schedule'),
-                          dynamic_align_band_telemetry=cfg.get('dynamic_align_band_telemetry', False),
-                          export_steps=None if exports is None else tuple(exports),
-                          keep_checkpoint_steps=tuple(cfg.get('keep_checkpoint_steps', ())))
-            workers.train(root, task, models, partial(_rollout, job, cfg), protocol=protocol, group=group,
-                          steps=int(cfg.get('train_steps', 300)),
-                          scratch=job['scratch'], code_sha=cfg.get('resume_code_sha', cfg['code_sha']),
-                          model_id=cfg['model_revisions'],
-                          dynamic_align_rho=cfg.get('dynamic_align_rho'),
-                          dynamic_align_probe_q=cfg.get('dynamic_align_probe_q', 8),
-                          dynamic_align_anchor_steps=cfg.get('dynamic_align_anchor_steps', (1, 50, 100)),
-                          cpu_adamw=single_gpu, save_checkpoints=bool(cfg.get('save_checkpoints', True)),
-                          save_every=int(cfg.get('checkpoint_every', cfg.get('save_every', 10))), **l0)
+                arm_options.update(
+                    competence_gate=cfg.get('competence_gate', 'none'),
+                    gate_cal_path=cfg.get('gate_cal_path', 'gate_cal.json'),
+                    gate_dose_budget=cfg.get('gate_dose_budget', 100.),
+                    dynamic_align_schedule=cfg.get('dynamic_align_schedule'),
+                    dynamic_align_band_telemetry=cfg.get('dynamic_align_band_telemetry', False),
+                    schedule_horizon=cfg.get('schedule_horizon'),
+                    keep_checkpoint_steps=tuple(cfg.get('keep_checkpoint_steps', ())))
+            with workers.capacity_monitor(student_name == 'r1_7' or 'rollout_kv_gib' in cfg) as telemetry:
+                sample = partial(_rollout, job, cfg, telemetry=telemetry)
+                workers.train(root, task, models, sample, protocol=protocol, group=group,
+                              student_key=student_name, overlap_telemetry=cfg.get('overlap_telemetry', False),
+                              rollout_metrics=telemetry,
+                              steps=int(cfg.get('train_steps', 300)),
+                              scratch=job['scratch'], code_sha=cfg.get('resume_code_sha', cfg['code_sha']),
+                              model_id=cfg['model_revisions'],
+                              dynamic_align_rho=cfg.get('dynamic_align_rho'),
+                              dynamic_align_probe_q=cfg.get('dynamic_align_probe_q', 8),
+                              dynamic_align_anchor_steps=cfg.get('dynamic_align_anchor_steps', (1, 50, 100)),
+                              cpu_adamw=single_gpu, save_checkpoints=bool(cfg.get('save_checkpoints', True)),
+                              save_every=int(cfg.get('checkpoint_every', cfg.get('save_every', 10))), **arm_options)
         group.sync()
         return models
     finally:

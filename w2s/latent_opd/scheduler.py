@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .eval_runner import publish_file, read_json
 from .leases import resource_lock
-from .runtime_data import EARLY_SHARDS_4
+from .runtime_data import EARLY_SHARDS_4, early_shards
 from .spec import STAGES, TASKS
 
 
@@ -118,7 +118,7 @@ def schedule(uuids, receipts, *, stage='1a', tier='A', t=80, failed=(), running=
             why.append('FAILED:retry=false')
         if k in blocked or (stage == '3' and 'questa_contract' in blocked):
             why.append('BLOCKED_CONTRACT')
-        if ('L0.early' if k in EARLY_SHARDS_4 else k) not in eligible:
+        if (k.rsplit('.', 1)[0] if k in EARLY_SHARDS_4+early_shards(4, 'D0') else k) not in eligible:
             why.append('DISABLED_BY_BUDGET')
         if gates:
             why.append('WAITING_STAGE:'+','.join(sorted(gates)))

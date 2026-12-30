@@ -1,13 +1,14 @@
 """Stage 1a file contracts shared by the CPU supervisor and isolated workers."""
 from dataclasses import asdict
 import hashlib
+import math
 from itertools import groupby, zip_longest
 from pathlib import Path
 import random
 
 from . import assets, eval_runner as ev
 from .eval_runner import publish_file, read_json
-from .spec import PAIR_SEEDS, Protocol, fingerprint
+from .spec import PAIR_SEEDS, Protocol, fingerprint, student_key
 
 
 ARMS = ('D0', 'L0')
@@ -16,6 +17,103 @@ EARLY_SHARDS_4 = ('L0.early.0', 'L0.early.1', 'L0.early.2', 'L0.early.3')
 EXPORTS = (100, 160, 200, 300)
 INPUTS = {'base4', 'cal_questions', 'pair4', 'bases4', 'w0', 'order0', 'panels', 'aime', 'aime24_25'}
 BASE_EVAL_MODELS = {'S0.4.eval': 'qwen4', 'justrl.eval': 'justrl', 'r1_15.eval': 'r1_15'}
+
+
+def _frozen_runtime(root):
+    frozen = Path(root)/'frozen.json'
+    return read_json(frozen).get('runtime', {}) if frozen.is_file() else {}
+
+
+def paired_run(cfg):
+    # Only new contracts opt into the bounded D/L graph, never historical V1-V5 manifests.
+    return (student_key(cfg) == 'r1_7' or cfg.get('schedule_horizon') is not None
+            or 'eval_panels' in cfg or 'eval_repeats' in cfg)
+
+
+def run_identity(doc):
+    # Four-route blocks are immutable. Extending 4 -> 8 changes the work list, not model lineage.
+    cfg = doc.get('runtime', {})
+    if cfg.get('eval_repeats') == 8:
+        doc = dict(doc, runtime=dict(cfg, eval_repeats=4))
+    return dict(run_id=doc['run_id'], manifest_id=fingerprint('launch-v1', doc))
+
+
+def check_resume(root, doc, *, dry_run=False):
+    previous = read_json(root/'frozen.json')
+    if read_json(root/'run.json') != run_identity(doc):
+        raise ValueError('foreign resume')
+    if previous != doc:
+        cfg = previous['runtime']
+        if cfg.get('eval_repeats') != 4 or dict(previous, runtime=dict(cfg, eval_repeats=8)) != doc:
+            raise ValueError('foreign resume')
+        if not dry_run:  # caller holds supervisor.lock
+            publish_file(root/'frozen.json', doc)
+
+
+def paired_exports(cfg):
+    steps = cfg.get('train_steps', 300)
+    exports = cfg.get('export_steps', [steps])
+    if (type(steps) is not int or steps < 1 or not isinstance(exports, (list, tuple))
+            or any(type(i) is not int or not 1 <= i <= steps for i in exports)
+            or len(set(exports)) != len(exports)):
+        raise ValueError('invalid train_steps or export_steps')
+    return tuple(sorted(exports))
+
+
+def eval_options(cfg):
+    panels = cfg.get('eval_panels', ['aime24', 'aime25', 'aime26'])
+    repeats = cfg.get('eval_repeats', 16)
+    if (not isinstance(panels, (tuple, list)) or not panels
+            or any(p not in ('aime24', 'aime25', 'aime26') for p in panels)
+            or len(set(panels)) != len(panels)):
+        raise ValueError('invalid eval_panels')
+    if type(repeats) is not int or repeats not in (4, 8, 16):
+        raise ValueError('invalid eval_repeats')
+    return panels, repeats
+
+
+def rollout_limits(cfg):
+    kv = cfg.get('rollout_kv_gib', cfg.get('rollout_kv_cache_gib', 14))
+    seqs = cfg.get('rollout_max_num_seqs', 64 if cfg.get('single_gpu_4b') else 32)
+    if type(kv) not in (int, float) or not math.isfinite(kv) or kv <= 0 or int(kv*2**30) < 1:
+        raise ValueError('invalid rollout_kv_gib')
+    if type(seqs) is not int or seqs < 1:
+        raise ValueError('invalid rollout_max_num_seqs')
+    return int(kv*2**30), seqs
+
+
+def validate_runtime(cfg):
+    key = student_key(cfg)
+    eval_block_order(cfg)
+    eval_options(cfg)
+    rollout_limits(cfg)
+    if type(cfg.get('overlap_telemetry', False)) is not bool:
+        raise ValueError('invalid overlap_telemetry')
+    if key == 'r1_7' and cfg.get('single_gpu_4b'):
+        raise ValueError('single_gpu_4b is not an r1_7 strategy')
+    if paired_run(cfg):
+        exports = paired_exports(cfg)
+        if exports and early_eval_step(cfg) not in exports:
+            raise ValueError('early_eval_step must be in export_steps')
+        if cfg.get('selection', 'jsd') not in ('fixed', 'jsd'):
+            raise ValueError('invalid selection')
+        required = {key, 'justrl', 'r1_15'}
+        if 'models' in cfg and not required <= cfg['models'].keys():
+            raise ValueError('models do not match student_key')
+        if 'model_revisions' in cfg and set(cfg['model_revisions']) != required:
+            raise ValueError('model_revisions do not match student_key')
+        early_shard_count(cfg)
+        if 'train_gpus' in cfg and (type(cfg['train_gpus']) is not int or cfg['train_gpus'] not in (1, 2, 4)):
+            raise ValueError('invalid train_gpus')
+        if cfg.get('dynamic_align_schedule') not in (None, 'cosine_m2'):
+            raise ValueError('invalid dynamic_align_schedule')
+        if cfg.get('dynamic_align_schedule') and cfg.get('dynamic_align_rho') is None:
+            raise ValueError('dynamic_align_schedule requires dynamic_align_rho')
+        horizon = cfg.get('schedule_horizon')
+        if horizon is not None and (type(horizon) is not int or horizon < max(2, cfg.get('train_steps', 300))
+                or cfg.get('dynamic_align_schedule') != 'cosine_m2'
+                or cfg.get('competence_gate') == 'dual_quantile_cr'):
+            raise ValueError('invalid schedule_horizon for cosine_m2')
 
 
 def early_shard_count(cfg):
@@ -27,18 +125,15 @@ def early_shard_count(cfg):
     raise ValueError('invalid sharded_early_eval')
 
 
-def early_shards(count):
-    if count == 0:
-        return ()
-    if count == 2:
-        return EARLY_SHARDS
-    if count == 4:
-        return EARLY_SHARDS_4
+def early_shards(count, arm='L0'):
+    if count in (0, 2, 4):
+        return tuple(f'{arm}.early.{i}' for i in range(count))
     raise ValueError('invalid early shard count')
 
 
 def early_eval_step(cfg):
-    value = cfg.get('early_eval_step', 100)
+    exports = paired_exports(cfg) if paired_run(cfg) else ()
+    value = cfg.get('early_eval_step', exports[-1] if exports else 100)
     if type(value) is not int or value < 1:
         raise ValueError('invalid early_eval_step')
     return value
@@ -53,7 +148,12 @@ def receipt(root, key, paths):
     files = {path.relative_to(root).as_posix(): sha(path) for path in paths}
     if not files:
         raise ValueError('no evidence for task')
-    publish_file(root/'receipts'/(key+'.json'), dict(task=key, identity=read_json(root/'run.json'), files=files))
+    info = dict(task=key, identity=read_json(root/'run.json'), files=files)
+    if '.early' in key:
+        repeats = _frozen_runtime(root).get('eval_repeats')
+        if repeats in (4, 8):
+            info['eval_repeats'] = repeats
+    publish_file(root/'receipts'/(key+'.json'), info)
 
 
 def verified(root, key):
@@ -61,6 +161,8 @@ def verified(root, key):
     if not path.is_file():
         return False
     info = read_json(path)
+    if 'eval_repeats' in info and info['eval_repeats'] != _frozen_runtime(root).get('eval_repeats'):
+        return False  # generation is reusable, but @4 completion does not certify @8
     if (info['task'] != key or info['identity'] != read_json(root/'run.json') or not info['files']
             or any(root.resolve() not in (root/k).resolve().parents or sha(root/k) != digest
                    for k, digest in info['files'].items())):
@@ -132,15 +234,19 @@ def _panel_round_robin(blocks):
 
 def eval_manifest(root, task, protocol):
     frozen = Path(root)/'frozen.json'
-    runtime_cfg = read_json(frozen).get('runtime', {}) if frozen.is_file() else {}
+    runtime_cfg = _frozen_runtime(root)
     order = eval_block_order(runtime_cfg)
+    panels, repeats = eval_options(runtime_cfg)
+    paired = paired_run(runtime_cfg)
     ids = read_json(root/'inputs/ids.json')
     blocks = ev.split_blocks(ids, protocol=protocol)
-    if task.endswith('.early') or task in EARLY_SHARDS_4:
-        blocks = tuple(b for b in blocks if b.requests[0].panel.startswith('aime') and b.requests[0].rep < 16)
-        if task in EARLY_SHARDS_4:
+    arm = task.split('.')[0]
+    sharded = task in early_shards(4, arm)
+    if task.endswith('.early') or sharded:
+        blocks = tuple(b for b in blocks if b.requests[0].panel in panels and b.requests[0].rep < repeats)
+        if sharded:
             count = early_shard_count(runtime_cfg) if frozen.is_file() else 2
-            allowed = early_shards(count)
+            allowed = early_shards(count, arm)
             if task not in allowed:
                 raise ValueError('unexpected early evaluation shard: '+task)
             shard = allowed.index(task)
@@ -150,28 +256,44 @@ def eval_manifest(root, task, protocol):
             else:
                 # 4 shards of 9 blocks each: every shard finishes all its rep<8 blocks (5/5/4/4) before rep>=8.
                 blocks = tuple(b for i, b in enumerate(blocks) if i % 4 == shard)
-            task = 'L0.early'  # Only the parent determines the weight version, not the output directory.
+            task = arm+'.early'
+        if repeats <= 8:
+            # Shard first: the same question block stays on its shard across both rounds.
+            blocks = tuple(ev.Block(f'{b.key}-r{first}', tuple(r for r in b.requests if first <= r.rep < first+4))
+                           for first in range(0, repeats, 4) for b in blocks)
     if '.curve' in task:
         blocks = tuple(b for b in blocks if b.requests[0].panel in ('aime24', 'aime25') and b.requests[0].rep < 8)
     if order == 'panel_round_robin':
         blocks = tuple(_panel_round_robin(blocks))
     if task in BASE_EVAL_MODELS:
-        version = 'base4' if task == 'S0.4.eval' else BASE_EVAL_MODELS[task]
+        version = eval_model_key(task, runtime_cfg)
+        if version == 'qwen4':
+            version = 'base4'
     else:
         arm, suffix = task.split('.')
-        early_step = early_eval_step(runtime_cfg) if arm == 'L0' else 100
+        early_step = early_eval_step(runtime_cfg) if paired or arm == 'L0' else 100
         step = {'end': 300, 'early': early_step}.get(suffix, suffix.removeprefix('curve'))
         version = f'{arm}@{step}'
         if not verified(root, version):
             raise ValueError('uncommitted evaluation policy')
-    return ev.Manifest(run=read_json(root/'run.json')['manifest_id'], weights=version,
+    run = read_json(root/'run.json')['manifest_id']
+    if student_key(runtime_cfg) != 'qwen4':
+        run = fingerprint('student-eval', [run, student_key(runtime_cfg)])
+    return ev.Manifest(run=run, weights=version,
                        blocks=blocks, grader=protocol.grader)
+
+
+def eval_model_key(task, cfg):
+    if task in ('justrl.eval', 'r1_15.eval'):
+        return BASE_EVAL_MODELS[task]
+    return student_key(cfg)
 
 
 def evaluate(root, task, protocol, generate, decode, *, model=None):
     from .grade import SymbolicJudge, grade
     from .spec import MODELS
-    model = model or MODELS[BASE_EVAL_MODELS.get(task, 'qwen4')]
+    cfg = _frozen_runtime(root)
+    model = model or MODELS[eval_model_key(task, cfg)]
     manifest = eval_manifest(root, task, protocol)
     directory = root/'evaluation'/task
     panels = read_json(root/'inputs/panels.json')
@@ -247,9 +369,11 @@ def reports(root, protocol, *, evaluation=True, dynamic=True):
     if dynamic and not verified(root, 'dynamic'):
         from .dynamic_ot import compare_dynamic_ot, publish_dynamic_ot
         files = []
+        cfg = _frozen_runtime(root)
+        steps = [s for s in protocol.dynamic_ot_steps if s <= cfg.get('train_steps', 300)]
         for source in ('fixed_cal', 'on_policy'):
             data = [[read_json(root/arm/'audit'/f'{source}-{s}.json')
-                     for s in protocol.dynamic_ot_steps] for arm in ARMS]
+                     for s in steps] for arm in ARMS]
             out = root/'reports'/source
             publish_dynamic_ot(out, compare_dynamic_ot(*data, trajectory_source=source))
             files.extend([out/'dynamic_ot.json', out/'dynamic_ot.md'])

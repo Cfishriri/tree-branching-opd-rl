@@ -315,7 +315,9 @@ class SymbolicJudge:
         self.close()
 
 
-def grade(text, gold, *, contest, protocol=Protocol(), model=MODELS['qwen4'], truncated=False, judge=None):
+def grade(text, gold, *, contest, protocol=Protocol(), model=None, student_key='qwen4', truncated=False, judge=None):
+    if model is None:
+        model = MODELS[student_key]
     if contest not in ('aime', 'hmmt'):
         raise ValueError('unsupported contest')
     if truncated:

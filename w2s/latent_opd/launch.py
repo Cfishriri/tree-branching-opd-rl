@@ -7,8 +7,8 @@ import re
 
 from .eval_runner import publish_file
 from .leases import try_lock
-from .runtime_data import eval_block_order
-from .spec import Protocol, fingerprint
+from .runtime_data import check_resume, paired_run, run_identity, validate_runtime
+from .spec import Protocol, student_key
 
 
 def _manifest(path):
@@ -38,7 +38,7 @@ def control(argv=None):
     args = parser.parse_args(argv)
     doc = _manifest(args.protocol)
     root = Path(doc['run_dir'])
-    identity = dict(run_id=doc['run_id'], manifest_id=fingerprint('launch-v1', doc))
+    identity = run_identity(doc)
     if args.command == 'launch':
         devices = args.gpus.split(',') if args.gpus else []
         if (not devices or len(set(devices)) != len(devices) or not set(devices) <= set(doc['authorized_gpus'])
@@ -48,7 +48,13 @@ def control(argv=None):
                       run_created=False, run_exists=root.exists(), stop=(root/'STOP').exists(),
                       cluster_mode=args.cluster_mode, gpus=devices, tier=args.tier)
         cfg = doc.get('runtime', {})
-        eval_block_order(cfg)
+        validate_runtime(cfg)
+        result['student_key'] = student_key(cfg)
+        if paired_run(cfg):
+            if cfg.get('train_gpus', 0) > len(devices):
+                raise ValueError('train_gpus exceeds authorized devices')
+            if args.dry_run and args.resume:
+                check_resume(root, doc, dry_run=True)
         if cfg.get('competence_gate', 'none') != 'none':
             from . import gate
             plan = root/'plan4.json'

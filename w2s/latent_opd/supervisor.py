@@ -12,7 +12,7 @@ from uuid import uuid4
 
 from . import leases, runtime_data as rd, scheduler
 from .eval_runner import build_worker_env, publish_file, read_json
-from .spec import TASKS, Protocol, Task, fingerprint
+from .spec import TASKS, Protocol, Task, student_key
 
 
 # D also needs the frozen plan for its observational audit, not for the direct loss.
@@ -123,7 +123,10 @@ class Supervisor:
         self.staged = self.cfg.get('staged_multi_gpu_acquire', False)
         if type(self.staged) is not bool:
             raise ValueError('invalid staged_multi_gpu_acquire')
-        self.early_shards = rd.early_shards(rd.early_shard_count(self.cfg))
+        rd.validate_runtime(self.cfg)
+        self.paired = rd.paired_run(self.cfg)
+        count = rd.early_shard_count(self.cfg)
+        self.early_shards = rd.early_shards(count)
         self.sharded_early = bool(self.early_shards)
         self.early_step = rd.early_eval_step(self.cfg)
         if type(defer_s0) is not bool:
@@ -145,6 +148,12 @@ class Supervisor:
         arm_gpus = 1 if single_gpu else train_gpus
         self.disk_charge_fn = (scheduler.disk_charge if save_ckpts
                                else (lambda t: 10 if t.steps4 else scheduler.disk_charge(t)))
+        if student_key(self.cfg) == 'r1_7':
+            # A four-rank scale4 writes just a scalar, not a 4-GPU training checkpoint.
+            # Budget for both arms' exports and a rotating pair plus the other arm's last generation.
+            snapshots = 2*len(rd.paired_exports(self.cfg))
+            generations = 3+len(self.cfg.get('keep_checkpoint_steps', ())) if save_ckpts else 0
+            self.disk_charge_fn = lambda t: 10+16*snapshots+86*generations if t.key in rd.ARMS else 0
         extra = (
             Task('justrl.eval', '1a', 1, 108, ('base4', 'panels'), 7.0),
             Task('r1_15.eval', '1a', 1, 107, ('base4', 'panels'), 7.0),
@@ -161,10 +170,18 @@ class Supervisor:
             )
             for t in STAGE
         ) + extra
+        if self.paired:
+            # A bounded launch must never wait for @100/160/200/300 or launch full-panel eval.
+            self.tasks = tuple(t for t in self.tasks if '.' not in t.key) + extra
+            if rd.paired_exports(self.cfg):
+                self.tasks += tuple(replace(t, requires=(f'{t.key[:2]}@{self.early_step}', 'aime'))
+                                    for t in STAGE if t.key.endswith('.early'))
         if self.sharded_early:
-            early = next(t for t in self.tasks if t.key == 'L0.early')
-            self.tasks = tuple(t for t in self.tasks if t != early) + tuple(
-                replace(early, key=key, hours=early.hours/len(self.early_shards)) for key in self.early_shards)
+            parents = [t for t in self.tasks if t.key.endswith('.early') and (self.paired or t.key == 'L0.early')]
+            shards = tuple(replace(t, key=key, hours=t.hours/count) for t in parents
+                           for key in rd.early_shards(count, t.key[:2]))
+            self.tasks = tuple(t for t in self.tasks if t not in parents) + shards
+            self.early_shards = tuple(t.key for t in shards)
         self.keys = {t.key for t in self.tasks}
         self.ram = {t.key: (96 if single_gpu and t.key in rd.ARMS else 32*t.min_gpus) for t in self.tasks}
         self.active, self.parked, self.waits, self.freeing = {}, {}, {}, None
@@ -221,7 +238,7 @@ class Supervisor:
 
     def _milestones(self, arm, check=False):
         steps = rd.EXPORTS + ((self.early_step,) if arm == 'L0' and self.early_step not in rd.EXPORTS else ())
-        for step in steps:
+        for step in rd.paired_exports(self.cfg) if self.paired else steps:
             key = f'{arm}@{step}'
             if key not in self.done and rd.verified(self.root, key):
                 if check:
@@ -577,7 +594,7 @@ def _runtime_config(doc, devices):
             or not project.is_absolute() or project.resolve() != project or project == Path('/')
             or root.resolve() != project/'runs'/doc['run_id'] or root.parent != project/'runs'
             or not set(devices) <= set(doc['authorized_gpus']) or not all(u.startswith('GPU-') for u in devices)
-            or not cfg['code_sha'] or cfg['model_revisions'].keys() != {'qwen4', 'r1_15', 'justrl'}
+            or not cfg['code_sha'] or cfg['model_revisions'].keys() != {student_key(cfg), 'r1_15', 'justrl'}
             or not all(cfg['model_revisions'].values())):
         raise ValueError('deployment host, path, model or authorization mismatch')
     release = Path(__file__).resolve().parents[2]
@@ -594,7 +611,8 @@ def _runtime_config(doc, devices):
     if shared.resolve() != shared or Path('/dev/shm') not in shared.parents:
         raise ValueError('need isolated project tmpfs for policy publication')
     shared.mkdir(parents=True, mode=0o700, exist_ok=True)
-    if shutil.disk_usage(shared).free < (16 if len(devices) == 4 else 8)*2**30:
+    snapshot_gib = 16 if len(devices) == 4 or student_key(cfg) == 'r1_7' else 8
+    if shutil.disk_usage(shared).free < snapshot_gib*2**30:
         raise ValueError('insufficient shared snapshot space')
     for key in ('disk_gib', 'ram_gib'):
         if type(cfg[key]) is not int or cfg[key] <= 0:
@@ -607,17 +625,19 @@ def run_supervisor(doc, devices, *, resume=False):
     """Only a frozen runtime manifest opts into real hardware. No probe on status/dry-run paths."""
     _runtime_config(doc, devices)
     root = Path(doc['run_dir'])
-    identity = dict(run_id=doc['run_id'], manifest_id=fingerprint('launch-v1', doc))
-    if resume:
-        if read_json(root/'run.json') != identity or read_json(root/'frozen.json') != doc:
-            raise ValueError('foreign resume')
-    else:
+    rd.validate_runtime(doc['runtime'])
+    identity = rd.run_identity(doc)
+    if resume and not (root/'run.json').is_file():
+        raise ValueError('missing resume identity')
+    if not resume:
         root.mkdir(parents=True, exist_ok=False)
     handle = leases.try_lock(root/'supervisor.lock')
     if handle is None:
         return dict(status='BLOCKED', reason='SUPERVISOR_BUSY')
     with handle:
-        if not resume:
+        if resume:
+            rd.check_resume(root, doc)
+        else:
             publish_file(root/'run.json', identity)
             publish_file(root/'frozen.json', doc)
         if (root/'STOP').exists():

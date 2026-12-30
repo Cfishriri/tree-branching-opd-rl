@@ -1,4 +1,5 @@
 """Stage 1a model operations, shared by live ranks and CPU replay. No vLLM imports."""
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
 import math
@@ -12,7 +13,7 @@ from .anchors import truncated_jsd
 from .eval_runner import publish_file, read_json
 from .runtime_data import ARMS, EXPORTS, receipt, verified
 from .scheduler import estimate
-from .spec import PAIR_SEEDS, Protocol, fingerprint
+from .spec import PAIR_SEEDS, Protocol, calibration_id, fingerprint
 
 
 @dataclass
@@ -158,7 +159,7 @@ def _diagnostics(models, row, plan, protocol):
     return dict(id=row['id'], body=len(hs), jsd=jsd, compression=compression, gradient_space='relation')
 
 
-def wave_plan(root, models, rows, protocol=Protocol()):
+def wave_plan(root, models, rows, protocol=Protocol(), *, student_key='qwen4'):
     if len(rows) != protocol.calibration_size:
         raise ValueError('incomplete calibration')
     stats = transport.StreamingCKA(models.base.config.num_hidden_layers, models.actor.config.num_hidden_layers)
@@ -169,20 +170,39 @@ def wave_plan(root, models, rows, protocol=Protocol()):
     ot = transport.diagnose_ot(stats.mean(), **options)
     output = dict(plan=initial.probability.tolist(), counts=stats.count.tolist(), cka=stats.mean().tolist(),
                   residual=initial.residual, mass=initial.mass, cost=initial.cost.tolist(),
-                  calibration_id=fingerprint('calibration', rows),
+                  calibration_id=calibration_id(rows, student_key),
                   ot={k: v.tolist() if torch.is_tensor(v) else v for k, v in ot.items()},
                   diagnostics=[_diagnostics(models, r, initial.probability, protocol) for r in rows])
+    if student_key != 'qwen4':
+        output['student_key'] = student_key
     publish_file(root/'plan4.json', output)
     receipt(root, 'plan4', [root/'plan4.json'])
     return initial.probability
 
 
-def calibrate(root, models, calibration, plan, protocol=Protocol(), group=Group()):
+def load_plan(root, student_key):
+    doc = read_json(root/'plan4.json')
+    fixed = read_json(root/'cal4.json')
+    if (doc.get('student_key', 'qwen4') != student_key
+            or calibration_id(fixed, student_key) != doc['calibration_id']):
+        raise ValueError('wrong calibration trajectories')
+    return doc, fixed
+
+
+def _scale_contract(rows, plan, student_key, selection):
+    key = calibration_id(rows, student_key)
+    return dict(student_key=student_key, selection=selection, calibration_id=key,
+                scale_id=fingerprint('relation-scale', [key, plan.tolist(), student_key, selection]))
+
+
+def calibrate(root, models, calibration, plan, protocol=Protocol(), group=Group(), *,
+              student_key='qwen4', selection='jsd'):
     batches = _batches(models, calibration, plan, 0, protocol, group, calibration=True)
-    scored = [fs.score_batch(*models.args, batch, protocol=protocol) for batch in batches]
+    scored = [fs.score_batch(*models.args, batch, protocol=protocol, selection=selection) for batch in batches]
     info = fs.calibrate_lambda(models.actor, scored, alpha=objective.KLController().alpha,
                                world_size=group.world, reduce_sum=group.total)
     if not group.rank:
+        info.update(_scale_contract(calibration, plan, student_key, selection))
         publish_file(root/'scale4.json', info)
         if info['lambda_1to1'] is not None:
             receipt(root, 'scale4', [root/'scale4.json'])
@@ -234,13 +254,53 @@ def _export(root, arm, model, version, group, optimizer=None):
     group.sync()
 
 
+@contextmanager
+def capacity_monitor(enabled):
+    """Sample total host pressure (including tmpfs and all ranks) during the whole update."""
+    if not enabled or not Path('/proc/meminfo').is_file():
+        yield None
+        return
+    from threading import Event, Thread
+    done = Event()
+    peaks = {}
+
+    def sample():
+        while not done.is_set():
+            with Path('/proc/meminfo').open() as stream:
+                mem = {line.split(':')[0]: int(line.split()[1]) for line in stream
+                       if line.startswith(('MemTotal:', 'MemAvailable:'))}
+            used = (mem['MemTotal']-mem['MemAvailable'])*1024
+            peaks['host_peak_bytes'] = max(peaks.get('host_peak_bytes', 0), used)
+            done.wait(.2)
+
+    thread = Thread(target=sample, daemon=True)
+    thread.start()
+    try:
+        yield peaks
+    finally:
+        done.set()
+        thread.join()
+
+
+def _capacity_metrics(peaks, allocated, reserved, device, group):
+    values = dict(parent_peak_allocated=allocated, parent_peak_reserved=reserved,
+                  rollout_peak_allocated=peaks['rollout_peak_allocated'],
+                  rollout_peak_reserved=peaks['rollout_peak_reserved'], host_peak_bytes=peaks['host_peak_bytes'])
+    if group.world > 1:
+        packed = torch.tensor(list(values.values()), device=device, dtype=torch.int64)
+        torch.distributed.all_reduce(packed, op=torch.distributed.ReduceOp.MAX)
+        values = dict(zip(values, packed.tolist(), strict=True))
+    return values
+
+
 def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=Group(),
           exports=EXPORTS, save_every=10, code_sha, model_id, scratch, after_commit=None,
           cpu_adamw=False, save_checkpoints=True, selection='jsd', dynamic_align_rho=None,
           dynamic_align_probe_q=8, dynamic_align_anchor_steps=(1, 50, 100),
           dynamic_align_schedule=None, dynamic_align_band_telemetry=False,
           export_steps=None, keep_checkpoint_steps=(), competence_gate='none',
-          gate_cal_path='gate_cal.json', gate_dose_budget=100.):
+          gate_cal_path='gate_cal.json', gate_dose_budget=100., student_key='qwen4', schedule_horizon=None,
+          overlap_telemetry=False, rollout_metrics=None):
     """All ranks participate in exports and audits; rollout returns this arm's global ordered rows."""
     if arm not in ARMS or not verified(root, 'plan4'):
         raise ValueError('unknown arm or missing frozen plan')
@@ -258,8 +318,10 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
         raise ValueError('competence gate requires L0')
     if save_checkpoints and (type(save_every) is not int or save_every < 1):
         raise ValueError('invalid checkpoint_every')
+    if schedule_horizon is not None and (dynamic_align_schedule != 'cosine_m2' or dose_gate):
+        raise ValueError('schedule_horizon requires cosine_m2')
     if dynamic_align_schedule is not None and not dose_gate:
-        fs._cosine_m2(1, steps)  # Validate the original horizon before rollout or resume.
+        fs._cosine_m2(1, steps, schedule_horizon)
     for milestones in (keep_checkpoint_steps, () if export_steps is None else export_steps):
         if not isinstance(milestones, (tuple, list)) or any(type(t) is not int or t < 1 for t in milestones):
             raise ValueError('expected positive integer milestone steps')
@@ -269,11 +331,8 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
         checkpoint_steps += tuple(exports)
     else:
         exports = tuple(sorted(set(export_steps)))
-    plan_doc = read_json(root/'plan4.json')
+    plan_doc, fixed = load_plan(root, student_key)
     plan = torch.tensor(plan_doc['plan'], dtype=torch.float64)
-    fixed = read_json(root/'cal4.json')
-    if fingerprint('calibration', fixed) != plan_doc['calibration_id']:
-        raise ValueError('wrong calibration trajectories')
     order = read_json(root/'inputs/order0.json')
     data_id = read_json(root/'inputs/split.json')['split_id']
     science = protocol.science_id(split_id=data_id, revisions=model_id, implementation=code_sha)
@@ -281,9 +340,22 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
     if arm == 'L0':
         if not verified(root, 'scale4'):
             raise ValueError('missing calibrated lambda')
-        scale = read_json(root/'scale4.json')['lambda_1to1']
+        scale_doc = read_json(root/'scale4.json')
+        if student_key != 'qwen4' or 'scale_id' in scale_doc:
+            # Old 4B fixed-stride runs deliberately used the default JSD scale.
+            calibrated = selection if student_key != 'qwen4' else scale_doc['selection']
+            contract = _scale_contract(fixed, plan, student_key, calibrated)
+            if not contract.items() <= scale_doc.items():
+                raise ValueError('foreign calibration scale or selection')
+        scale = scale_doc['lambda_1to1']
     # The V5 dose horizon is fixed independently of the stopping/export milestones.
     identity = [science, arm, PAIR_SEEDS[0], None if dose_gate else steps, plan_doc['plan'], scale, order]
+    if student_key != 'qwen4':
+        if student_key not in model_id or 'qwen4' in model_id:
+            raise ValueError('student_key does not match model revisions')
+        identity.append(dict(student_key=student_key, calibration_id=plan_doc['calibration_id']))
+    if schedule_horizon is not None:
+        identity.append(dict(schedule_horizon=schedule_horizon))
     gate_options = {}
     if gated:
         cdfs, digest = gate.load(root, protocol, mode=competence_gate, path=gate_cal_path, budget=gate_dose_budget,
@@ -296,6 +368,8 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
             gate_options = dict(inbatch_zpd=True, gate_rank=group.rank)
             identity.append(dict(competence_gate=competence_gate))
         dynamic_align_probe_q = protocol.prompts
+    if overlap_telemetry:
+        gate_options.update(overlap_telemetry=True, gate_rank=group.rank)
     alignment = {}
     if arm == 'L0' and dynamic_align_rho is not None:
         if (type(dynamic_align_rho) not in (int, float) or not math.isfinite(dynamic_align_rho)
@@ -349,6 +423,8 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
                 _save(root, arm, models, opt, controller, progress, group, keep_checkpoint_steps)
             return False
         start = time.monotonic()
+        if rollout_metrics is not None:
+            rollout_metrics['host_peak_bytes'] = 0
         if device.type == 'cuda':
             torch.cuda.reset_peak_memory_stats()
             torch.cuda.empty_cache()
@@ -379,7 +455,7 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
         metrics = fs.train_step(*models.args, batches, opt, controller, scale=scale, protocol=protocol,
                                 world_size=group.world, reduce_sum=group.total, broadcast=group.broadcast,
                                 selection=selection, step=i+1, steps=steps, **alignment,
-                                dynamic_align_schedule=dynamic_align_schedule,
+                                dynamic_align_schedule=dynamic_align_schedule, schedule_horizon=schedule_horizon,
                                 dynamic_align_band_telemetry=dynamic_align_band_telemetry,
                                 m3_shadow_z=progress.marks.get('m3_shadow_z', 1.), **gate_options)
         opt.zero_grad(set_to_none=True)
@@ -405,6 +481,10 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
             committed = step
         if step in exports:
             _export(root, arm, models.actor, version(step), group, opt if cpu_adamw else None)
+        if rollout_metrics is not None:
+            allocated = torch.cuda.max_memory_allocated() if device.type == 'cuda' else 0
+            reserved = torch.cuda.max_memory_reserved() if device.type == 'cuda' else 0
+            metrics.update(_capacity_metrics(rollout_metrics, allocated, reserved, device, group))
         if not group.rank:
             eta = estimate(first, steps_left=steps-step, train_gpus=group.world, eval_tokens=0,
                            eval_tokens_per_second=1) if len(first) == 5 else None

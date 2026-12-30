@@ -39,6 +39,18 @@ MODELS = MappingProxyType({
 })
 
 
+def student_key(cfg):
+    key = cfg.get('student_key', 'qwen4')
+    if key not in ('qwen4', 'r1_7'):
+        raise ValueError('invalid student_key')
+    return key
+
+
+def calibration_id(rows, student='qwen4'):
+    # Original probe and plan archives hash the raw 4B trajectories directly.
+    return fingerprint('calibration', rows if student == 'qwen4' else [student, rows])
+
+
 def fingerprint(domain, payload):
     encoded = json.dumps([domain, payload], sort_keys=True, separators=(',', ':'),
                          ensure_ascii=False, allow_nan=False).encode('utf-8')
