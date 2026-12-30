@@ -35,6 +35,47 @@ def wrap_model(hf, *, mesh=None, frozen_body_only=False, checkpointing=False):
     return root
 
 
+@torch.no_grad()
+def load_sharded_actor(path, mesh, group, *, device='cuda:0'):
+    """Shard the empty FP32 Qwen2 first. Only rank 0 maps a source tensor, never a full CPU model."""
+    from pathlib import Path
+    from safetensors import safe_open
+    from transformers import AutoConfig, AutoModelForCausalLM
+    from .checkpoint import _span, read_json
+    path = Path(path)
+    cfg = AutoConfig.from_pretrained(path, local_files_only=True, trust_remote_code=False)
+    if cfg.model_type != 'qwen2' or cfg.tie_word_embeddings:
+        raise ValueError('expected untied Qwen2')
+    with torch.device('meta'):
+        hf = AutoModelForCausalLM.from_config(cfg, torch_dtype=torch.float32, attn_implementation='sdpa')
+    actor = wrap_model(hf.train(), mesh=mesh, checkpointing=True)
+    actor.to_empty(device=device)
+    # RoPE is a non-persistent buffer (not in safetensors). Rebuild it and its cached alias.
+    if set(dict(actor.named_buffers())) != {'model.rotary_emb.inv_freq'}:
+        raise ValueError('unexpected Qwen2 buffers')
+    actor.model.rotary_emb = type(actor.model.rotary_emb)(config=cfg).to(device)
+    index = path/'model.safetensors.index.json'
+    files = read_json(index)['weight_map'] if not group.rank and index.exists() else None
+    for name, param in actor.named_parameters():
+        local = param.to_local() if hasattr(param, 'to_local') else param
+        lo, hi = _span(param.shape[0], group.rank, group.world)
+        if local.shape != (hi-lo, *param.shape[1:]) or local.dtype != torch.float32:
+            raise ValueError('invalid FP32 FSDP2 partition')
+        full = torch.empty(tuple(param.shape), device=device, dtype=torch.float32)
+        if group.rank == 0:
+            filename = files[name] if files is not None else 'model.safetensors'
+            with safe_open(path/filename, framework='pt', device='cpu') as f:
+                source = f.get_tensor(name)
+                if source.shape != full.shape or not source.is_floating_point():
+                    raise ValueError('invalid actor tensor '+name)
+                full.copy_(source)
+                del source
+        group.broadcast(full)
+        local.copy_(full[lo:hi])
+        del full
+    return actor
+
+
 def optimizer_for(actor, *, lr=Protocol.lr):
     params = list(actor.parameters())
     if not all(p.requires_grad for p in params) or len({id(p) for p in params}) != len(params):

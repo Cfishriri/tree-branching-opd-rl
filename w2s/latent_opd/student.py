@@ -22,7 +22,9 @@ def tiny_qwen(family, *, vocab_size=32, layers=3):
 
 
 def _storage(parameter):
-    return parameter.untyped_storage().data_ptr()
+    storage = parameter.untyped_storage()
+    # Meta tensors have no pointer; their storage objects still distinguish aliases.
+    return storage if parameter.is_meta else storage.data_ptr()
 
 
 def verify_model_contract(model, expected_tied):

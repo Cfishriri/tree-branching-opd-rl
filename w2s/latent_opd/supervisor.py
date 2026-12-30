@@ -173,7 +173,7 @@ class Supervisor:
         if self.paired:
             # A bounded launch must never wait for @100/160/200/300 or launch full-panel eval.
             self.tasks = tuple(t for t in self.tasks if '.' not in t.key) + extra
-            if rd.paired_exports(self.cfg):
+            if rd.paired_exports(self.cfg) and self.cfg.get('daily_phase') not in ('train40', 'train100'):
                 self.tasks += tuple(replace(t, requires=(f'{t.key[:2]}@{self.early_step}', 'aime'))
                                     for t in STAGE if t.key.endswith('.early'))
         if self.sharded_early:
@@ -183,7 +183,10 @@ class Supervisor:
             self.tasks = tuple(t for t in self.tasks if t not in parents) + shards
             self.early_shards = tuple(t.key for t in shards)
         self.keys = {t.key for t in self.tasks}
-        self.ram = {t.key: (96 if single_gpu and t.key in rd.ARMS else 32*t.min_gpus) for t in self.tasks}
+        # R1 freezes are serialized, actor shards materialize on-device, and only one rank
+        # stages its AdamW checkpoint at once. Four eval workers must also fit the 108 GiB reservation.
+        per_gpu = 26 if student_key(self.cfg) == 'r1_7' else 32
+        self.ram = {t.key: (96 if single_gpu and t.key in rd.ARMS else per_gpu*t.min_gpus) for t in self.tasks}
         self.active, self.parked, self.waits, self.freeing = {}, {}, {}, None
         self.done, self.failed = set(rd.INPUTS), set()
         self.book = scheduler.ResourceBook(self.root/'capacity', self.cfg['disk_gib'], self.cfg['ram_gib'])

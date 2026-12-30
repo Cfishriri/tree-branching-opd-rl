@@ -32,7 +32,7 @@ from w2s.latent_opd import assets, preflight, runtime_data as rd
 from w2s.latent_opd.eval_runner import publish_file, read_json
 from w2s.latent_opd.spec import MODELS, Protocol
 
-VERSION = 'w2s-latent-opd-r1_7b-r02'
+VERSION = 'w2s-latent-opd-r1_7b-r03'
 PINS = dict(r1_7='916b56a44061fd5cd7d6a8fb632557ed4f724f60',
             r1_15='530ca3e1ad39d440e182c2e4317aa40f012512fa', justrl='0637e4096c789c67f9eecbe8355e0bdeddede1c2')
 GIB = 2**30
@@ -40,21 +40,23 @@ GIB = 2**30
 
 def parse(argv=None):
     p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    p.add_argument('--mode', choices=['step1', 'paired40'], default='step1')
+    p.add_argument('--mode', choices=['step1', 'paired40', 'daily24'], default='step1')
     p.add_argument('--work-root', type=Path, default=Path('/workspace/w2s_mvp'))
     p.add_argument('--run-id')
     p.add_argument('--dry-run', action='store_true')
     p.add_argument('--resume', action='store_true')
     p.add_argument('--save-checkpoints', action='store_true')
     p.add_argument('--eval-repeats', type=int, choices=(4, 8), default=4)
-    p.add_argument('--auto-action', choices=['stop', 'destroy', 'none'], default='stop')
+    p.add_argument('--auto-action', choices=['stop', 'destroy', 'none'])
+    p.add_argument('--fallback-action', choices=['eval_at8', 'stop'], default='eval_at8')
+    p.add_argument('--hf-endpoint', help='HTTPS origin for anonymous pinned downloads only')
     p.add_argument('--instance-id')
     p.add_argument('--allow-destroy-on-fail', action='store_true')
     p.add_argument('--no-upload', action='store_true')
     p.add_argument('--upload-exports', action='store_true')
     p.add_argument('--hf-repo', default='Cfishriri/W2S')
     p.add_argument('--upload-timeout', type=int, help='total seconds, default 180 (1800 with exports)')
-    p.add_argument('--hourly-usd', type=float, default=3.741)
+    p.add_argument('--hourly-usd', type=float)
     p.add_argument('--usd-cny', type=float, default=7.2)
     p.add_argument('--eval-tokens', type=float, default=16000, help='assumed mean tokens per eval answer')
     p.add_argument('--eval-tps-per-gpu', type=float, default=1000, help='assumed aggregate eval tokens/s/card')
@@ -62,6 +64,15 @@ def parse(argv=None):
         p.add_argument('--'+key.replace('_', '-')+'-revision', dest=key, default=rev)
     argv = list(sys.argv[1:] if argv is None else argv)
     a = p.parse_args(argv)
+    daily = a.mode == 'daily24'
+    if a.hf_endpoint and not re.fullmatch(r'https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?/?', a.hf_endpoint):
+        p.error('expected HTTPS origin without userinfo, query or path')
+    if daily and (a.resume or a.eval_repeats != 4):
+        p.error('daily24 controls its own continuation and @4/@8 work list')
+    if a.auto_action is None:
+        a.auto_action = 'none' if daily else 'stop'
+    if a.hourly_usd is None:
+        a.hourly_usd = 320/(24*a.usd_cny) if daily and a.usd_cny > 0 else 3.741
     if a.resume and not a.run_id:
         p.error('resume requires --run-id')
     if not a.run_id:
@@ -140,6 +151,8 @@ def child_env(*, upload=False):
     env = dict(os.environ, CUDA_VISIBLE_DEVICES='', PYTHONDONTWRITEBYTECODE='1',
                VLLM_USE_FLASHINFER_SAMPLER='0', HF_HUB_DISABLE_IMPLICIT_TOKEN='1')
     env.pop('VAST_API_KEY', None)
+    if upload:
+        env.pop('HF_ENDPOINT', None)  # Never send the private upload credential to a mirror.
     if not upload:
         env.pop('HF_TOKEN', None)
     elif util.find_spec('hf_transfer') is None:
@@ -170,7 +183,7 @@ def hardware(a):
                   disk_free_gib=shutil.disk_usage(a.work_root).free//GIB,
                   shm_free_gib=shutil.disk_usage('/dev/shm').free//GIB)
     print('Hardware:', result, flush=True)
-    if min(mem.values()) < 160 or result['shm_free_gib'] < 16 or result['disk_free_gib'] < 32:
+    if min(mem.values()) < 108 or result['shm_free_gib'] < 16 or result['disk_free_gib'] < 32:
         raise ValueError('insufficient host, shared-memory or staging capacity')
     return result
 
@@ -187,6 +200,11 @@ def monitor(done, receipt):
     while not done.is_set():
         try:
             update_peaks(receipt['gpu_peaks'], smi('index,memory.used,utilization.gpu'))
+            if receipt['mode'] == 'daily24':
+                mem = {line.split(':')[0]: int(line.split()[1]) for line in Path('/proc/meminfo').read_text().splitlines()
+                       if line.startswith(('MemTotal:', 'MemAvailable:'))}
+                used = (mem['MemTotal']-mem['MemAvailable'])*1024
+                receipt['host_peak_bytes'] = max(receipt.get('host_peak_bytes', 0), used)
         except (OSError, ValueError, subprocess.SubprocessError):
             receipt['sample_errors'] += 1
         done.wait(5)
@@ -219,9 +237,9 @@ def project(a, steps, elapsed):
 
 
 def manifest(a, cards, sha, models, revisions):
-    paired = a.mode == 'paired40'
+    paired = a.mode != 'step1'
     cfg = dict(project_root=str(a.work_root), hostname=socket.gethostname(), shared_root='/dev/shm/w2s_'+a.run_id,
-               code_sha=sha, disk_gib=324 if a.save_checkpoints else (96 if paired else 64), ram_gib=160,
+               code_sha=sha, disk_gib=324 if a.save_checkpoints else (96 if paired else 64), ram_gib=108,
                models=models, model_revisions=a.revisions, skywork=str(a.work_root/'data/skywork.json'),
                panels={k: str(a.work_root/'data'/(k+'.json')) for k in assets.PANEL_SIZES}, revisions=revisions,
                student_key='r1_7', train_gpus=4, train_steps=40 if paired else 3, export_steps=[40] if paired else [],
@@ -230,6 +248,9 @@ def manifest(a, cards, sha, models, revisions):
                dynamic_align_band_telemetry=True, overlap_telemetry=True, rollout_kv_gib=6.5, rollout_max_num_seqs=32,
                eval_teachers=False, eval_panels=['aime24', 'aime25'], eval_repeats=a.eval_repeats,
                eval_block_order='panel_round_robin', sharded_early_eval=4)
+    if a.mode == 'daily24':
+        cfg.update(disk_gib=640, save_checkpoints=True, keep_checkpoint_steps=[40], early_eval_step=40)
+        cfg = rd.daily_config(cfg, 'train40')
     return dict(runtime=cfg, run_id=a.run_id, run_dir=str(a.root), protocol=asdict(Protocol()),
                 cluster_mode='dedicated', tier='A', authorized_gpus=cards)
 
@@ -468,31 +489,188 @@ def work(a, receipt):
     doc = manifest(a, cards, sha, models, revisions)
     if not a.resume and shutil.disk_usage(a.work_root).free < doc['runtime']['disk_gib']*GIB:
         raise ValueError('insufficient disk after model preparation')
+    if a.mode == 'daily24':
+        return daily_queue(a, receipt, release, doc)
+    return launch_checked(a, release, doc)
+
+
+def launch_checked(a, release, doc, *, validate_only=False):
+    cards = doc['authorized_gpus']
     publish_file(a.launch, doc)
     pre = [sys.executable, '-B', 'scripts/w2s_latent_opd_preflight.py', '--release-root', str(release),
            '--manifest', str(release/'release.json'), '--protocol', str(a.launch), '--require-vllm', '--json']
     subprocess.run(pre, cwd=release, env=child_env(), check=True, timeout=180)
     cmd = [sys.executable, '-B', '-u', 'scripts/w2s_latent_opd_queue.py', *queue_args(a, cards)]
     subprocess.run([*cmd, '--dry-run'], cwd=release, env=child_env(), check=True, timeout=60)
-    if a.dry_run:
+    if a.dry_run or validate_only:
         return 0
     return run_queue(a, cmd, release)
 
 
+def capacity_check(root, peaks, host_peak=0):
+    stats = step_stats(root)
+    if set(peaks) != set('0123') or any(not x['samples'] for x in peaks.values()):
+        raise ValueError('incomplete capacity telemetry')
+    for rows in stats.values():
+        if [r['step'] for r in rows] != [1, 2, 3]:
+            raise ValueError('incomplete capacity run')
+        for r in rows:
+            if not all(math.isfinite(r[k]) and r[k] > 0 for k in ('wall_s', 'host_peak_bytes')):
+                raise ValueError('invalid capacity measurement')
+    host = max(host_peak, max(row['host_peak_bytes'] for rows in stats.values() for row in rows))
+    peak = max(x['peak_mib'] for x in peaks.values())
+    return dict(steps=stats, gpu_peaks={k: dict(v) for k, v in peaks.items()}, host_peak_bytes=host,
+                passed=peak <= 78*1024 and host <= 116*GIB)
+
+
+def eval_verdict(root, repeats):
+    # Reconcile against the immutable requests, not glob counts or potentially stale @4 summaries.
+    from w2s.latent_opd import eval_runner as ev
+    arms = {}
+    for arm in rd.ARMS:
+        grades = {}
+        for task in rd.early_shards(4, arm):
+            if not rd.verified(root, task):
+                raise ValueError('missing graded shard '+task)
+            manifest = rd.eval_manifest(root, task, Protocol())
+            folder = root/'evaluation'/task
+            marks = ev.reconcile_marks(folder, manifest)
+            if not marks['exported'] or len(marks['graded']) != len(manifest.blocks):
+                raise ValueError('incomplete grades')
+            for block in manifest.blocks:
+                for row in read_json(ev._path(folder, manifest, block, 'graded'))['records']:
+                    key = tuple(row[k] for k in ('panel', 'qid', 'rep', 'seed'))
+                    if key in grades or type(row['truncated']) is not bool:
+                        raise ValueError('duplicate or invalid grade')
+                    grades[key] = row
+        arms[arm] = grades
+    total = 60*repeats
+    if len(arms['D0']) != total or arms['D0'].keys() != arms['L0'].keys():
+        raise ValueError('incomplete or unpaired daily evaluation')
+    result = dict(total_per_arm=total, repeats=repeats)
+    for arm, rows in arms.items():
+        result[arm] = {k: sum(r[k] for r in rows.values()) for k in ('correct', 'truncated')}
+    for k in ('correct', 'truncated'):
+        result[k+'_delta_pp'] = 100*(result['L0'][k]-result['D0'][k])/total
+    return result
+
+
+def stage4_action(a, verdict):
+    override = a.work_root/'STAGE4_OVERRIDE.txt'
+    if override.is_file():
+        action = override.read_text(encoding='utf-8-sig').strip()
+        if action not in ('continue_100', 'eval_at8', 'stop'):
+            raise ValueError('invalid stage 4 override')
+        return action
+    score, trunc = verdict['correct_delta_pp'], verdict['truncated_delta_pp']
+    return 'continue_100' if score > -3 and (trunc < 3 or score > 0) else a.fallback_action
+
+
+def daily_queue(a, receipt, release, doc):
+    from copy import copy
+    cap = copy(a)
+    cap.run_id += '_cap'
+    cap.mode, cap.save_checkpoints = 'step1', False
+    cap.root, cap.launch = a.root.with_name(cap.run_id), a.control/'launch_r1_7b_capacity.json'
+    if cap.root.exists():
+        raise ValueError('capacity run already exists')
+    cfg = doc['runtime']
+    cap_doc = manifest(cap, doc['authorized_gpus'], cfg['code_sha'], cfg['models'], cfg['revisions'])
+    stages = a.control/'stages'
+    started = time.monotonic()
+    receipt['stages'] = {}
+    last_backup = 0
+
+    def record(name, **fields):
+        nonlocal last_backup
+        row = dict(stage=name, elapsed_s=time.monotonic()-started, **fields)
+        publish_file(stages/(name+'.json'), row)
+        receipt['stages'][name] = row
+        print('Daily stage:', name, 'receipt:', stages/(name+'.json'), flush=True)
+        if not a.no_upload and os.environ.get('HF_TOKEN') and not name.startswith('stage4'):
+            # Intermediate archives never transfer large exports; finalization handles them once.
+            interim = copy(a)
+            interim.argv = [x for x in a.argv if x != '--upload-exports']
+            interim.upload_timeout = min(a.upload_timeout, 180)
+            cutoff = time.time_ns()
+            publish_file(a.receipt, dict(receipt, exit_code=None, in_progress=True,
+                                         delta_stage=name, since_ns=last_backup))
+            try:
+                row['backup_verified'] = upload(interim)
+            except Exception:
+                row['backup_verified'] = False
+            if row['backup_verified']:
+                last_backup = cutoff
+            else:
+                print('WARNING: stage backup not verified; retaining local evidence', flush=True)
+            publish_file(stages/(name+'.json'), row)
+
+    def launch_phase(phase):
+        job = copy(a)
+        job.resume = phase != 'train40'
+        return launch_checked(job, release, dict(doc, runtime=rd.daily_config(cfg, phase)))
+
+    launch_checked(a, release, doc, validate_only=True)
+    launch_checked(cap, release, cap_doc, validate_only=True)
+    if a.dry_run:
+        return 0
+    record('stage0_ready', code_sha=cfg['code_sha'])
+    code = launch_checked(cap, release, cap_doc)
+    if code:
+        record('stage1_capacity', exit_code=code, passed=False, steps=step_stats(cap.root))
+        return code
+    check = capacity_check(cap.root, receipt['gpu_peaks'], receipt.get('host_peak_bytes', 0))
+    record('stage1_capacity', **check)
+    if not check['passed']:
+        return 1
+    code = launch_phase('train40')
+    record('stage2_train40', exit_code=code)
+    if code:
+        return code
+    code = launch_phase('eval4')
+    if code:
+        record('stage3_failed', exit_code=code)
+        return code
+    record('stage3_at4_verdict', **eval_verdict(a.root, 4))
+    action = stage4_action(a, read_json(stages/'stage3_at4_verdict.json'))
+    publish_file(stages/'stage4_decision.json', dict(action=action))
+    print('Daily stage 4:', action, flush=True)
+    if action == 'continue_100':
+        code = launch_phase('train100')
+    elif action == 'eval_at8':
+        code = launch_phase('eval8')
+    extra = eval_verdict(a.root, 8) if not code and action == 'eval_at8' else {}
+    record('stage4_result', action=action, exit_code=code, **extra)
+    return code
+
+
 def archive(a):
     """Only allowlisted evidence, not training inputs, HF caches, environments or temporary files."""
-    path = a.tmp/'evidence.tar.gz'
+    # Intermediate deltas advance only after remote verification. Final evidence is self-contained.
+    state = read_json(a.receipt) if a.mode == 'daily24' else {}
+    since = state.get('since_ns', 0)
+    path = a.tmp/(state['delta_stage']+'.tar.gz' if state.get('in_progress') else 'evidence.tar.gz')
     patterns = ('*.log', 'events.jsonl', 'status.json', 'run.json', 'plan4.json', 'scale4.json', 'failures/*.json',
                 'receipts/*.json', '*/steps/*.json', '*/audit/*.json', '*/progress.json', 'reports/**/*.json', 'reports/**/*.md',
                 'evaluation/*/marks.json', 'evaluation/*/progress.json', 'evaluation/*/*/graded/*.json')
+    roots = [a.root]
+    if a.mode == 'daily24':
+        roots.append(a.root.with_name(a.run_id+'_cap'))
     with tarfile.open(path, 'w:gz', compresslevel=2) as tar:
         if a.log.is_file() and not a.log.is_symlink():
             tar.add(a.log, arcname='runner.log', recursive=False)
-        for pattern in patterns:
-            for item in a.root.glob(pattern):
-                if item.is_file() and item.resolve() == item:
-                    tar.add(item, arcname=item.relative_to(a.root).as_posix(), recursive=False)
+        for root in roots:
+            for pattern in patterns:
+                for item in root.glob(pattern):
+                    if item.is_file() and item.resolve() == item and item.stat().st_mtime_ns >= since:
+                        prefix = '' if root == a.root else 'capacity/'
+                        tar.add(item, arcname=prefix+item.relative_to(root).as_posix(), recursive=False)
     files = {'vast_run_receipt.json': a.receipt, path.name: path}
+    if a.mode == 'daily24':
+        for item in (a.control/'stages').glob('*.json'):
+            files['stages/'+item.name] = item
+        if (roots[1]/'frozen.json').is_file():
+            files['capacity/frozen.json'] = roots[1]/'frozen.json'
     for item in (a.launch, a.root/'frozen.json'):
         if item.is_file() and item.resolve() == item:
             files[item.name] = item
@@ -637,6 +815,8 @@ def run(a):
         os.environ.update(TMPDIR=str(a.tmp), TMP=str(a.tmp), TEMP=str(a.tmp), HF_HUB_ENABLE_HF_TRANSFER='1',
                           HF_HUB_DISABLE_PROGRESS_BARS='1', HF_HOME=str(a.work_root/'hf'),
                           VLLM_USE_FLASHINFER_SAMPLER='0')
+        if a.hf_endpoint:
+            os.environ['HF_ENDPOINT'] = a.hf_endpoint.rstrip('/')
         if not a.dry_run:
             thread.start()
         receipt['exit_code'] = work(a, receipt)

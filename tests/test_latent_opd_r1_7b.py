@@ -312,3 +312,149 @@ def test_entry_paired_export_options_and_capacity_only(tmp_path, monkeypatch):
         assert queue.keys == {'cal4', 'plan4', 'scale4', 'D0', 'L0'}
         assert all(queue.disk_charge_fn(t) <= 10 for t in queue.tasks)
         assert all(t.min_gpus == 4 for t in queue.tasks if t.key in ('scale4', *rd.ARMS))
+
+
+def _gloo_actor(rank, folder):
+    from unittest.mock import patch
+    import safetensors
+    from torch.distributed.device_mesh import init_device_mesh
+    from transformers import AutoModelForCausalLM
+    torch.distributed.init_process_group('gloo', init_method=(folder/'rdzv').as_uri(), rank=rank, world_size=4)
+    try:
+        mesh = init_device_mesh('cpu', (4,))
+        with patch.object(safetensors, 'safe_open', wraps=safetensors.safe_open) as reader:
+            actor = fs.load_sharded_actor(folder, mesh, workers.Group(rank, 4), device='cpu')
+            assert reader.called == (rank == 0)
+        old = AutoModelForCausalLM.from_pretrained(folder, torch_dtype=torch.float32, local_files_only=True)
+        for name, p in actor.named_parameters():
+            ref = old.get_parameter(name)
+            assert p.requires_grad and p.dtype == torch.float32
+            assert torch.equal(p.to_local(), ref.chunk(4, 0)[rank])
+        assert torch.equal(actor.model.rotary_emb.inv_freq, old.model.rotary_emb.inv_freq)
+    finally:
+        torch.distributed.destroy_process_group()
+
+
+def test_r1_meta_rank0_real_four_rank_gloo(tmp_path):
+    hf = student.tiny_qwen('qwen2', vocab_size=260).bfloat16()
+    hf.save_pretrained(tmp_path, max_shard_size='10KB')
+    torch.multiprocessing.spawn(_gloo_actor, args=(tmp_path,), nprocs=4)
+
+
+def test_frozen_load_serialized_before_rendezvous(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    import time
+    active = []
+    def load(rank):
+        def do_load():
+            active.append(rank)
+            time.sleep(.01)
+            assert active == [rank]
+            return active.pop()
+        return worker_entry._serialized_load(tmp_path, do_load)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        assert list(pool.map(load, range(4))) == list(range(4))
+
+
+def test_daily_lineage_reopens_both_arms_and_rejects_drift(tmp_path):
+    root, doc = document(tmp_path)
+    doc['runtime'].update(config(), daily_phase='train40', keep_checkpoint_steps=[40], save_checkpoints=True,
+                          sharded_early_eval=4, ram_gib=108, disk_gib=640)
+    publish_file(root/'run.json', rd.run_identity(doc))
+    publish_file(root/'frozen.json', doc)
+    doc = read_json(root/'frozen.json')
+    cfg = doc['runtime']
+    with leases.try_lock(root/'supervisor.lock') as lock:
+        queue = supervisor.Supervisor(doc, CARDS, Observer(), lock)
+        assert max(queue.ram.values()) <= 108 and not queue.early_shards
+    evaluation = dict(doc, runtime=rd.daily_config(cfg, 'eval4'))
+    extended = dict(doc, runtime=rd.daily_config(cfg, 'train100'))
+    with pytest.raises(ValueError, match='gen-40'):
+        rd.check_resume(root, evaluation)
+    for arm in rd.ARMS:
+        folder = root/arm/'checkpoints'
+        publish_file(folder/'latest.json', {'generation': 40})
+        publish_file(folder/'gen-40/COMMITTED', {})
+        rd.receipt(root, arm, [folder/'latest.json'])
+        file = root/'exports'/(arm+'@40')/'manifest.json'
+        publish_file(file, dict(identity=dict(arm=arm, step=40), tensors=[]))
+        rd.receipt(root, arm+'@40', [file])
+    rd.check_resume(root, evaluation)
+    with pytest.raises(ValueError, match='@4 evidence'):
+        rd.check_resume(root, extended)
+    for arm in rd.ARMS:
+        for task in rd.early_shards(4, arm):
+            rd.receipt(root, task, [root/'run.json'])
+    rd.receipt(root, 'dynamic', [root/'run.json'])
+    for change in (dict(lr=1.), dict(dynamic_align_rho=.9), dict(student_key='qwen4'), dict(export_steps=[100])):
+        with pytest.raises(ValueError):
+            rd.check_resume(root, dict(extended, runtime=extended['runtime'] | change))
+    rd.check_resume(root, extended, dry_run=True)
+    assert read_json(root/'frozen.json') == evaluation
+    rd.check_resume(root, extended)
+    assert rd.run_identity(doc) == rd.run_identity(extended)
+    assert all(not rd.verified(root, key) for key in (*rd.ARMS, 'dynamic'))
+    assert all(rd.verified(root, arm+'@40') for arm in rd.ARMS)
+    with pytest.raises(ValueError):
+        rd.check_resume(root, evaluation)
+
+
+def test_daily_adamw_and_cosine_continue_40_to_100(tmp_path, monkeypatch):
+    """Real workers.train, checkpoint rotation, AdamW and controller; deterministic synthetic gradient."""
+    from itertools import count
+    from w2s.latent_opd import checkpoint as cp
+    monkeypatch.setattr(workers, 'time', SimpleNamespace(monotonic=count().__next__))
+    root, _ = document(tmp_path)
+    p = replace(P, dynamic_ot_steps=(0, 50, 100))
+    order = [dict(id=str(i), text='q') for i in range(100*p.prompts)]
+    publish_file(root/'inputs/order0.json', order)
+    publish_file(root/'inputs/split.json', {'split_id': 'same'})
+    rows = [dict(id='a', token_ids=[1])]
+    plan = torch.ones(1, 1, dtype=torch.float64)
+    publish_file(root/'cal4.json', rows)
+    publish_file(root/'plan4.json', dict(plan=plan.tolist(), student_key='r1_7', calibration_id=calibration_id(rows, 'r1_7')))
+    publish_file(root/'scale4.json', dict(workers._scale_contract(rows, plan, 'r1_7', 'fixed'), lambda_1to1=.2))
+    for k in ('plan4', 'scale4'):
+        rd.receipt(root, k, [root/(k+'.json')])
+    monkeypatch.setattr(pe, 'publish', lambda *args, **kwargs: None)
+    monkeypatch.setattr(pe, 'retire_transient', lambda *args: None)
+    monkeypatch.setattr(workers, 'validate_outputs', lambda *args: None)
+    monkeypatch.setattr(workers, '_batches', lambda *args: ())
+    monkeypatch.setattr(workers, '_export', lambda *args: None)
+    def audit(root, models, arm, step, *args):
+        for kind in ('fixed_cal', 'on_policy'):
+            publish_file(root/arm/'audit'/f'{kind}-{step}.json', {})
+    monkeypatch.setattr(workers, '_audit', audit)
+    seen = []
+    def step(actor, *args, step, steps, schedule_horizon, **kw):
+        opt, ctrl = args[-2:]
+        z = fs._cosine_m2(step, steps, schedule_horizon)
+        weight = next(actor.parameters())
+        if step == 41:
+            state = opt.state[weight]
+            assert state['step'].item() == 40 and ctrl.alpha == .04
+            assert torch.equal(state['exp_avg'], saved['exp_avg'])
+            assert torch.equal(state['exp_avg_sq'], saved['exp_avg_sq'])
+            assert torch.equal(weight, saved['weight'])
+        weight.grad = torch.full_like(weight, z)
+        opt.step()
+        ctrl.alpha = step/1000
+        seen.append(z)
+        return dict(global_tokens=1, m3_shadow_z_next=z)
+    monkeypatch.setattr(fs, 'train_step', step)
+    def sample(snapshot, version, wanted, group):
+        assert int(wanted[0]['id']) == version.step*p.prompts
+        return []
+    folder = root/'L0/checkpoints'
+    for stop in (40, 100):
+        models = workers.Models(torch.nn.Linear(2, 1, bias=False), None, None, None, None, None)
+        workers.train(root, 'L0', models, sample, steps=stop, protocol=p, code_sha='same', model_id=config()['model_revisions'],
+                      scratch=root/'scratch', save_every=20, daily=True, keep_checkpoint_steps=(40,),
+                      export_steps=(40,) if stop == 40 else (40, 100), dynamic_align_schedule='cosine_m2',
+                      dynamic_align_rho=.7, dynamic_align_probe_q=2, student_key='r1_7', selection='fixed', schedule_horizon=100)
+        pointer = read_json(folder/'latest.json')
+        assert pointer['generation'] == stop
+        if stop == 40:
+            saved = cp.read_rank(folder, pointer['run'])['params']['weight']
+    assert (folder/'gen-40/COMMITTED').is_file() and (folder/'gen-100/COMMITTED').is_file()
+    assert seen == [fs._cosine_m2(i, 100) for i in range(1, 101)]

@@ -87,7 +87,8 @@ def _prepare(root, cfg, protocol):
         if max(len(p.ids) for p in prompts) > protocol.prompt_cap:
             raise ValueError('overlength input: revise offline manifest without truncating')
     steps = cfg.get('train_steps', 300) if rd.paired_run(cfg) else 300
-    rd.prepare(root, cfg, protocol=protocol, validate=validate, steps=steps)
+    # Sample once at the full horizon. random.sample need not be prefix invariant.
+    rd.prepare(root, cfg, protocol=protocol, validate=validate, steps=100 if 'daily_phase' in cfg else steps)
 
 
 def _wait(path, job):
@@ -235,6 +236,23 @@ def _rollout(job, cfg, snapshot, version, wanted, group, *, telemetry=None):
     return all_rows
 
 
+def _serialized_load(attempt, load):
+    # The supervisor needs each reference loaded BEFORE rendezvous to hand off the next GPU.
+    # A pre-PG dist.barrier here would deadlock. The attempt-local lock also covers teardown.
+    import gc
+    from .leases import try_lock
+    path = Path(attempt)/'host-load.lock'
+    while (handle := try_lock(path)) is None:
+        if (path.parent/'abort').exists():
+            raise RuntimeError('aborted model load')
+        time.sleep(.1)
+    with handle:
+        try:
+            return load()
+        finally:
+            gc.collect()
+
+
 def _training(job, root, cfg, protocol):
     import torch
     from transformers import AutoModelForCausalLM
@@ -246,14 +264,23 @@ def _training(job, root, cfg, protocol):
         raise ValueError('single_gpu_4b requires single-rank execution')
     torch.cuda.set_device(0)
 
+    student_name = student_key(cfg)
+    low_ram = student_name == 'r1_7' and group.world > 1
+
     def load(key, trainable=False):
+        if low_ram:
+            def frozen():
+                obj = AutoModelForCausalLM.from_pretrained(cfg['models'][key], local_files_only=True,
+                    trust_remote_code=False, torch_dtype=torch.bfloat16, low_cpu_mem_usage=True,
+                    attn_implementation='sdpa')
+                return obj.eval().requires_grad_(False).to('cuda:0')
+            return _serialized_load(job['attempt'], frozen)
         obj = AutoModelForCausalLM.from_pretrained(cfg['models'][key], local_files_only=True,
                   trust_remote_code=False, torch_dtype=torch.float32 if trainable else torch.bfloat16,
                   attn_implementation='sdpa')
         obj.train(trainable).requires_grad_(trainable)
         return obj if trainable else obj.to('cuda:0')
 
-    student_name = student_key(cfg)
     reference = fs.wrap_model(load(student_name))
     _loaded(job)  # Frozen weights are real and independent of rendezvous.
     mesh = None
@@ -264,6 +291,8 @@ def _training(job, root, cfg, protocol):
     try:
         if task == 'plan4':
             actor = reference
+        elif low_ram:
+            actor = fs.load_sharded_actor(cfg['models'][student_name], mesh, group)
         elif single_gpu:
             hf = load(student_name, True)
             hf.gradient_checkpointing_enable(gradient_checkpointing_kwargs={'use_reentrant': False})
@@ -289,6 +318,8 @@ def _training(job, root, cfg, protocol):
                 exports = rd.paired_exports(cfg) if paired else cfg.get('export_steps')
                 arm_options.update(selection=cfg.get('selection', 'jsd'),
                                    export_steps=None if exports is None else tuple(exports))
+            if 'daily_phase' in cfg:
+                arm_options.update(daily=True, keep_checkpoint_steps=(40,))
             if task == 'L0':
                 arm_options.update(
                     competence_gate=cfg.get('competence_gate', 'none'),

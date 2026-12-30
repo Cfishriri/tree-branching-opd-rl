@@ -330,3 +330,142 @@ def test_pinned_model_snapshot_validation(tmp_path, monkeypatch):
     info.sha = 'other'
     with pytest.raises(ValueError, match='unpinned'):
         v.model_path(args, key)
+
+
+def _graded_shards(root, lose):
+    from dataclasses import asdict
+    from w2s.latent_opd import eval_runner as ev
+    for arm in rd.ARMS:
+        for task in rd.early_shards(4, arm):
+            m = rd.eval_manifest(root, task, v.Protocol())
+            folder = root/'evaluation'/task
+            ev.mark_exported(folder, m)
+            for block in m.blocks:
+                outputs = [dict(**asdict(r), token_ids=[42], seconds=.2, finish_reason='stop') for r in block.requests]
+                grades = [dict(**asdict(r), correct=not lose or arm == 'D0', truncated=False, format_error=False)
+                          for r in block.requests]
+                ev.write_block(folder, m, block, 'generated', outputs)
+                ev.write_block(folder, m, block, 'graded', grades)
+            assert rd.finish_eval(root, task, v.Protocol())
+
+
+@pytest.mark.parametrize('lose,override,expected', [(False, None, 'train100'), (True, None, 'eval8'),
+                                                   (True, 'continue_100', 'train100'), (False, 'stop', None)])
+def test_daily24_queue(tmp_path, monkeypatch, lose, override, expected):
+    a = options(tmp_path, '--mode', 'daily24', '--hf-endpoint', 'https://hf-mirror.com')
+    assert a.auto_action == 'none' and a.hourly_usd*a.usd_cny*24 == pytest.approx(320)
+    if override:
+        (tmp_path/'STAGE4_OVERRIDE.txt').write_text(override)
+    seen, backups = [], []
+    cards = ['GPU-'+str(uuid4()) for _ in range(4)]
+    monkeypatch.setattr(v, 'vast_request', lambda *a: pytest.fail('Vast action'))
+    monkeypatch.setenv('HF_TOKEN', uuid4().hex)
+    monkeypatch.setattr(v, 'upload', lambda arg: backups.append(read_json(arg.receipt)) or True)
+    def execute(job, cmd, release):
+        doc = read_json(job.launch)
+        root, cfg = job.root, doc['runtime']
+        phase = cfg.get('daily_phase', 'cap')
+        seen.append(phase)
+        if job.resume:
+            rd.check_resume(root, doc)
+        else:
+            publish_file(root/'frozen.json', doc)
+            publish_file(root/'run.json', rd.run_identity(doc))
+        assert cfg['ram_gib'] == 108
+        if phase == 'cap':
+            assert cfg['train_steps'] == 3 and cfg['export_steps'] == [] and not cfg['save_checkpoints']
+            for arm in rd.ARMS:
+                for i in range(1, 4):
+                    publish_file(root/arm/'steps'/f'{i}.json', dict(step=i, wall_s=99, host_peak_bytes=100*v.GIB))
+        elif phase == 'train40':
+            assert cfg['keep_checkpoint_steps'] == [40] and cfg['save_checkpoints']
+            publish_file(root/'inputs/ids.json', {k: list(map(str, range(n))) for k, n in v.assets.PANEL_SIZES.items()})
+            for arm in rd.ARMS:
+                folder = root/arm/'checkpoints'
+                publish_file(folder/'latest.json', {'generation': 40})
+                publish_file(folder/'gen-40/COMMITTED', {})
+                rd.receipt(root, arm, [folder/'latest.json'])
+                rd.receipt(root, arm+'@40', [folder/'gen-40/COMMITTED'])
+        elif phase in ('eval4', 'eval8'):
+            _graded_shards(root, lose)
+        else:
+            assert cfg['export_steps'] == [40, 100] and cfg['train_steps'] == cfg['schedule_horizon'] == 100
+        return 0
+    def fake_run(cmd, **kwargs):
+        if '--dry-run' in cmd:
+            assert launch.control(cmd[cmd.index('launch'):])['status'] == 'DRY_RUN'
+        else:
+            assert '--require-vllm' in cmd
+    def prepare(args, receipt):
+        env = v.child_env()
+        assert env['HF_ENDPOINT'] == 'https://hf-mirror.com' and 'HF_TOKEN' not in env
+        assert 'HF_ENDPOINT' not in v.child_env(upload=True)
+        receipt['gpu_peaks'] = {str(i): dict(samples=7, peak_mib=74000) for i in range(4)}
+        doc = v.manifest(a, cards, 'a'*40, dict.fromkeys(a.revisions, 'model'), {'data': 'pinned'})
+        return v.daily_queue(args, receipt, tmp_path, doc)
+    monkeypatch.setattr(v, 'work', prepare)
+    monkeypatch.setattr(v, 'run_queue', execute)
+    monkeypatch.setattr(subprocess, 'run', fake_run)
+    assert v.run(a) == 0
+    assert seen == ['cap', 'train40', 'eval4']+([expected] if expected else [])
+    verdict = read_json(a.control/'stages/stage3_at4_verdict.json')
+    assert verdict['correct_delta_pp'] == (-100 if lose else 0) and verdict['total_per_arm'] == 240
+    assert len(backups) == 5 and backups[-1]['exit_code'] == 0
+    if expected == 'eval8':
+        assert read_json(a.control/'stages/stage4_result.json')['total_per_arm'] == 480
+
+
+@pytest.mark.parametrize('correct,trunc,action', [(-3, 0, 'stop'), (0, 3, 'stop'), (.1, 5, 'continue_100'),
+                                                  (-2.99, 2.99, 'continue_100')])
+def test_daily_thresholds(tmp_path, correct, trunc, action):
+    a = options(tmp_path, '--mode', 'daily24', '--fallback-action', 'stop')
+    assert v.stage4_action(a, dict(correct_delta_pp=correct, truncated_delta_pp=trunc)) == action
+
+
+def test_daily_capacity_limits(tmp_path):
+    peaks = {str(i): dict(samples=2, peak_mib=78*1024) for i in range(4)}
+    for arm in rd.ARMS:
+        for i in range(1, 4):
+            publish_file(tmp_path/arm/'steps'/f'{i}.json', dict(step=i, wall_s=10, host_peak_bytes=116*v.GIB))
+    assert v.capacity_check(tmp_path, peaks)['passed']
+    peaks['3']['peak_mib'] += 1
+    assert not v.capacity_check(tmp_path, peaks)['passed']
+    peaks['3']['peak_mib'] -= 1
+    publish_file(tmp_path/'D0/steps/3.json', dict(step=3, wall_s=10, host_peak_bytes=116*v.GIB+1))
+    assert not v.capacity_check(tmp_path, peaks)['passed']
+
+
+@pytest.mark.parametrize('dry,code', [(True, 0), (False, 137), (False, 0)])
+def test_daily_dry_or_failed_probe_never_trains(tmp_path, monkeypatch, dry, code):
+    a = options(tmp_path, '--mode', 'daily24', '--no-upload', *(['--dry-run'] if dry else []))
+    calls = []
+    def launch_job(job, release, doc, *, validate_only=False):
+        calls.append((job.mode, validate_only))
+        if not validate_only and not code:
+            for arm in rd.ARMS:
+                for i in range(1, 4):
+                    publish_file(job.root/arm/'steps'/f'{i}.json', dict(step=i, wall_s=1, host_peak_bytes=1))
+        return 0 if validate_only else code
+    monkeypatch.setattr(v, 'launch_checked', launch_job)
+    doc = v.manifest(a, [], 'a'*40, {}, {})
+    receipt = dict(gpu_peaks={str(i): dict(samples=1, peak_mib=79*1024) for i in range(4)})
+    result = v.daily_queue(a, receipt, tmp_path, doc)
+    assert result == (0 if dry else code or 1)
+    assert calls == [('daily24', True), ('step1', True)]+([] if dry else [('step1', False)])
+    if not dry:
+        assert not read_json(a.control/'stages/stage1_capacity.json')['passed']
+
+
+def test_daily_delta_and_complete_final_archive(tmp_path):
+    a = options(tmp_path, '--mode', 'daily24')
+    a.tmp.mkdir(parents=True)
+    older = a.root/'L0/steps/2.json'
+    publish_file(older, {'step': 2})
+    os.utime(older, (1, 1))
+    publish_file(a.root/'L0/steps/3.json', {'step': 3})
+    publish_file(a.receipt, dict(in_progress=True, delta_stage='stage2_train40', since_ns=20*10**9))
+    with tarfile.open(v.archive(a)['stage2_train40.tar.gz']) as tar:
+        assert tar.getnames() == ['L0/steps/3.json']
+    publish_file(a.receipt, dict(exit_code=0))
+    with tarfile.open(v.archive(a)['evidence.tar.gz']) as tar:
+        assert set(tar.getnames()) == {'L0/steps/2.json', 'L0/steps/3.json'}

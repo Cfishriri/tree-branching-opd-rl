@@ -227,9 +227,13 @@ def _audit(root, models, arm, step, fixed, online, plan, protocol, group):
 def _save(root, arm, models, optimizer, controller, progress, group, keep_checkpoint_steps=()):
     path = root/arm/'checkpoints'
     run = progress.arm_id
-    cp.write_rank(path, run, progress.step, models.actor, optimizer, controller, progress,
-                  rank=group.rank, world=group.world)
-    group.sync()
+    # On four ranks parallel CPU copies of weights + both moments would consume ~85 GiB.
+    serial = group.world > 1 and models.actor.config.model_type == 'qwen2'
+    for writer in range(group.world if serial else 1):
+        if not serial or writer == group.rank:
+            cp.write_rank(path, run, progress.step, models.actor, optimizer, controller, progress,
+                          rank=group.rank, world=group.world)
+        group.sync()
     if not group.rank:
         previous = cp.commit(path, run, progress.step, world=group.world,
                              rotatable=progress.step not in keep_checkpoint_steps)
@@ -300,7 +304,7 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
           dynamic_align_schedule=None, dynamic_align_band_telemetry=False,
           export_steps=None, keep_checkpoint_steps=(), competence_gate='none',
           gate_cal_path='gate_cal.json', gate_dose_budget=100., student_key='qwen4', schedule_horizon=None,
-          overlap_telemetry=False, rollout_metrics=None):
+          overlap_telemetry=False, rollout_metrics=None, daily=False):
     """All ranks participate in exports and audits; rollout returns this arm's global ordered rows."""
     if arm not in ARMS or not verified(root, 'plan4'):
         raise ValueError('unknown arm or missing frozen plan')
@@ -349,7 +353,11 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
                 raise ValueError('foreign calibration scale or selection')
         scale = scale_doc['lambda_1to1']
     # The V5 dose horizon is fixed independently of the stopping/export milestones.
-    identity = [science, arm, PAIR_SEEDS[0], None if dose_gate else steps, plan_doc['plan'], scale, order]
+    lineage_steps = 100 if daily else steps
+    if daily and (student_key != 'r1_7' or steps not in (40, 100) or len(order) != 100*protocol.prompts
+                  or not save_checkpoints or 40 not in keep_checkpoint_steps):
+        raise ValueError('incomplete daily training lineage')
+    identity = [science, arm, PAIR_SEEDS[0], None if dose_gate else lineage_steps, plan_doc['plan'], scale, order]
     if student_key != 'qwen4':
         if student_key not in model_id or 'qwen4' in model_id:
             raise ValueError('student_key does not match model revisions')
@@ -384,8 +392,8 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
     if selection != 'jsd':
         identity.append(dict(selection=selection))
     if not dose_gate and (dynamic_align_schedule is not None or export_steps is not None):
-        identity.append(dict(schedule_mode=dynamic_align_schedule, steps=steps, base_rho=dynamic_align_rho,
-                             export_steps=exports if export_steps is not None else None))
+        identity.append(dict(schedule_mode=dynamic_align_schedule, steps=lineage_steps, base_rho=dynamic_align_rho,
+                             export_steps=(40, 100) if daily else exports if export_steps is not None else None))
     arm_id = fingerprint('train', identity)
     path = root/arm/'checkpoints'
     device = next(models.actor.parameters()).device
@@ -404,8 +412,14 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
         progress = replace(progress, dose_consumed=0.)
     if (path/'latest.json').is_file():
         state = cp.read_rank(path, arm_id, rank=group.rank, world=group.world)
-        progress = cp.restore(state, models.actor, opt, controller, science_id=science, arm_id=arm_id)
-        del state
+        # Hash/validate in parallel, but fault in only one mapped AdamW shard at a time.
+        serial = group.world > 1 and student_key == 'r1_7'
+        for reader in range(group.world if serial else 1):
+            if not serial or reader == group.rank:
+                progress = cp.restore(state, models.actor, opt, controller, science_id=science, arm_id=arm_id)
+                del state
+            if serial:
+                group.sync()
         if dose_gate and (progress.dose_consumed is None or not 0 <= progress.dose_consumed <= progress.step
                       or progress.step > steps):
             raise ValueError('invalid V5 checkpoint clock or stopping step')
@@ -414,6 +428,8 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
     def version(step):
         return pe.Version(arm, PAIR_SEEDS[0], step, arm_id)
 
+    if daily and steps == 100 and not 40 <= progress.step <= 100:
+        raise ValueError('daily continuation requires gen-40 or later')
     if progress.step in exports and not verified(root, f'{arm}@{progress.step}'):
         _export(root, arm, models.actor, version(progress.step), group, opt if cpu_adamw else None)
     committed = progress.step

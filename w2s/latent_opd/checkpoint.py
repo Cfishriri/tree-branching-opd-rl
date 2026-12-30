@@ -149,7 +149,8 @@ def _read_shards(path, manifest, *, rank=0, world=1, verify_only=False):
         if (receipt != read_json(path/f'rank-{i}.json') or file.stat().st_size != receipt['bytes']
                 or digest(file) != receipt['sha256']):
             raise ValueError('checkpoint shard hash/size mismatch')
-        shard = torch.load(file, map_location='cpu', weights_only=True, mmap=(verify_only and os.name == 'posix'))
+        mapped = os.name == 'posix' and (verify_only or old == world > 1)
+        shard = torch.load(file, map_location='cpu', weights_only=True, mmap=mapped)
         try:
             if i == 0:
                 shared = shard['shared']
@@ -176,8 +177,11 @@ def _read_shards(path, manifest, *, rank=0, world=1, verify_only=False):
                         raise ValueError('invalid shard shape or dtype')
                     if verify_only:
                         continue
-                    if old == 1 and world == 1 and lo == a and hi == b:
-                        dst[key] = part
+                    if old == world:
+                        # Keep just this rank's original mapped tensors. Never allocate a second
+                        # AdamW shard or deserialize other ranks' payloads on Linux.
+                        if i == rank:
+                            dst[key] = part
                         continue
                     if not i:
                         dst[key] = part.new_empty((hi-lo, *shape[1:]))

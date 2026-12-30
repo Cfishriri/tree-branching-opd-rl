@@ -81,7 +81,7 @@ def checked_stream(cfg, source):
         raise ValueError(f'missing source: {sorted(expected)}')
 
 
-def stream_model(model, *, dtype=torch.bfloat16):
+def stream_model(model, *, dtype=torch.bfloat16, writer=True):
     """All ranks iterate identical FQNs; full_tensor materializes just one parameter."""
     if (model.lm_head.weight is model.model.embed_tokens.weight) != model.config.tie_word_embeddings:
         raise ValueError('broken head alias')
@@ -90,7 +90,8 @@ def stream_model(model, *, dtype=torch.bfloat16):
         value = p.detach()
         if hasattr(value, 'full_tensor'):
             value = value.full_tensor()
-        yield key, value.to(device='cpu', dtype=dtype, copy=True).contiguous()
+        if writer:
+            yield key, value.to(device='cpu', dtype=dtype, copy=True).contiguous()
         del value
 
 
@@ -103,11 +104,11 @@ def publish(path, model, identity, *, dtype=torch.bfloat16, writer=True):
             raise ValueError('invalid snapshot path')
         stage.mkdir(parents=True, exist_ok=False)
     records = []
-    for key, tensor in stream_model(model, dtype=dtype):
-        if writer:
-            file = stage/f'{len(records)}.pt'
-            atomic(file, tensor, tensor=True)
-            records.append(dict(key=key, shape=list(tensor.shape), dtype=str(tensor.dtype), sha256=digest(file)))
+    for key, tensor in stream_model(model, dtype=dtype, writer=writer):
+        file = stage/f'{len(records)}.pt'
+        atomic(file, tensor, tensor=True)
+        records.append(dict(key=key, shape=list(tensor.shape), dtype=str(tensor.dtype), sha256=digest(file)))
+        del tensor
     if writer:
         atomic(stage/'manifest.json', dict(identity=asdict(identity), aliases=aliases(model.config), tensors=records))
         atomic(stage/'COMMITTED', dict(sha256=digest(stage/'manifest.json')))

@@ -30,10 +30,21 @@ def paired_run(cfg):
             or 'eval_panels' in cfg or 'eval_repeats' in cfg)
 
 
+def daily_config(cfg, phase):
+    """Only the work list changes; data order, optimizer and cosine lineage stay fixed."""
+    if phase not in ('train40', 'eval4', 'eval8', 'train100'):
+        raise ValueError('invalid daily phase')
+    extend = phase == 'train100'
+    return dict(cfg, daily_phase=phase, train_steps=100 if extend else 40,
+                export_steps=[40, 100] if extend else [40], eval_repeats=8 if phase == 'eval8' else 4)
+
+
 def run_identity(doc):
     # Four-route blocks are immutable. Extending 4 -> 8 changes the work list, not model lineage.
     cfg = doc.get('runtime', {})
-    if cfg.get('eval_repeats') == 8:
+    if 'daily_phase' in cfg:
+        doc = dict(doc, runtime=daily_config(cfg, 'train40'))
+    elif cfg.get('eval_repeats') == 8:
         doc = dict(doc, runtime=dict(cfg, eval_repeats=4))
     return dict(run_id=doc['run_id'], manifest_id=fingerprint('launch-v1', doc))
 
@@ -44,7 +55,23 @@ def check_resume(root, doc, *, dry_run=False):
         raise ValueError('foreign resume')
     if previous != doc:
         cfg = previous['runtime']
-        if cfg.get('eval_repeats') != 4 or dict(previous, runtime=dict(cfg, eval_repeats=8)) != doc:
+        phase = doc['runtime'].get('daily_phase')
+        if 'daily_phase' in cfg:
+            validate_runtime(cfg)
+            validate_runtime(doc['runtime'])
+            transitions = {'train40': ('eval4',), 'eval4': ('eval8', 'train100')}
+            if (phase not in transitions.get(cfg['daily_phase'], ())
+                    or dict(previous, runtime=daily_config(cfg, phase)) != doc):
+                raise ValueError('foreign resume')
+            for arm in ARMS:
+                folder = root/arm/'checkpoints'
+                if (not verified(root, arm) or not verified(root, arm+'@40')
+                        or read_json(folder/'latest.json')['generation'] != 40
+                        or not (folder/'gen-40/COMMITTED').is_file()):
+                    raise ValueError('missing paired gen-40')
+                if phase != 'eval4' and not all(verified(root, task) for task in early_shards(4, arm)):
+                    raise ValueError('missing daily @4 evidence')
+        elif cfg.get('eval_repeats') != 4 or dict(previous, runtime=dict(cfg, eval_repeats=8)) != doc:
             raise ValueError('foreign resume')
         if not dry_run:  # caller holds supervisor.lock
             publish_file(root/'frozen.json', doc)
@@ -89,6 +116,13 @@ def validate_runtime(cfg):
     rollout_limits(cfg)
     if type(cfg.get('overlap_telemetry', False)) is not bool:
         raise ValueError('invalid overlap_telemetry')
+    if 'daily_phase' in cfg:
+        if (key != 'r1_7' or cfg != daily_config(cfg, cfg['daily_phase'])
+                or cfg.get('train_gpus') != 4 or cfg.get('save_checkpoints') is not True
+                or cfg.get('keep_checkpoint_steps') != [40] or cfg.get('schedule_horizon') != 100
+                or cfg.get('dynamic_align_schedule') != 'cosine_m2' or cfg.get('competence_gate', 'none') != 'none'
+                or early_shard_count(cfg) != 4 or cfg.get('eval_panels') != ['aime24', 'aime25']):
+            raise ValueError('invalid daily lineage')
     if key == 'r1_7' and cfg.get('single_gpu_4b'):
         raise ValueError('single_gpu_4b is not an r1_7 strategy')
     if paired_run(cfg):
@@ -149,6 +183,10 @@ def receipt(root, key, paths):
     if not files:
         raise ValueError('no evidence for task')
     info = dict(task=key, identity=read_json(root/'run.json'), files=files)
+    if key in (*ARMS, 'dynamic'):
+        cfg = _frozen_runtime(root)
+        if 'daily_phase' in cfg:
+            info['train_steps'] = cfg['train_steps']
     if '.early' in key:
         repeats = _frozen_runtime(root).get('eval_repeats')
         if repeats in (4, 8):
@@ -161,6 +199,8 @@ def verified(root, key):
     if not path.is_file():
         return False
     info = read_json(path)
+    if 'train_steps' in info and info['train_steps'] != _frozen_runtime(root).get('train_steps'):
+        return False  # @40 arms and dynamic reports do not certify @100
     if 'eval_repeats' in info and info['eval_repeats'] != _frozen_runtime(root).get('eval_repeats'):
         return False  # generation is reusable, but @4 completion does not certify @8
     if (info['task'] != key or info['identity'] != read_json(root/'run.json') or not info['files']
