@@ -8,7 +8,8 @@ import random
 
 from . import assets, eval_runner as ev
 from .eval_runner import publish_file, read_json
-from .spec import PAIR_SEEDS, Protocol, calibration_id, fingerprint, student_key
+from .spec import (PAIR_SEEDS, SINGLE_L0_MODES, Protocol, calibration_id, check_pure_weights,
+                   fingerprint, student_key)
 
 
 ARMS = ('D0', 'L0')
@@ -32,6 +33,10 @@ def paired_run(cfg):
 
 def warm_only(cfg):
     return cfg.get('mode') == 'warm_l0_only'
+
+
+def single_l0(cfg):
+    return cfg.get('mode') in SINGLE_L0_MODES
 
 
 def warm_inputs(cfg, protocol, root=None):
@@ -155,19 +160,28 @@ def validate_runtime(cfg):
     rollout_limits(cfg)
     if type(cfg.get('overlap_telemetry', False)) is not bool:
         raise ValueError('invalid overlap_telemetry')
-    if warm_only(cfg):
+    pure = cfg.get('mode') == 'pure_latent_kl'
+    if pure:
+        check_pure_weights(cfg.get('pure_latent_lambda'), cfg.get('pure_latent_kl_alpha'))
+        if (cfg.get('checkpoint_every') != cfg.get('train_steps') or cfg.get('keep_checkpoint_steps')
+                or 'relation_stop_step' in cfg or 'band_rho' in cfg):
+            raise ValueError('invalid pure_latent_kl checkpoint or schedule')
+    elif 'pure_latent_lambda' in cfg or 'pure_latent_kl_alpha' in cfg:
+        raise ValueError('pure weights require pure_latent_kl mode')
+    if single_l0(cfg):
         stop, rho = cfg.get('relation_stop_step'), cfg.get('band_rho', (1., 1.2, 1.2))
         exports = paired_exports(cfg)
         source = cfg.get('source_run_id', '')
         if (key != 'r1_7' or 'daily_phase' in cfg or cfg.get('train_gpus') != 4
-                or type(stop) is not int or not 1 <= stop <= cfg['train_steps'] <= 100
+                or not 1 <= cfg['train_steps'] <= 100
+                or (not pure and (type(stop) is not int or not 1 <= stop <= cfg['train_steps']))
                 or not exports or exports[-1] != cfg['train_steps'] or not cfg.get('save_checkpoints')
                 or cfg.get('competence_gate', 'none') != 'none' or cfg.get('dynamic_align_rho') is not None
                 or cfg.get('dynamic_align_band_telemetry') or cfg.get('selection') != 'fixed'
                 or not isinstance(rho, (list, tuple)) or len(rho) != 3
                 or any(type(r) not in (int, float) or not math.isfinite(r) or r < 0 for r in rho) or rho[0] > 1.
                 or not source or source in ('.', '..') or Path(source).name != source):
-            raise ValueError('invalid warm_l0_only configuration')
+            raise ValueError('invalid single L0 configuration')
     elif 'relation_stop_step' in cfg or 'band_rho' in cfg:
         raise ValueError('warm parameters require warm_l0_only mode')
     if 'daily_phase' in cfg:

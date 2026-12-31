@@ -7,7 +7,7 @@ import re
 
 from .eval_runner import publish_file
 from .leases import try_lock
-from .runtime_data import check_resume, paired_run, run_identity, validate_runtime, warm_only
+from .runtime_data import check_resume, paired_run, run_identity, validate_runtime, single_l0
 from .spec import Protocol, student_key
 
 
@@ -50,11 +50,15 @@ def control(argv=None):
         cfg = doc.get('runtime', {})
         validate_runtime(cfg)
         result['student_key'] = student_key(cfg)
-        if warm_only(cfg):
+        if single_l0(cfg):
             from .scheduler import warm_tasks
             result.update(mode=cfg['mode'], tasks=[t.key for t in warm_tasks(cfg)],
-                          train_steps=cfg['train_steps'], relation_stop_step=cfg['relation_stop_step'],
-                          export_steps=cfg['export_steps'], skip_eval=True)
+                          train_steps=cfg['train_steps'], export_steps=cfg['export_steps'], skip_eval=True)
+            if cfg['mode'] == 'pure_latent_kl':
+                result.update(pure_latent_lambda=cfg['pure_latent_lambda'],
+                              pure_latent_kl_alpha=cfg['pure_latent_kl_alpha'])
+            else:
+                result.update(relation_stop_step=cfg['relation_stop_step'])
         if paired_run(cfg):
             if cfg.get('train_gpus', 0) > len(devices):
                 raise ValueError('train_gpus exceeds authorized devices')

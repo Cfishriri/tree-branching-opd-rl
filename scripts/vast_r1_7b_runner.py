@@ -30,9 +30,9 @@ if __name__ == '__main__':
 
 from w2s.latent_opd import assets, preflight, runtime_data as rd
 from w2s.latent_opd.eval_runner import publish_file, read_json
-from w2s.latent_opd.spec import MODELS, Protocol
+from w2s.latent_opd.spec import MODELS, SINGLE_L0_MODES, Protocol, check_pure_weights
 
-VERSION = 'w2s-latent-opd-r1_7b-r04'
+VERSION = 'w2s-latent-opd-r1_7b-r05'
 PINS = dict(r1_7='916b56a44061fd5cd7d6a8fb632557ed4f724f60',
             r1_15='530ca3e1ad39d440e182c2e4317aa40f012512fa', justrl='0637e4096c789c67f9eecbe8355e0bdeddede1c2')
 GIB = 2**30
@@ -40,15 +40,17 @@ GIB = 2**30
 
 def parse(argv=None):
     p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    p.add_argument('--mode', choices=['step1', 'paired40', 'daily24', 'warm_l0_only'], default='step1')
+    p.add_argument('--mode', choices=['step1', 'paired40', 'daily24', *SINGLE_L0_MODES], default='step1')
     p.add_argument('--work-root', type=Path, default=Path('/workspace/w2s_mvp'))
     p.add_argument('--run-id')
     p.add_argument('--source-run-id', help='reuse daily frozen order, plan and local models (default r1_day01)')
     p.add_argument('--warmup-steps', type=int)
+    p.add_argument('--pure-latent-lambda', type=float)
+    p.add_argument('--pure-latent-kl-alpha', type=float)
     p.add_argument('--total-steps', type=int)
     p.add_argument('--export-steps', type=int, nargs='+')
     p.add_argument('--band-rho', type=float, nargs=3, metavar=('SHALLOW', 'MIDDLE', 'DEEP'))
-    p.add_argument('--skip-eval', action='store_true', help='implicit in warm_l0_only')
+    p.add_argument('--skip-eval', action='store_true', help='implicit in single-arm modes')
     p.add_argument('--dry-run', action='store_true')
     p.add_argument('--resume', action='store_true')
     p.add_argument('--save-checkpoints', action='store_true')
@@ -71,21 +73,37 @@ def parse(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     a = p.parse_args(argv)
     daily = a.mode == 'daily24'
-    if a.mode == 'warm_l0_only':
+    pure = a.mode == 'pure_latent_kl'
+    if not pure and (a.pure_latent_lambda is not None or a.pure_latent_kl_alpha is not None):
+        p.error('pure loss weights require --mode pure_latent_kl')
+    if a.mode in SINGLE_L0_MODES:
         if a.auto_action not in (None, 'none') or a.upload_exports or a.instance_id or a.allow_destroy_on_fail:
-            p.error('warm_l0_only is local only: no power action, instance or upload')
+            p.error('single L0 is local only: no power action, instance or upload')
         a.auto_action, a.no_upload, a.save_checkpoints, a.skip_eval = 'none', True, True, True
-        a.warmup_steps = 10 if a.warmup_steps is None else a.warmup_steps
-        a.total_steps = 40 if a.total_steps is None else a.total_steps
+        if a.total_steps is None:
+            a.total_steps = 30 if pure else 40
         a.export_steps = a.export_steps or [a.total_steps]
-        a.band_rho = a.band_rho or [1., 1.2, 1.2]
-        if (not 1 <= a.warmup_steps <= a.total_steps <= 100 or max(a.export_steps) != a.total_steps
+        if (not 1 <= a.total_steps <= 100 or max(a.export_steps) != a.total_steps
                 or min(a.export_steps) < 1 or len(set(a.export_steps)) != len(a.export_steps)
-                or any(not math.isfinite(r) or r < 0 for r in a.band_rho) or a.band_rho[0] > 1.
                 or not re.fullmatch('[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}', a.source_run_id or 'r1_day01')):
-            p.error('invalid warm steps, source run or band ratios')
+            p.error('invalid steps or source run')
+        if pure:
+            if a.warmup_steps is not None or a.band_rho is not None:
+                p.error('pure_latent_kl does not use a warm schedule or band ratios')
+            a.pure_latent_lambda = 30. if a.pure_latent_lambda is None else a.pure_latent_lambda
+            a.pure_latent_kl_alpha = 1.5 if a.pure_latent_kl_alpha is None else a.pure_latent_kl_alpha
+            try:
+                check_pure_weights(a.pure_latent_lambda, a.pure_latent_kl_alpha)
+            except ValueError as exc:
+                p.error(str(exc))
+        else:
+            a.warmup_steps = 10 if a.warmup_steps is None else a.warmup_steps
+            a.band_rho = a.band_rho or [1., 1.2, 1.2]
+            if (not 1 <= a.warmup_steps <= a.total_steps or a.band_rho[0] > 1.
+                    or any(not math.isfinite(r) or r < 0 for r in a.band_rho)):
+                p.error('invalid warm steps or band ratios')
     elif any(x is not None for x in (a.source_run_id, a.warmup_steps, a.total_steps, a.export_steps, a.band_rho)) or a.skip_eval:
-        p.error('warm settings require --mode warm_l0_only')
+        p.error('single-arm settings require warm_l0_only or pure_latent_kl')
     if a.hf_endpoint and not re.fullmatch(r'https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?/?', a.hf_endpoint):
         p.error('expected HTTPS origin without userinfo, query or path')
     if daily and (a.resume or a.eval_repeats != 4):
@@ -269,12 +287,16 @@ def manifest(a, cards, sha, models, revisions):
                dynamic_align_band_telemetry=True, overlap_telemetry=True, rollout_kv_gib=6.5, rollout_max_num_seqs=32,
                eval_teachers=False, eval_panels=['aime24', 'aime25'], eval_repeats=a.eval_repeats,
                eval_block_order='panel_round_robin', sharded_early_eval=4)
-    if a.mode == 'warm_l0_only':
+    if a.mode in SINGLE_L0_MODES:
         cfg.update(mode=a.mode, source_run_id=a.source_run_id or 'r1_day01', train_steps=a.total_steps,
-                   relation_stop_step=a.warmup_steps, band_rho=a.band_rho, export_steps=a.export_steps,
+                   export_steps=a.export_steps,
                    checkpoint_every=a.total_steps, dynamic_align_rho=None, dynamic_align_schedule=None,
                    schedule_horizon=None, dynamic_align_band_telemetry=False, overlap_telemetry=False,
                    sharded_early_eval=False, disk_gib=202+16*len(a.export_steps))
+        if a.mode == 'pure_latent_kl':
+            cfg.update(pure_latent_lambda=a.pure_latent_lambda, pure_latent_kl_alpha=a.pure_latent_kl_alpha)
+        else:
+            cfg.update(relation_stop_step=a.warmup_steps, band_rho=a.band_rho)
     if a.mode == 'daily24':
         cfg.update(disk_gib=640, save_checkpoints=True, keep_checkpoint_steps=[40], early_eval_step=40)
         cfg = rd.daily_config(cfg, 'train40')
@@ -534,8 +556,10 @@ def warm_dry_run(a):
     elif a.root.exists():
         raise ValueError('warm run directory already exists')
     print(json.dumps(dict(status='DRY_RUN', mode=a.mode, tasks=[t.key for t in warm_tasks(cfg)],
-                          source_checked=checked, train_steps=a.total_steps, relation_stop_step=a.warmup_steps,
-                          export_steps=a.export_steps, band_rho=a.band_rho, skip_eval=True, run_started=False,
+                          source_checked=checked, train_steps=a.total_steps, export_steps=a.export_steps,
+                          **{k: cfg[k] for k in ('pure_latent_lambda', 'pure_latent_kl_alpha',
+                                                 'relation_stop_step', 'band_rho') if k in cfg},
+                          skip_eval=True, run_started=False,
                           cuda_initialized=False, nvml_queried=False, auto_action=a.auto_action)))
     return 0
 
@@ -546,7 +570,7 @@ def work(a, receipt):
     cards = [receipt['hardware']['cards'][i]['uuid'] for i in range(4)]
     release, sha = stage_release(a)
     receipt['code_sha'] = sha
-    if a.mode == 'warm_l0_only':
+    if a.mode in SINGLE_L0_MODES:
         doc = warm_manifest(a, cards, sha)
         if not a.resume and shutil.disk_usage(a.work_root).free < doc['runtime']['disk_gib']*GIB:
             raise ValueError('insufficient disk for warm checkpoint and exports')
@@ -829,7 +853,7 @@ def store(a, receipt, start):
 def finalize(a, instance, receipt, start):
     code = receipt['exit_code']
     try:
-        receipt['steps'] = step_stats(a.root, ('L0',)) if a.mode == 'warm_l0_only' else step_stats(a.root)
+        receipt['steps'] = step_stats(a.root, ('L0',)) if a.mode in SINGLE_L0_MODES else step_stats(a.root)
         if a.mode == 'step1' and not a.dry_run:
             receipt['projection'] = project(a, receipt['steps'], time.monotonic()-start)
     except Exception as exc:
@@ -914,7 +938,7 @@ def run(a):
 
 def main():
     a = parse()
-    if a.mode == 'warm_l0_only' and a.dry_run:
+    if a.mode in SINGLE_L0_MODES and a.dry_run:
         return warm_dry_run(a)
     import fcntl
     os.umask(0o077)

@@ -76,7 +76,7 @@ def _spaces(cfg):
 
 
 def _prepare(root, cfg, protocol):
-    if rd.warm_only(cfg):
+    if rd.single_l0(cfg):
         rd.warm_inputs(cfg, protocol, root)
         return
     from .grade import audit_gold_panels
@@ -321,7 +321,10 @@ def _training(job, root, cfg, protocol):
                 exports = rd.paired_exports(cfg) if paired else cfg.get('export_steps')
                 arm_options.update(selection=cfg.get('selection', 'jsd'),
                                    export_steps=None if exports is None else tuple(exports))
-            if rd.warm_only(cfg):
+            if cfg.get('mode') == 'pure_latent_kl':
+                arm_options.update(pure_latent_lambda=cfg['pure_latent_lambda'],
+                                   pure_latent_kl_alpha=cfg['pure_latent_kl_alpha'])
+            elif rd.warm_only(cfg):
                 arm_options.update(relation_stop_step=cfg['relation_stop_step'],
                                    band_rho=cfg.get('band_rho', (1., 1.2, 1.2)))
             if 'daily_phase' in cfg:
@@ -366,7 +369,7 @@ def main(path):
         rd.reports(root, protocol, evaluation=job['task']=='paired', dynamic=job['task']=='dynamic')
         return
     task = job['task']
-    if rd.warm_only(cfg) and task not in ('L0', 'rollout'):
+    if rd.single_l0(cfg) and task not in ('L0', 'rollout'):
         raise ValueError('unexpected warm task')
     title(job.get('owner', task), end_time=cfg.get('process_end_time'))
     admit(job)

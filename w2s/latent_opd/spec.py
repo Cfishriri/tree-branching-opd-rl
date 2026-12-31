@@ -39,6 +39,14 @@ MODELS = MappingProxyType({
 })
 
 
+SINGLE_L0_MODES = ('warm_l0_only', 'pure_latent_kl')
+
+
+def check_pure_weights(lam, alpha):
+    if any(type(v) not in (int, float) or not isfinite(v) or v <= 0 for v in (lam, alpha)):
+        raise ValueError('pure_latent_kl requires positive finite lambda and alpha')
+
+
 def student_key(cfg):
     key = cfg.get('student_key', 'qwen4')
     if key not in ('qwen4', 'r1_7'):

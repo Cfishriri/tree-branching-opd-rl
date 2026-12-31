@@ -11,8 +11,8 @@ from . import gate, overlap
 from .anchors import build_anchors, truncated_jsd
 from .controls import make_target, mismatch
 from .objective import (DirectTargets, chunked_log_probs, chunked_log_probs_with_entropy, direct_loss,
-                        freeze_direct, relation_loss, response_rows)
-from .spec import Protocol
+                        freeze_direct, low_var_kl, relation_loss, response_rows)
+from .spec import Protocol, check_pure_weights
 from .student import ControlledModel
 from .tokens import Prompt
 
@@ -213,10 +213,15 @@ def split_scored(batch, size):
         start = stop
 
 
-def replay(actor, batch, *, alpha, global_tokens, global_responses, world_size=1, term='both'):
+def replay(actor, batch, *, alpha, global_tokens, global_responses, world_size=1, term='both',
+           pure_latent_lambda=None, loss_totals=None):
     """Return only differentiable losses from inside the wrapped root."""
     def project(hidden, blocks, weight):
-        if term != 'relation':
+        if term == 'pure_latent_kl':
+            sampled, _ = chunked_log_probs(hidden[batch.rows], weight, batch.actions,
+                                            ranks=batch.direct.sampled[:, None], chunk=batch.chunk)
+            kl = low_var_kl(sampled[:, 0], batch.direct.reference).sum()*(world_size/global_tokens)
+        elif term != 'relation':
             dense = direct_loss(hidden[batch.rows], weight, batch.actions, batch.direct, alpha=alpha,
                                 global_tokens=global_tokens, world_size=world_size, chunk=batch.chunk)
             if term == 'direct':
@@ -231,6 +236,10 @@ def replay(actor, batch, *, alpha, global_tokens, global_responses, world_size=1
             # Weight the entire MSE (including its self-anchor), never the target or denominator.
             losses.append(loss if not batch.gate_weights else loss*batch.gate_weights[i])
         relation = torch.stack(losses).sum()
+        if term == 'pure_latent_kl':
+            if loss_totals is not None:
+                loss_totals.add_(torch.stack((kl.detach(), relation.detach())))
+            return pure_latent_lambda*relation + alpha*kl
         if term == 'relation':
             # All ranks must traverse the same FSDP blocks even for different sampled depths.
             return relation + 0 * hidden.reshape(-1)[0].float() if world_size > 1 else relation
@@ -545,7 +554,8 @@ def train_step(actor, reference, plus, base, student_space, teacher_space, batch
                dynamic_align_rho=None, dynamic_align_probe_q=8, dynamic_align_anchor_steps=(1, 50, 100),
                step=1, steps=None, dynamic_align_schedule=None, dynamic_align_band_telemetry=False,
                m3_shadow_z=1., gate_cdfs=None, dose_consumed=0., gate_dose_budget=100., gate_rank=0,
-               schedule_horizon=None, relation_stop_step=None, band_rho=(1., 1.2, 1.2), **scoring):
+               schedule_horizon=None, relation_stop_step=None, band_rho=(1., 1.2, 1.2),
+               pure_latent_lambda: float | None = None, pure_latent_kl_alpha: float | None = None, **scoring):
     """Collectives return their tensor. Gradients are averaged by FSDP, not by microstep."""
     if world_size > 1 and (reduce_sum is None or broadcast is None):
         raise ValueError('missing distributed collectives')
@@ -559,6 +569,13 @@ def train_step(actor, reference, plus, base, student_space, teacher_space, batch
             raise ValueError('in-batch gate cannot use frozen quantiles')
         scoring['gate_cdfs'] = gate_cdfs
     warm = relation_stop_step is not None
+    pure = pure_latent_lambda is not None or pure_latent_kl_alpha is not None
+    if pure:
+        check_pure_weights(pure_latent_lambda, pure_latent_kl_alpha)
+        if (warm or dynamic_align_rho is not None or scoring.get('target_mode', 'delta') != 'delta'
+                or scoring.get('direct_only') or scoring.get('selection', 'fixed') != 'fixed'):
+            raise ValueError('incompatible pure_latent_kl scoring')
+        scoring['selection'] = 'fixed'
     if warm:
         if (dynamic_align_rho is not None or zpd or gate_cdfs is not None
                 or scoring.get('target_mode', 'delta') != 'delta' or step < 1 or relation_stop_step < 1):
@@ -583,13 +600,26 @@ def train_step(actor, reference, plus, base, student_space, teacher_space, batch
         mass = gate_info['gate_mean_m']
         gate_info.update(dose_before=dose_consumed, dose_after=dose_consumed+mass,
                          dose_consumed=dose_consumed+mass, z_bar=dose_cosine(dose_consumed, mass, gate_dose_budget))
-    alpha = controller.before_step([b.direct.coefficients for b in scored],
-                                   reduce_sum=reduce_sum, broadcast=broadcast)
+    if pure:
+        controller.alpha = alpha = pure_latent_kl_alpha
+    else:
+        alpha = controller.before_step([b.direct.coefficients for b in scored],
+                                       reduce_sum=reduce_sum, broadcast=broadcast)
     optimizer.zero_grad(set_to_none=True)
     info = {}
-    if warm:
+    if pure or warm or dynamic_align_rho is not None:
         start = time.monotonic()
         opt_params = [p for group in optimizer.param_groups for p in group['params']]
+    if pure:
+        totals = torch.zeros(2, device=scored[0].ids.device, dtype=torch.float64)
+        for batch in scored:
+            _backward(replay(actor, batch, alpha=alpha, term='pure_latent_kl',
+                             pure_latent_lambda=pure_latent_lambda, loss_totals=totals, **counts))
+        # Each loss already includes the FSDP averaging correction.
+        kl, relation = ((reduce_sum(totals) if reduce_sum else totals)/world_size).tolist()
+        info.update(mode='pure_latent_kl', direct_loss_active=False, pure_latent_lambda=pure_latent_lambda,
+                    pure_latent_kl_alpha=alpha, kl_raw=kl, relation_loss=relation)
+    elif warm:
         if active:
             protocol = scoring.get('protocol', Protocol())
             info = _aligned_replay(actor, scored, alpha, counts, reduce_sum, scale, None,
@@ -606,23 +636,21 @@ def train_step(actor, reference, plus, base, student_space, teacher_space, batch
             dense, relation = replay(actor, batch, alpha=alpha, **counts)
             _backward(dense+scale*relation)
     else:
-        start = time.monotonic()
-        opt_params = [p for group in optimizer.param_groups for p in group['params']]
         info = _aligned_replay(actor, scored, alpha, counts, reduce_sum, scale, dynamic_align_rho,
                                dynamic_align_probe_q, step in dynamic_align_anchor_steps,
                                scoring.get('protocol', Protocol()), params=opt_params,
                                step=step, steps=steps, schedule=dynamic_align_schedule,
                                band_telemetry=dynamic_align_band_telemetry, m3_shadow_z=m3_shadow_z,
                                gate_info=gate_info, schedule_horizon=schedule_horizon)
-    # Clip the same persistent shards just used for the gated ABC and blend.
-    params = opt_params if warm or gate_info is not None else actor.parameters()
+    # Clip the persistent shards, including the root head used by sampled KL.
+    params = opt_params if pure or warm or gate_info is not None else actor.parameters()
     grads = [_local(p.grad) for p in params if p.grad is not None]
     norm2 = torch.stack([g.norm(dtype=torch.float64).square() for g in grads]).sum()
     norm = (reduce_sum(norm2) if reduce_sum else norm2).sqrt().item()
     if not math.isfinite(norm):
         raise FloatingPointError('nonfinite global gradient norm')
     clip = min(1., 1/(norm+1e-6))
-    if warm or dynamic_align_rho is not None:
+    if warm or pure or dynamic_align_rho is not None:
         info.update(clip_factor=clip, replay_s=time.monotonic()-start)
     for g in grads:
         g.mul_(clip)

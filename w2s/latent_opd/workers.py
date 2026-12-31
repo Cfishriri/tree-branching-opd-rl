@@ -13,7 +13,7 @@ from .anchors import truncated_jsd
 from .eval_runner import publish_file, read_json
 from .runtime_data import ARMS, EXPORTS, receipt, verified
 from .scheduler import estimate
-from .spec import PAIR_SEEDS, Protocol, calibration_id, fingerprint
+from .spec import PAIR_SEEDS, Protocol, calibration_id, check_pure_weights, fingerprint
 
 
 @dataclass
@@ -305,7 +305,8 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
           export_steps=None, keep_checkpoint_steps=(), competence_gate='none',
           gate_cal_path='gate_cal.json', gate_dose_budget=100., student_key='qwen4', schedule_horizon=None,
           overlap_telemetry=False, rollout_metrics=None, daily=False,
-          relation_stop_step=None, band_rho=(1., 1.2, 1.2)):
+          relation_stop_step=None, band_rho=(1., 1.2, 1.2),
+          pure_latent_lambda: float | None = None, pure_latent_kl_alpha: float | None = None):
     """All ranks participate in exports and audits; rollout returns this arm's global ordered rows."""
     if arm not in ARMS or not verified(root, 'plan4'):
         raise ValueError('unknown arm or missing frozen plan')
@@ -316,6 +317,13 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
                 and (arm != 'L0' or dynamic_align_rho is None))):
         raise ValueError('invalid dynamic alignment options')
     warm = relation_stop_step is not None
+    pure = pure_latent_lambda is not None or pure_latent_kl_alpha is not None
+    if pure:
+        check_pure_weights(pure_latent_lambda, pure_latent_kl_alpha)
+        if (arm != 'L0' or daily or warm or selection != 'fixed' or competence_gate != 'none'
+                or dynamic_align_rho is not None):
+            raise ValueError('invalid pure_latent_kl training contract')
+        save_every = steps
     if warm and (arm != 'L0' or daily or competence_gate != 'none' or dynamic_align_rho is not None
                  or type(relation_stop_step) is not int or not 1 <= relation_stop_step <= steps):
         raise ValueError('invalid warm training contract')
@@ -335,18 +343,20 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
         if not isinstance(milestones, (tuple, list)) or any(type(t) is not int or t < 1 for t in milestones):
             raise ValueError('expected positive integer milestone steps')
     # Legacy exports also requested checkpoints. Custom snapshots must not add 45 GiB saves.
-    checkpoint_steps = (*keep_checkpoint_steps, steps) if gated or warm else (*keep_checkpoint_steps, 5, steps)
-    if export_steps is None:
-        checkpoint_steps += tuple(exports)
-    else:
+    checkpoint_steps = (*keep_checkpoint_steps, steps) if gated or warm or pure else (*keep_checkpoint_steps, 5, steps)
+    if export_steps is not None:
         exports = tuple(sorted(set(export_steps)))
+    elif pure:
+        exports = (steps,)
+    else:
+        checkpoint_steps += tuple(exports)
     plan_doc, fixed = load_plan(root, student_key)
     plan = torch.tensor(plan_doc['plan'], dtype=torch.float64)
     order = read_json(root/'inputs/order0.json')
     data_id = read_json(root/'inputs/split.json')['split_id']
     science = protocol.science_id(split_id=data_id, revisions=model_id, implementation=code_sha)
     scale = 0.
-    if arm == 'L0' and not warm:
+    if arm == 'L0' and not (warm or pure):
         if not verified(root, 'scale4'):
             raise ValueError('missing calibrated lambda')
         scale_doc = read_json(root/'scale4.json')
@@ -384,6 +394,9 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
     if overlap_telemetry:
         gate_options.update(overlap_telemetry=True, gate_rank=group.rank)
     alignment = {}
+    if pure:
+        alignment = dict(pure_latent_lambda=pure_latent_lambda, pure_latent_kl_alpha=pure_latent_kl_alpha)
+        identity.append(alignment)
     if warm:
         alignment = dict(relation_stop_step=relation_stop_step, band_rho=tuple(band_rho))
         identity.append(alignment)
@@ -441,7 +454,7 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
     if progress.step in exports and not verified(root, f'{arm}@{progress.step}'):
         _export(root, arm, models.actor, version(progress.step), group, opt if cpu_adamw else None)
     committed = progress.step
-    audit_steps = () if warm else protocol.dynamic_ot_steps
+    audit_steps = () if warm or pure else protocol.dynamic_ot_steps
     for i in range(progress.step, steps):
         if group.agreed((root/'STOP').exists(), device):
             if save_checkpoints and i > committed:

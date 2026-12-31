@@ -170,7 +170,7 @@ class Supervisor:
             )
             for t in STAGE
         ) + extra
-        if rd.warm_only(self.cfg):
+        if rd.single_l0(self.cfg):
             self.tasks = scheduler.warm_tasks(self.cfg)
             self.disk_charge_fn = lambda t: 10+16*len(rd.paired_exports(self.cfg))+2*86
         elif self.paired:
@@ -192,7 +192,7 @@ class Supervisor:
         self.ram = {t.key: (96 if single_gpu and t.key in rd.ARMS else per_gpu*t.min_gpus) for t in self.tasks}
         self.active, self.parked, self.waits, self.freeing = {}, {}, {}, None
         self.done, self.failed = set(rd.INPUTS), set()
-        if rd.warm_only(self.cfg):
+        if rd.single_l0(self.cfg):
             if not all(rd.verified(self.root, key) for key in ('data', 'cal4', 'plan4')):
                 raise ValueError('missing frozen warm inputs')
             self.done.add('plan4')
