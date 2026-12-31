@@ -170,7 +170,10 @@ class Supervisor:
             )
             for t in STAGE
         ) + extra
-        if self.paired:
+        if rd.warm_only(self.cfg):
+            self.tasks = scheduler.warm_tasks(self.cfg)
+            self.disk_charge_fn = lambda t: 10+16*len(rd.paired_exports(self.cfg))+2*86
+        elif self.paired:
             # A bounded launch must never wait for @100/160/200/300 or launch full-panel eval.
             self.tasks = tuple(t for t in self.tasks if '.' not in t.key) + extra
             if rd.paired_exports(self.cfg) and self.cfg.get('daily_phase') not in ('train40', 'train100'):
@@ -189,6 +192,10 @@ class Supervisor:
         self.ram = {t.key: (96 if single_gpu and t.key in rd.ARMS else per_gpu*t.min_gpus) for t in self.tasks}
         self.active, self.parked, self.waits, self.freeing = {}, {}, {}, None
         self.done, self.failed = set(rd.INPUTS), set()
+        if rd.warm_only(self.cfg):
+            if not all(rd.verified(self.root, key) for key in ('data', 'cal4', 'plan4')):
+                raise ValueError('missing frozen warm inputs')
+            self.done.add('plan4')
         self.book = scheduler.ResourceBook(self.root/'capacity', self.cfg['disk_gib'], self.cfg['ram_gib'])
         self.transfer = None
         self.reasons = {}

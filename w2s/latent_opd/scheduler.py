@@ -1,4 +1,5 @@
 """Pure <=4 UUID packing, explicit budget gates, and serialized capacity commitments."""
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from itertools import combinations
 import math
@@ -11,6 +12,13 @@ from .spec import STAGES, TASKS
 
 
 TIERS = {'A': 800, 'B': 1300, 'C': 2100}
+
+
+def warm_tasks(cfg):
+    # The CPU prepare step imports the verified plan and order, no calibration jobs.
+    base = next(t for t in TASKS if t.key == 'L0')
+    return (replace(base, min_gpus=cfg['train_gpus'], steps4=cfg['train_steps'],
+                    requires=('order0', 'pair4', 'bases4', 'plan4')),)
 
 
 def budget(tier, t=80):

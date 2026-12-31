@@ -32,7 +32,7 @@ from w2s.latent_opd import assets, preflight, runtime_data as rd
 from w2s.latent_opd.eval_runner import publish_file, read_json
 from w2s.latent_opd.spec import MODELS, Protocol
 
-VERSION = 'w2s-latent-opd-r1_7b-r03'
+VERSION = 'w2s-latent-opd-r1_7b-r04'
 PINS = dict(r1_7='916b56a44061fd5cd7d6a8fb632557ed4f724f60',
             r1_15='530ca3e1ad39d440e182c2e4317aa40f012512fa', justrl='0637e4096c789c67f9eecbe8355e0bdeddede1c2')
 GIB = 2**30
@@ -40,9 +40,15 @@ GIB = 2**30
 
 def parse(argv=None):
     p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    p.add_argument('--mode', choices=['step1', 'paired40', 'daily24'], default='step1')
+    p.add_argument('--mode', choices=['step1', 'paired40', 'daily24', 'warm_l0_only'], default='step1')
     p.add_argument('--work-root', type=Path, default=Path('/workspace/w2s_mvp'))
     p.add_argument('--run-id')
+    p.add_argument('--source-run-id', help='reuse daily frozen order, plan and local models (default r1_day01)')
+    p.add_argument('--warmup-steps', type=int)
+    p.add_argument('--total-steps', type=int)
+    p.add_argument('--export-steps', type=int, nargs='+')
+    p.add_argument('--band-rho', type=float, nargs=3, metavar=('SHALLOW', 'MIDDLE', 'DEEP'))
+    p.add_argument('--skip-eval', action='store_true', help='implicit in warm_l0_only')
     p.add_argument('--dry-run', action='store_true')
     p.add_argument('--resume', action='store_true')
     p.add_argument('--save-checkpoints', action='store_true')
@@ -65,6 +71,21 @@ def parse(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     a = p.parse_args(argv)
     daily = a.mode == 'daily24'
+    if a.mode == 'warm_l0_only':
+        if a.auto_action not in (None, 'none') or a.upload_exports or a.instance_id or a.allow_destroy_on_fail:
+            p.error('warm_l0_only is local only: no power action, instance or upload')
+        a.auto_action, a.no_upload, a.save_checkpoints, a.skip_eval = 'none', True, True, True
+        a.warmup_steps = 10 if a.warmup_steps is None else a.warmup_steps
+        a.total_steps = 40 if a.total_steps is None else a.total_steps
+        a.export_steps = a.export_steps or [a.total_steps]
+        a.band_rho = a.band_rho or [1., 1.2, 1.2]
+        if (not 1 <= a.warmup_steps <= a.total_steps <= 100 or max(a.export_steps) != a.total_steps
+                or min(a.export_steps) < 1 or len(set(a.export_steps)) != len(a.export_steps)
+                or any(not math.isfinite(r) or r < 0 for r in a.band_rho) or a.band_rho[0] > 1.
+                or not re.fullmatch('[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}', a.source_run_id or 'r1_day01')):
+            p.error('invalid warm steps, source run or band ratios')
+    elif any(x is not None for x in (a.source_run_id, a.warmup_steps, a.total_steps, a.export_steps, a.band_rho)) or a.skip_eval:
+        p.error('warm settings require --mode warm_l0_only')
     if a.hf_endpoint and not re.fullmatch(r'https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?/?', a.hf_endpoint):
         p.error('expected HTTPS origin without userinfo, query or path')
     if daily and (a.resume or a.eval_repeats != 4):
@@ -210,8 +231,8 @@ def monitor(done, receipt):
         done.wait(5)
 
 
-def step_stats(root):
-    stats = {arm: [] for arm in rd.ARMS}
+def step_stats(root, arms=rd.ARMS):
+    stats = {arm: [] for arm in arms}
     for arm in stats:
         for path in sorted((root/arm/'steps').glob('*.json'), key=lambda p: int(p.stem)):
             row = read_json(path)
@@ -248,6 +269,12 @@ def manifest(a, cards, sha, models, revisions):
                dynamic_align_band_telemetry=True, overlap_telemetry=True, rollout_kv_gib=6.5, rollout_max_num_seqs=32,
                eval_teachers=False, eval_panels=['aime24', 'aime25'], eval_repeats=a.eval_repeats,
                eval_block_order='panel_round_robin', sharded_early_eval=4)
+    if a.mode == 'warm_l0_only':
+        cfg.update(mode=a.mode, source_run_id=a.source_run_id or 'r1_day01', train_steps=a.total_steps,
+                   relation_stop_step=a.warmup_steps, band_rho=a.band_rho, export_steps=a.export_steps,
+                   checkpoint_every=a.total_steps, dynamic_align_rho=None, dynamic_align_schedule=None,
+                   schedule_horizon=None, dynamic_align_band_telemetry=False, overlap_telemetry=False,
+                   sharded_early_eval=False, disk_gib=202+16*len(a.export_steps))
     if a.mode == 'daily24':
         cfg.update(disk_gib=640, save_checkpoints=True, keep_checkpoint_steps=[40], early_eval_step=40)
         cfg = rd.daily_config(cfg, 'train40')
@@ -475,12 +502,55 @@ def run_queue(a, cmd, release):
     return int(status['status'] != 'DONE' or bool(status.get('failed')) or bool(status.get('stop')))
 
 
+def warm_manifest(a, cards, sha):
+    source = a.work_root/'runs'/(a.source_run_id or 'r1_day01')
+    if a.root == source:
+        raise ValueError('warm run must not overwrite its source')
+    old = read_json(source/'frozen.json')['runtime']
+    doc = manifest(a, cards, sha, old['models'], old['revisions'])
+    cfg = doc['runtime']
+    rd.validate_runtime(cfg)
+    cfg['source_files'] = rd.warm_inputs(cfg, Protocol())
+    if any(not (Path(model)/'config.json').is_file() for model in cfg['models'].values()):
+        raise ValueError('missing frozen local models')
+    return doc
+
+
+def warm_dry_run(a):
+    # No lock, directories, downloads, NVML or GPU queries. Explicit source requires audited inputs.
+    from w2s.latent_opd.scheduler import warm_tasks
+    cards = ['GPU-'+str(i) for i in range(4)]
+    checked = bool(a.source_run_id or (a.work_root/'runs/r1_day01/frozen.json').is_file())
+    if checked:
+        doc = warm_manifest(a, cards, '0'*40)
+    else:
+        doc = manifest(a, cards, '0'*40, dict.fromkeys(PINS, 'offline'), {})
+    cfg = doc['runtime']
+    rd.validate_runtime(cfg)
+    if a.resume:
+        frozen = read_json(a.root/'frozen.json')
+        current = warm_manifest(a, frozen['authorized_gpus'], frozen['runtime']['code_sha'])
+        rd.check_resume(a.root, json.loads(json.dumps(current)), dry_run=True)
+    elif a.root.exists():
+        raise ValueError('warm run directory already exists')
+    print(json.dumps(dict(status='DRY_RUN', mode=a.mode, tasks=[t.key for t in warm_tasks(cfg)],
+                          source_checked=checked, train_steps=a.total_steps, relation_stop_step=a.warmup_steps,
+                          export_steps=a.export_steps, band_rho=a.band_rho, skip_eval=True, run_started=False,
+                          cuda_initialized=False, nvml_queried=False, auto_action=a.auto_action)))
+    return 0
+
+
 def work(a, receipt):
     dependencies()
     receipt['hardware'] = hardware(a)
     cards = [receipt['hardware']['cards'][i]['uuid'] for i in range(4)]
     release, sha = stage_release(a)
     receipt['code_sha'] = sha
+    if a.mode == 'warm_l0_only':
+        doc = warm_manifest(a, cards, sha)
+        if not a.resume and shutil.disk_usage(a.work_root).free < doc['runtime']['disk_gib']*GIB:
+            raise ValueError('insufficient disk for warm checkpoint and exports')
+        return launch_checked(a, release, doc)
     # Keep HF clients and the large CPU preprocessing heap out of the power-off parent.
     subprocess.run([sys.executable, '-B', '-u', '-c',
                     'from scripts.vast_r1_7b_runner import *; a=parse(); publish_file(a.tmp/"inputs.json", prepare(a))',
@@ -759,7 +829,7 @@ def store(a, receipt, start):
 def finalize(a, instance, receipt, start):
     code = receipt['exit_code']
     try:
-        receipt['steps'] = step_stats(a.root)
+        receipt['steps'] = step_stats(a.root, ('L0',)) if a.mode == 'warm_l0_only' else step_stats(a.root)
         if a.mode == 'step1' and not a.dry_run:
             receipt['projection'] = project(a, receipt['steps'], time.monotonic()-start)
     except Exception as exc:
@@ -843,8 +913,10 @@ def run(a):
 
 
 def main():
-    import fcntl
     a = parse()
+    if a.mode == 'warm_l0_only' and a.dry_run:
+        return warm_dry_run(a)
+    import fcntl
     os.umask(0o077)
     a.work_root.mkdir(parents=True, exist_ok=True)
     # A duplicate launcher must not power off a live run or overwrite its receipts.

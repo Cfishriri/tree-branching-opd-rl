@@ -76,6 +76,9 @@ def _spaces(cfg):
 
 
 def _prepare(root, cfg, protocol):
+    if rd.warm_only(cfg):
+        rd.warm_inputs(cfg, protocol, root)
+        return
     from .grade import audit_gold_panels
     from .tokens import render, common_boundaries
     spaces = _spaces(cfg)
@@ -318,6 +321,9 @@ def _training(job, root, cfg, protocol):
                 exports = rd.paired_exports(cfg) if paired else cfg.get('export_steps')
                 arm_options.update(selection=cfg.get('selection', 'jsd'),
                                    export_steps=None if exports is None else tuple(exports))
+            if rd.warm_only(cfg):
+                arm_options.update(relation_stop_step=cfg['relation_stop_step'],
+                                   band_rho=cfg.get('band_rho', (1., 1.2, 1.2)))
             if 'daily_phase' in cfg:
                 arm_options.update(daily=True, keep_checkpoint_steps=(40,))
             if task == 'L0':
@@ -360,6 +366,8 @@ def main(path):
         rd.reports(root, protocol, evaluation=job['task']=='paired', dynamic=job['task']=='dynamic')
         return
     task = job['task']
+    if rd.warm_only(cfg) and task not in ('L0', 'rollout'):
+        raise ValueError('unexpected warm task')
     title(job.get('owner', task), end_time=cfg.get('process_end_time'))
     admit(job)
     handler = _training if task in (*rd.ARMS, 'plan4', 'scale4') else _inference

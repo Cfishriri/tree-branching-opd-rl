@@ -90,7 +90,7 @@ def _batches(models, rows, plan, step, protocol, group, *, calibration=False):
         raise ValueError('unbalanced trajectory shards')
     for i in range(group.rank*count, len(rows), group.world*count):
         rng = controls.generator(PAIR_SEEDS[0], 0, step, rows[i]['id'], 0, 'layers')
-        pairs = transport.sample_layers(plan, rng, protocol.layer_samples)
+        pairs = () if plan is None else transport.sample_layers(plan, rng, protocol.layer_samples)
         for j in range(i, i+count, 2):
             routes = tuple(models.route(r, protocol) for r in rows[j:min(j+2, i+count)])
             yield fs.Microbatch(routes, pairs, rows[i]['id'])
@@ -304,7 +304,8 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
           dynamic_align_schedule=None, dynamic_align_band_telemetry=False,
           export_steps=None, keep_checkpoint_steps=(), competence_gate='none',
           gate_cal_path='gate_cal.json', gate_dose_budget=100., student_key='qwen4', schedule_horizon=None,
-          overlap_telemetry=False, rollout_metrics=None, daily=False):
+          overlap_telemetry=False, rollout_metrics=None, daily=False,
+          relation_stop_step=None, band_rho=(1., 1.2, 1.2)):
     """All ranks participate in exports and audits; rollout returns this arm's global ordered rows."""
     if arm not in ARMS or not verified(root, 'plan4'):
         raise ValueError('unknown arm or missing frozen plan')
@@ -314,6 +315,10 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
             or ((dynamic_align_schedule is not None or dynamic_align_band_telemetry)
                 and (arm != 'L0' or dynamic_align_rho is None))):
         raise ValueError('invalid dynamic alignment options')
+    warm = relation_stop_step is not None
+    if warm and (arm != 'L0' or daily or competence_gate != 'none' or dynamic_align_rho is not None
+                 or type(relation_stop_step) is not int or not 1 <= relation_stop_step <= steps):
+        raise ValueError('invalid warm training contract')
     gated = competence_gate != 'none'
     dose_gate = competence_gate == 'dual_quantile_cr'
     if competence_gate == gate.ZPD:
@@ -330,7 +335,7 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
         if not isinstance(milestones, (tuple, list)) or any(type(t) is not int or t < 1 for t in milestones):
             raise ValueError('expected positive integer milestone steps')
     # Legacy exports also requested checkpoints. Custom snapshots must not add 45 GiB saves.
-    checkpoint_steps = (*keep_checkpoint_steps, steps) if gated else (*keep_checkpoint_steps, 5, steps)
+    checkpoint_steps = (*keep_checkpoint_steps, steps) if gated or warm else (*keep_checkpoint_steps, 5, steps)
     if export_steps is None:
         checkpoint_steps += tuple(exports)
     else:
@@ -341,7 +346,7 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
     data_id = read_json(root/'inputs/split.json')['split_id']
     science = protocol.science_id(split_id=data_id, revisions=model_id, implementation=code_sha)
     scale = 0.
-    if arm == 'L0':
+    if arm == 'L0' and not warm:
         if not verified(root, 'scale4'):
             raise ValueError('missing calibrated lambda')
         scale_doc = read_json(root/'scale4.json')
@@ -379,6 +384,9 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
     if overlap_telemetry:
         gate_options.update(overlap_telemetry=True, gate_rank=group.rank)
     alignment = {}
+    if warm:
+        alignment = dict(relation_stop_step=relation_stop_step, band_rho=tuple(band_rho))
+        identity.append(alignment)
     if arm == 'L0' and dynamic_align_rho is not None:
         if (type(dynamic_align_rho) not in (int, float) or not math.isfinite(dynamic_align_rho)
                 or dynamic_align_rho < 0 or type(dynamic_align_probe_q) is not int
@@ -433,6 +441,7 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
     if progress.step in exports and not verified(root, f'{arm}@{progress.step}'):
         _export(root, arm, models.actor, version(progress.step), group, opt if cpu_adamw else None)
     committed = progress.step
+    audit_steps = () if warm else protocol.dynamic_ot_steps
     for i in range(progress.step, steps):
         if group.agreed((root/'STOP').exists(), device):
             if save_checkpoints and i > committed:
@@ -463,9 +472,9 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
         if cpu_adamw:
             reload_to_device(*models.args[:4], device=device)
         sampled = time.monotonic()
-        if i == 0 and i in protocol.dynamic_ot_steps:
+        if i == 0 and i in audit_steps:
             _audit(root, models, arm, i, fixed, online, plan, protocol, group)
-        batches = _batches(models, online, plan, i, protocol, group)
+        batches = _batches(models, online, None if warm and i >= relation_stop_step else plan, i, protocol, group)
         if dose_gate:
             gate_options['dose_consumed'] = progress.dose_consumed
         metrics = fs.train_step(*models.args, batches, opt, controller, scale=scale, protocol=protocol,
@@ -480,7 +489,7 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
             metrics.update(peak_allocated=torch.cuda.max_memory_allocated(), peak_reserved=torch.cuda.max_memory_reserved(),
                            free_bytes=torch.cuda.mem_get_info()[0])
         step = i+1
-        if step in protocol.dynamic_ot_steps:
+        if step in audit_steps:
             _audit(root, models, arm, step, fixed, online, plan, protocol, group)
         elapsed = group.broadcast(torch.tensor(time.monotonic()-start, dtype=torch.float64, device=device)).item()
         first = (progress.marks['first']+[elapsed])[:5]
@@ -514,7 +523,7 @@ def train(root, arm, models, rollout, *, protocol=Protocol(), steps=300, group=G
         group.sync()
     if not group.rank:
         audits = [root/arm/'audit'/f'{source}-{step}.json' for source in ('fixed_cal', 'on_policy')
-                  for step in protocol.dynamic_ot_steps if step <= steps]
+                  for step in audit_steps if step <= steps]
         marker = path/'latest.json' if save_checkpoints else root/arm/'progress.json'
         receipt(root, arm, [marker, *audits])
     return True

@@ -8,7 +8,7 @@ import random
 
 from . import assets, eval_runner as ev
 from .eval_runner import publish_file, read_json
-from .spec import PAIR_SEEDS, Protocol, fingerprint, student_key
+from .spec import PAIR_SEEDS, Protocol, calibration_id, fingerprint, student_key
 
 
 ARMS = ('D0', 'L0')
@@ -28,6 +28,45 @@ def paired_run(cfg):
     # Only new contracts opt into the bounded D/L graph, never historical V1-V5 manifests.
     return (student_key(cfg) == 'r1_7' or cfg.get('schedule_horizon') is not None
             or 'eval_panels' in cfg or 'eval_repeats' in cfg)
+
+
+def warm_only(cfg):
+    return cfg.get('mode') == 'warm_l0_only'
+
+
+def warm_inputs(cfg, protocol, root=None):
+    """Validate the frozen daily inputs; import only audited training files, never arm state."""
+    source = Path(cfg['project_root'])/'runs'/cfg['source_run_id']
+    prior = read_json(source/'frozen.json')
+    old = prior['runtime']
+    if (prior['run_id'] != cfg['source_run_id'] or run_identity(prior) != read_json(source/'run.json')
+            or 'daily_phase' not in old or student_key(old) != 'r1_7'
+            or fingerprint('protocol', prior['protocol']) != fingerprint('protocol', asdict(protocol))
+            or any(old[k] != cfg[k] for k in ('models', 'model_revisions', 'revisions', 'selection'))):
+        raise ValueError('incompatible warm source run')
+    paths = {'cal4': ('cal4.json',), 'plan4': ('plan4.json',),
+             'data': ('inputs/order0.json', 'inputs/split.json')}
+    digests = {}
+    for key, names in paths.items():
+        if not verified(source, key):
+            raise ValueError('missing source receipt: '+key)
+        files = read_json(source/'receipts'/(key+'.json'))['files']
+        digests.update({name: files[name] for name in names})
+    if digests != cfg.get('source_files', digests):
+        raise ValueError('warm inputs changed since launch')
+    plan = read_json(source/'plan4.json')
+    if (len(read_json(source/'inputs/order0.json')) != 100*protocol.prompts
+            or plan.get('student_key') != 'r1_7'
+            or plan['calibration_id'] != calibration_id(read_json(source/'cal4.json'), 'r1_7')):
+        raise ValueError('invalid warm order or plan')
+    if root is not None:
+        for key, names in paths.items():
+            for name in names:
+                publish_file(root/name, read_json(source/name))
+                if sha(root/name) != digests[name]:
+                    raise ValueError('warm input digest mismatch: '+name)
+            receipt(root, key, [root/name for name in names])
+    return digests
 
 
 def daily_config(cfg, phase):
@@ -116,6 +155,21 @@ def validate_runtime(cfg):
     rollout_limits(cfg)
     if type(cfg.get('overlap_telemetry', False)) is not bool:
         raise ValueError('invalid overlap_telemetry')
+    if warm_only(cfg):
+        stop, rho = cfg.get('relation_stop_step'), cfg.get('band_rho', (1., 1.2, 1.2))
+        exports = paired_exports(cfg)
+        source = cfg.get('source_run_id', '')
+        if (key != 'r1_7' or 'daily_phase' in cfg or cfg.get('train_gpus') != 4
+                or type(stop) is not int or not 1 <= stop <= cfg['train_steps'] <= 100
+                or not exports or exports[-1] != cfg['train_steps'] or not cfg.get('save_checkpoints')
+                or cfg.get('competence_gate', 'none') != 'none' or cfg.get('dynamic_align_rho') is not None
+                or cfg.get('dynamic_align_band_telemetry') or cfg.get('selection') != 'fixed'
+                or not isinstance(rho, (list, tuple)) or len(rho) != 3
+                or any(type(r) not in (int, float) or not math.isfinite(r) or r < 0 for r in rho) or rho[0] > 1.
+                or not source or source in ('.', '..') or Path(source).name != source):
+            raise ValueError('invalid warm_l0_only configuration')
+    elif 'relation_stop_step' in cfg or 'band_rho' in cfg:
+        raise ValueError('warm parameters require warm_l0_only mode')
     if 'daily_phase' in cfg:
         if (key != 'r1_7' or cfg != daily_config(cfg, cfg['daily_phase'])
                 or cfg.get('train_gpus') != 4 or cfg.get('save_checkpoints') is not True

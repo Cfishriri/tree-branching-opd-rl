@@ -132,7 +132,7 @@ def _pack(space, prompts, responses, device):
 @torch.no_grad()
 def score_batch(actor, reference, plus, base, student_space, teacher_space, batch, *,
                 protocol=Protocol(), chunk=4096, selection='jsd', target_mode='delta', rng=None,
-                gate_cdfs=None, inbatch_zpd=False, overlap_telemetry=False):
+                gate_cdfs=None, inbatch_zpd=False, overlap_telemetry=False, direct_only=False):
     """No graph or full-vocabulary cache. Route ordering and layer pairs are frozen for replay."""
     if any(m.training or any(p.requires_grad for p in m.parameters()) for m in (reference, plus, base)):
         raise ValueError('reference and teachers must be independent frozen eval models')
@@ -140,9 +140,9 @@ def score_batch(actor, reference, plus, base, student_space, teacher_space, batc
                          (plus, teacher_space), (base, teacher_space)):
         if (model.config.vocab_size, model.config.tie_word_embeddings) != (space.model.vocab_size, space.model.tied):
             raise ValueError('model/action contract mismatch')
-    if len(batch.pairs) != protocol.layer_samples:
+    if not direct_only and len(batch.pairs) != protocol.layer_samples:
         raise ValueError('wrong layer sample count')
-    teacher_layers, student_layers = zip(*batch.pairs)
+    teacher_layers, student_layers = ((), ()) if direct_only else zip(*batch.pairs)
     device = next(actor.parameters()).device
     routes = batch.routes
     student = [r.ids for r in routes]
@@ -166,6 +166,11 @@ def score_batch(actor, reference, plus, base, student_space, teacher_space, batc
         wp_sample, w0_sample = lp[:, -1], lm[:, -1]
         # The extra rank may duplicate a top-K action. Never pass it to JSD or Direct.
         lp, lm = lp[:, :-1].contiguous(), lm[:, :-1].contiguous()
+    if direct_only:
+        ref = reference(ids, mask, (), lambda h, _, w: chunked_log_probs(
+            h[rows], w, actions, ranks=sampled[:, None], chunk=chunk)[0][:, 0])
+        direct = freeze_direct(ranks, logp, lp, lm, sampled, ref)
+        return Scored(ids, mask, rows, actions, (), direct, (), (), (), chunk)
     scores = truncated_jsd(ranks, lp.exp(), lm.exp()).score.split([len(r.ids) for r in routes])
     layouts = tuple(build_anchors(student_space, r.student, r.teacher, r.ids, score,
                                   mode=selection, protocol=protocol) for r, score in zip(routes, scores))
@@ -418,9 +423,29 @@ def _blend_grads(params, direct, gamma, lam):
             p.grad = saved
 
 
+@torch.no_grad()
+def _warm_blend(params, direct, bands, totals, z, band_rho):
+    # Use globally reduced shard sums. Never borrow the output head's norm for a block.
+    metrics = {}
+    for i, (name, abc, rho) in enumerate(zip(_BANDS, totals, (*band_rho, 0.), strict=True)):
+        a, b, cross = abc
+        lam = z*rho*math.sqrt(a/b) if rho and a > 0 and b > 0 else 0.
+        gamma = 1.+lam*max(0., -cross/a) if lam else 1.
+        if not math.isfinite(lam) or not math.isfinite(gamma):
+            raise FloatingPointError('nonfinite warm alignment')
+        metrics[name] = dict(_band_metrics(abc, gamma, lam), gamma=gamma, eff_lambda=lam, rho=rho)
+        idx = [j for j, band in enumerate(bands) if band == i]
+        if lam:
+            _blend_grads([params[j] for j in idx], [direct[j] for j in idx], gamma, lam)
+        else:
+            for j in idx:
+                params[j].grad = direct[j]  # preserve None (including AdamW's skip semantics)
+    return metrics
+
+
 def _aligned_replay(actor, scored, alpha, counts, reduce_sum, scale, rho, probe_q, anchor, protocol,
                     *, params=None, schedule=None, step=1, steps=None, band_telemetry=False, m3_shadow_z=1.,
-                    gate_info=None, schedule_horizon=None):
+                    gate_info=None, schedule_horizon=None, warm_z=None, band_rho=None):
     if schedule not in (None, 'cosine_m2'):
         raise ValueError('invalid dynamic alignment schedule')
     if gate_info is not None and gate_info.get('gate_mode') == gate.ZPD:
@@ -462,7 +487,14 @@ def _aligned_replay(actor, scored, alpha, counts, reduce_sum, scale, rho, probe_
         params = live
     bands = _parameter_bands(actor, params) if band_telemetry else None
     direct = _swap_grads(params)
+    if warm_z is not None:
+        relation_start = time.monotonic()
     branch(probe, 'relation')
+    if warm_z is not None:
+        totals = _gradient_abc(params, direct, reduce_sum, bands=bands)
+        metrics = _warm_blend(params, direct, bands, totals, warm_z, band_rho)
+        return dict(grad_scope='per_band_body', n_probe_q=probe_q, band_telemetry=metrics,
+                    relation_s=time.monotonic()-relation_start)
     if anchor and rest:
         probe_abc = _gradient_abc(params, direct, reduce_sum)
         # Continue each prefix in its own accumulator. No third copy and no repeated prefix.
@@ -513,7 +545,7 @@ def train_step(actor, reference, plus, base, student_space, teacher_space, batch
                dynamic_align_rho=None, dynamic_align_probe_q=8, dynamic_align_anchor_steps=(1, 50, 100),
                step=1, steps=None, dynamic_align_schedule=None, dynamic_align_band_telemetry=False,
                m3_shadow_z=1., gate_cdfs=None, dose_consumed=0., gate_dose_budget=100., gate_rank=0,
-               schedule_horizon=None, **scoring):
+               schedule_horizon=None, relation_stop_step=None, band_rho=(1., 1.2, 1.2), **scoring):
     """Collectives return their tensor. Gradients are averaged by FSDP, not by microstep."""
     if world_size > 1 and (reduce_sum is None or broadcast is None):
         raise ValueError('missing distributed collectives')
@@ -526,6 +558,15 @@ def train_step(actor, reference, plus, base, student_space, teacher_space, batch
         if zpd and gate_cdfs is not None:
             raise ValueError('in-batch gate cannot use frozen quantiles')
         scoring['gate_cdfs'] = gate_cdfs
+    warm = relation_stop_step is not None
+    if warm:
+        if (dynamic_align_rho is not None or zpd or gate_cdfs is not None
+                or scoring.get('target_mode', 'delta') != 'delta' or step < 1 or relation_stop_step < 1):
+            raise ValueError('incompatible warm alignment')
+        active = step <= relation_stop_step
+        z = .5*(1.+math.cos(math.pi*(step-1)/relation_stop_step)) if active else 0.
+        if not active:
+            scoring.update(direct_only=True, overlap_telemetry=False)
     batches = tuple(batches)
     # Check collective participation before the first potentially sharded forward.
     counts = _global_counts(batches, world_size, reduce_sum, next(actor.parameters()).device)
@@ -546,7 +587,21 @@ def train_step(actor, reference, plus, base, student_space, teacher_space, batch
                                    reduce_sum=reduce_sum, broadcast=broadcast)
     optimizer.zero_grad(set_to_none=True)
     info = {}
-    if dynamic_align_rho is None:
+    if warm:
+        start = time.monotonic()
+        opt_params = [p for group in optimizer.param_groups for p in group['params']]
+        if active:
+            protocol = scoring.get('protocol', Protocol())
+            info = _aligned_replay(actor, scored, alpha, counts, reduce_sum, scale, None,
+                                   protocol.prompts, False, protocol, params=opt_params,
+                                   band_telemetry=True, warm_z=z, band_rho=band_rho)
+        else:
+            for batch in scored:
+                _backward(replay(actor, batch, alpha=alpha, term='direct', **counts))
+            info.update(relation_s=0.)
+        info.update(relation_active=active, relation_stop_step=relation_stop_step,
+                    schedule_mode='warm_l0_only', schedule_z=z)
+    elif dynamic_align_rho is None:
         for batch in scored:
             dense, relation = replay(actor, batch, alpha=alpha, **counts)
             _backward(dense+scale*relation)
@@ -560,14 +615,14 @@ def train_step(actor, reference, plus, base, student_space, teacher_space, batch
                                band_telemetry=dynamic_align_band_telemetry, m3_shadow_z=m3_shadow_z,
                                gate_info=gate_info, schedule_horizon=schedule_horizon)
     # Clip the same persistent shards just used for the gated ABC and blend.
-    params = opt_params if gate_info is not None else actor.parameters()
+    params = opt_params if warm or gate_info is not None else actor.parameters()
     grads = [_local(p.grad) for p in params if p.grad is not None]
     norm2 = torch.stack([g.norm(dtype=torch.float64).square() for g in grads]).sum()
     norm = (reduce_sum(norm2) if reduce_sum else norm2).sqrt().item()
     if not math.isfinite(norm):
         raise FloatingPointError('nonfinite global gradient norm')
     clip = min(1., 1/(norm+1e-6))
-    if dynamic_align_rho is not None:
+    if warm or dynamic_align_rho is not None:
         info.update(clip_factor=clip, replay_s=time.monotonic()-start)
     for g in grads:
         g.mul_(clip)
